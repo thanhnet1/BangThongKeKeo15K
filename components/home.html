@@ -408,7 +408,7 @@
     <div class="col-span-1 text-center" style="color:{{quyCon_color}};">{{quyCon}}</div>
     <div class="col-span-2 flex items-center justify-end gap-1">
       <span class="inline-block w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full shrink-0" style="background:{{isYes_color}};"></span>
-      <select onchange="handleBtcNoteAdminChange('{{dateStr}}', this)" style="color:{{isYes_color}};" class="text-[9.5px] sm:text-[11px] font-extrabold bg-white border border-slate-300 rounded px-1 py-0.5 max-w-[64px] sm:max-w-none">
+      <select data-btc-scope="day_summary" onchange="handleBtcNoteAdminChange('{{dateStr}}', this, 'day_summary')" style="color:{{isYes_color}};" class="text-[9.5px] sm:text-[11px] font-extrabold bg-white border border-slate-300 rounded px-1 py-0.5 max-w-[64px] sm:max-w-none">
         <option value="YES" {{selected_isYes}}>CÓ</option>
         <option value="NO" {{selected_not_isYes}}>KHÔNG</option>
       </select>

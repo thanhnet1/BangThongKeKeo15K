@@ -431,7 +431,7 @@
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-NAV] ▲▲▲ */
 /* ▼▼▼ KHỐI [HOME-MATCH-OPS] · Thao tác trận trong ngày: đổi kèo, thêm/xóa/sửa trận, tích nộp ▼▼▼ BẮT ĐẦU */
     function changeKeoMode(dateStr, mode) {
-      dateKeoMode[dateStr] = (mode === 'free') ? 'default' : mode;
+      dateKeoMode[dateStr] = mode;
       saveDataToFirestore();
       renderCurrentTab();
     }
@@ -554,8 +554,17 @@
       const displayScore1 = (s1 === 0 ? "HẦM" : (isNaN(s1) ? '' : String(s1)));
       const displayScore2 = (s2 === 0 ? "HẦM" : (isNaN(s2) ? '' : String(s2)));
 
-      const score1ColorClass = (s1 === 0 ? "score-ham text-red-600 bg-red-50 font-black" : "text-slate-800 bg-white");
-      const score2ColorClass = (s2 === 0 ? "score-ham text-red-600 bg-red-50 font-black" : "text-slate-800 bg-white");
+      const score1ColorClass = (s1 === 0)
+        ? "score-ham text-rose-700 bg-rose-100 border-rose-400 shadow-xs"
+        : (!isNaN(s1)
+            ? "text-sky-900 bg-sky-50 border-sky-300 shadow-2xs"
+            : "text-slate-800 bg-white border-slate-300");
+
+      const score2ColorClass = (s2 === 0)
+        ? "score-ham text-rose-700 bg-rose-100 border-rose-400 shadow-xs"
+        : (!isNaN(s2)
+            ? "text-sky-900 bg-sky-50 border-sky-300 shadow-2xs"
+            : "text-slate-800 bg-white border-slate-300");
 
       const score1Inner = renderComponent('home.day-tab-input-1', {
         displayScore1, score1ColorClass, dateStr, idx
@@ -746,15 +755,15 @@
             </button>
           </div>
           <div class="w-full overflow-x-auto">
-            <table class="min-w-[780px] w-full border-collapse text-[11px]">
+            <table class="min-w-[820px] w-full border-collapse text-[11px]">
               <thead>
                 <tr class="bg-indigo-50 text-indigo-950 border-b border-indigo-200 font-extrabold text-[10px] uppercase whitespace-nowrap">
                   <th class="w-10 py-2 px-1.5 text-center">#</th>
                   <th class="min-w-[204px] py-2 px-2 text-left">Cặp 1 (VĐV 1 - VĐV 2)</th>
-                  <th class="w-28 py-2 px-1.5 text-center">Tỷ số</th>
+                  <th class="w-32 py-2 px-1.5 text-center">Tỷ số</th>
                   <th class="min-w-[204px] py-2 px-2 text-left">Cặp 2 (VĐV 1 - VĐV 2)</th>
                   <th class="w-36 py-2 px-1.5 text-center">Mức Kèo (+ / -)</th>
-                  <th class="w-20 py-2 px-1.5 text-center">Kèo</th>
+                  <th class="w-28 py-2 px-1.5 text-center">Kèo</th>
                   <th class="w-11 py-2 px-1 text-center">Xóa</th>
                 </tr>
               </thead>
@@ -804,7 +813,7 @@
 
     function renderSingleDayTab(container, dateStr) {
       const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
-      const normalMode = (!dateKeoMode[dateStr] || dateKeoMode[dateStr] === "free") ? "default" : dateKeoMode[dateStr];
+      const normalMode = dateKeoMode[dateStr] || "default";
 
       let normalRows = "";
       let normalMatchesOnly = [];
@@ -823,7 +832,9 @@
         dateStr,
         selected_currentMode_default: (normalMode === 'default' ? 'selected' : ''),
         selected_currentMode_k25: (normalMode === 'k25' ? 'selected' : ''),
-        selected_currentMode_no_keo: (normalMode === 'no_keo' ? 'selected' : '')
+        selected_currentMode_no_keo: (normalMode === 'no_keo' ? 'selected' : ''),
+        selected_currentMode_free: (normalMode === 'free' ? 'selected' : ''),
+        normalCustomKeoHeader: (normalMode === 'free' ? '<th class="w-36 py-2 px-1.5 text-center">Mức Kèo (+ / -)</th>' : '')
       });
 
       html += normalRows;
@@ -990,7 +1001,7 @@
       if (!targetContainer) return;
 
       const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
-      const currentMode = (!dateKeoMode[dateStr] || dateKeoMode[dateStr] === "free") ? "default" : dateKeoMode[dateStr];
+      const currentMode = dateKeoMode[dateStr] || "default";
       let stats = {};
 
       vdvs.forEach(v => { stats[v] = { played: 0, wincount: 0, losecount: 0, winK: 0, loseK: 0, total: 0 }; });
@@ -1351,9 +1362,8 @@
 
       activeDates.forEach(d => {
         const allMatches = Array.isArray(matchesData[d]) ? matchesData[d] : [];
-        // Chỉ lấy kèo truyền thống (bỏ qua m.keoType === "free")
         const normalMatchesOnly = allMatches.filter(m => m && m.keoType !== "free");
-        const normalMode = (!dateKeoMode[d] || dateKeoMode[d] === "free") ? "default" : dateKeoMode[d];
+        const normalMode = dateKeoMode[d] || "default";
 
         let statsDay = {};
         uniqueVdvs.forEach(v => { statsDay[v] = { played: 0, total: 0 }; });
@@ -2933,41 +2943,115 @@
     const db = firebase.firestore();
     db.settings({ experimentalAutoDetectLongPolling: true });
 
-    const docRef = db.collection("clubs").doc("cmtd_main_data");
-
+    const docRef = db.collection("clubs").doc("pickleball_cmtd_main");
+    let isRemoteUpdating = false;
+    let isSavingToCloud = false;
+    let lastSavedTime = null;
     let autoBackupMemory = null;
+    let autoBackupInterval = null;
 /* ▲▲▲ KẾT THÚC KHỐI [AUTOBACKUP-CONFIG] ▲▲▲ */
-/* ▼▼▼ KHỐI [AUTOBACKUP-FUNCS] ▼▼▼ BẮT ĐẦU */
-    function setCloudStatus(className, text) {
-      const statusEl = document.getElementById("cloudStatus");
-      if (statusEl) {
-        statusEl.className = className;
-        statusEl.innerHTML = text;
+/* ▼▼▼ KHỐI [AUTOBACKUP-UI] ▼▼▼ BẮT ĐẦU */
+    function updateCloudStatus(state, message) {
+      const el = document.getElementById("cloudStatus");
+      if (!el) return;
+      el.className = "cloud-status " + state;
+      if (state === "syncing") {
+        el.innerHTML = `<i class="fa-solid fa-sync fa-spin"></i><span>${message || "Đang đồng bộ..."}</span>`;
+      } else if (state === "synced") {
+        el.innerHTML = `<i class="fa-solid fa-cloud-check"></i><span>${message || "Đã đồng bộ"}</span>`;
+      } else if (state === "error") {
+        el.innerHTML = `<i class="fa-solid fa-exclamation-triangle"></i><span>${message || "Lỗi đồng bộ"}</span>`;
       }
     }
+/* ▲▲▲ KẾT THÚC KHỐI [AUTOBACKUP-UI] ▲▲▲ */
+/* ▼▼▼ KHỐI [AUTOBACKUP-SAVE] ▼▼▼ BẮT ĐẦU */
+    async function saveDataToFirestore() {
+      if (isRemoteUpdating) return;
+      isSavingToCloud = true;
+      updateCloudStatus("syncing", "Đang lưu...");
 
-    function listenToFirestore() {
-      docRef.onSnapshot((doc) => {
-        if (doc && doc.exists) {
-          const data = doc.data() || {};
-          if (Array.isArray(data.players) && data.players.length > 0) {
+      try {
+        const dataToSave = {
+          players: players,
+          vdvs: vdvs,
+          dates: dates,
+          matchesData: matchesData,
+          dateKeoMode: dateKeoMode,
+          paymentStatus: paymentStatus,
+          miniGame1Content: miniGame1Content,
+          miniGame2Content: miniGame2Content,
+          titlesConfig: titlesConfig,
+          mini1TeamA: mini1TeamA,
+          mini1TeamB: mini1TeamB,
+          mini1KeoMode: mini1KeoMode,
+          mini1Payment: mini1Payment,
+          mini1Sub1TeamA: mini1Sub1TeamA,
+          mini1Sub1TeamB: mini1Sub1TeamB,
+          mini1Sub1KeoMode: mini1Sub1KeoMode,
+          mini1Sub1Payment: mini1Sub1Payment,
+          miniGame1Sub1Matches: miniGame1Sub1Matches,
+          mini1Sub2TeamA: mini1Sub2TeamA,
+          mini1Sub2TeamB: mini1Sub2TeamB,
+          mini1Sub2KeoMode: mini1Sub2KeoMode,
+          mini1Sub2Payment: mini1Sub2Payment,
+          miniGame1Sub2Matches: miniGame1Sub2Matches,
+          miniGame1Matches: miniGame1Matches,
+          mini2PairsA: mini2PairsA,
+          mini2PairsB: mini2PairsB,
+          mini2MatchesA: mini2MatchesA,
+          mini2MatchesB: mini2MatchesB,
+          mini2Knockout: mini2Knockout,
+          mini2Tour1Content: mini2Tour1Content,
+          mini2Tour2Content: mini2Tour2Content,
+          mini2KeoMode: mini2KeoMode,
+          mini2Payment: mini2Payment,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          updatedByDevice: navigator.userAgent.slice(0, 60)
+        };
+
+        autoBackupMemory = JSON.parse(JSON.stringify(dataToSave));
+        delete autoBackupMemory.updatedAt;
+        autoBackupMemory.lastSavedAt = new Date().toISOString();
+
+        await docRef.set(dataToSave);
+
+        lastSavedTime = new Date();
+        const timeStr = `${lastSavedTime.getHours().toString().padStart(2,'0')}:${lastSavedTime.getMinutes().toString().padStart(2,'0')}`;
+        updateCloudStatus("synced", `Đã lưu (${timeStr})`);
+      } catch (err) {
+        console.error("❌ Lỗi khi lưu dữ liệu lên Firestore:", err);
+        updateCloudStatus("error", "Lỗi lưu Cloud");
+      } finally {
+        setTimeout(() => { isSavingToCloud = false; }, 500);
+      }
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [AUTOBACKUP-SAVE] ▲▲▲ */
+/* ▼▼▼ KHỐI [AUTOBACKUP-SYNC] ▼▼▼ BẮT ĐẦU */
+    function initRealtimeFirestoreSync() {
+      updateCloudStatus("syncing", "Đang kết nối...");
+
+      docRef.onSnapshot((docSnap) => {
+        if (isSavingToCloud) return;
+
+        if (docSnap.exists) {
+          const data = docSnap.data();
+          isRemoteUpdating = true;
+
+          if (data.players && Array.isArray(data.players) && data.players.length > 0) {
             players = data.players;
-          } else if (Array.isArray(data.vdvs) && data.vdvs.length > 0) {
-            players = data.vdvs.map((v, idx) => ({ id: idx + 1, name: v, gender: "Nam" }));
+          }
+          if (data.vdvs && Array.isArray(data.vdvs) && data.vdvs.length > 0) {
+            vdvs = data.vdvs;
           }
           syncVdvsFromPlayers();
 
-          if (data.titlesConfig && typeof data.titlesConfig === 'object') {
-            titlesConfig = Object.assign(titlesConfig, data.titlesConfig);
-          }
-          updateNavbarTitles();
-
-          dates = Array.isArray(data.dates) ? data.dates : [];
-          matchesData = (data.matchesData && typeof data.matchesData === 'object') ? data.matchesData : {};
-          dateKeoMode = (data.dateKeoMode && typeof data.dateKeoMode === 'object') ? data.dateKeoMode : {};
-          paymentStatus = (data.paymentStatus && typeof data.paymentStatus === 'object') ? data.paymentStatus : {};
-          miniGame1Content = data.miniGame1Content || miniGame1Content;
-          miniGame2Content = data.miniGame2Content || miniGame2Content;
+          if (data.dates && Array.isArray(data.dates)) dates = data.dates;
+          if (data.matchesData && typeof data.matchesData === 'object') matchesData = data.matchesData;
+          if (data.dateKeoMode && typeof data.dateKeoMode === 'object') dateKeoMode = data.dateKeoMode;
+          if (data.paymentStatus && typeof data.paymentStatus === 'object') paymentStatus = data.paymentStatus;
+          if (data.miniGame1Content !== undefined) miniGame1Content = data.miniGame1Content;
+          if (data.miniGame2Content !== undefined) miniGame2Content = data.miniGame2Content;
+          if (data.titlesConfig) titlesConfig = Object.assign(titlesConfig, data.titlesConfig);
 
           if (data.mini1TeamA) mini1TeamA = data.mini1TeamA;
           if (data.mini1TeamB) mini1TeamB = data.mini1TeamB;
@@ -2978,28 +3062,18 @@
           if (data.mini1Sub1TeamB) mini1Sub1TeamB = data.mini1Sub1TeamB;
           if (data.mini1Sub1KeoMode) mini1Sub1KeoMode = data.mini1Sub1KeoMode;
           if (data.mini1Sub1Payment) mini1Sub1Payment = data.mini1Sub1Payment;
-
-          if (Array.isArray(data.miniGame1Sub1Matches) && data.miniGame1Sub1Matches.length > 0) {
-            miniGame1Sub1Matches = data.miniGame1Sub1Matches;
-          } else {
-            generateDynamicSub1Matches();
-          }
+          if (data.miniGame1Sub1Matches) miniGame1Sub1Matches = data.miniGame1Sub1Matches;
 
           if (data.mini1Sub2TeamA) mini1Sub2TeamA = data.mini1Sub2TeamA;
           if (data.mini1Sub2TeamB) mini1Sub2TeamB = data.mini1Sub2TeamB;
           if (data.mini1Sub2KeoMode) mini1Sub2KeoMode = data.mini1Sub2KeoMode;
           if (data.mini1Sub2Payment) mini1Sub2Payment = data.mini1Sub2Payment;
+          if (data.miniGame1Sub2Matches) miniGame1Sub2Matches = data.miniGame1Sub2Matches;
 
-          if (Array.isArray(data.miniGame1Sub2Matches) && data.miniGame1Sub2Matches.length >= 17) {
-            miniGame1Sub2Matches = data.miniGame1Sub2Matches;
-          } else {
-            generateDynamicSub2Matches();
-          }
-
-          if (Array.isArray(data.miniGame1Matches) && data.miniGame1Matches.length > 0) {
+          if (data.miniGame1Matches && Array.isArray(data.miniGame1Matches)) {
             miniGame1Matches = data.miniGame1Matches;
           } else {
-            miniGame1Matches = DEFAULT_MINI1_DATA;
+            miniGame1Matches = JSON.parse(JSON.stringify(DEFAULT_MINI1_DATA));
           }
 
           if (data.mini2PairsA) mini2PairsA = data.mini2PairsA;
@@ -3008,112 +3082,76 @@
           if (data.mini2MatchesB) mini2MatchesB = data.mini2MatchesB;
           if (data.mini2Knockout) {
             mini2Knockout = mergeKnockoutData(mini2Knockout, data.mini2Knockout);
-          } else {
-            mini2Knockout = mergeKnockoutData(mini2Knockout, {});
           }
-          if (data.mini2Tour1Content) mini2Tour1Content = data.mini2Tour1Content;
-          if (data.mini2Tour2Content) mini2Tour2Content = data.mini2Tour2Content;
+          if (data.mini2Tour1Content !== undefined) mini2Tour1Content = data.mini2Tour1Content;
+          if (data.mini2Tour2Content !== undefined) mini2Tour2Content = data.mini2Tour2Content;
           if (data.mini2KeoMode) mini2KeoMode = data.mini2KeoMode;
           if (data.mini2Payment) mini2Payment = data.mini2Payment;
 
-          if (!mini2MatchesA || mini2MatchesA.length === 0) generateMini2MatchesForGroup('A');
-          if (!mini2MatchesB || mini2MatchesB.length === 0) generateMini2MatchesForGroup('B');
+          autoBackupMemory = JSON.parse(JSON.stringify(data));
+          delete autoBackupMemory.updatedAt;
 
-          try {
-            autoBackupMemory = JSON.parse(JSON.stringify(data));
-          } catch (e) {}
+          updateNavbarTitles();
+          renderDatesMenu();
 
-          const validTabs = [...dates, "tonghop", "players", "minigame1", "minigame1_sub1", "minigame1_sub2", "minigame2", "minigame2_tour1", "minigame2_tour2"];
-          if (!currentTab || !validTabs.includes(currentTab)) {
+          if (!currentTab) {
             currentTab = getClosestOrCurrentDate(dates);
           }
-          setCloudStatus("cloud-status cloud-online", "☁️ Tự Động Lưu (Firestore Online)");
-          renderDatesMenu();
+
           renderCurrentTab();
+
+          const now = new Date();
+          const tStr = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
+          updateCloudStatus("synced", `Đồng bộ (${tStr})`);
+
+          setTimeout(() => { isRemoteUpdating = false; }, 300);
         } else {
-          initDefaultFirestore();
+          miniGame1Matches = JSON.parse(JSON.stringify(DEFAULT_MINI1_DATA));
+          generateMini2MatchesForGroup('A');
+          generateMini2MatchesForGroup('B');
+          syncVdvsFromPlayers();
+          currentTab = getClosestOrCurrentDate(dates);
+          saveDataToFirestore();
         }
       }, (error) => {
-        console.error("Firestore error:", error);
-        initDefaultFirestore();
+        console.error("❌ Lỗi lắng nghe dữ liệu Firestore:", error);
+        updateCloudStatus("error", "Mất kết nối");
+        if (!currentTab) {
+          currentTab = getClosestOrCurrentDate(dates);
+        }
+        renderDatesMenu();
+        renderCurrentTab();
       });
     }
-
-    function initDefaultFirestore() {
-      const nowObj = new Date();
-      const todayStr = `${nowObj.getDate()}/${nowObj.getMonth() + 1}/${nowObj.getFullYear().toString().substr(-2)}`;
-      dates = [todayStr];
-      matchesData = {};
-      matchesData[todayStr] = [
-        { id: 1, keoType: "normal", c1_p1: "Trí Đỏ", c1_p2: "Long Diễn", c2_p1: "Tuấn La", c2_p2: "Thành Sóc", score1: "11", score2: "9", customWin: 5, customLose: -15 }
-      ];
-      dateKeoMode[todayStr] = "default";
-      mini2Knockout = createDefaultKnockout();
-
-      miniGame1Matches = DEFAULT_MINI1_DATA;
-      generateDynamicSub1Matches();
-      generateDynamicSub2Matches();
-      generateMini2MatchesForGroup('A');
-      generateMini2MatchesForGroup('B');
-      currentTab = todayStr;
-
-      syncVdvsFromPlayers();
-      renderDatesMenu();
-      updateNavbarTitles();
-      renderCurrentTab();
-      saveDataToFirestore();
+/* ▲▲▲ KẾT THÚC KHỐI [AUTOBACKUP-SYNC] ▲▲▲ */
+/* ▼▼▼ KHỐI [AUTOBACKUP-TIMER] ▼▼▼ BẮT ĐẦU */
+    function startAutoBackupTimer() {
+      if (autoBackupInterval) clearInterval(autoBackupInterval);
+      autoBackupInterval = setInterval(() => {
+        if (autoBackupMemory) {
+          console.debug("🔄 Tự động sao lưu snapshot bộ nhớ lúc:", new Date().toLocaleTimeString());
+        }
+      }, 300000);
     }
+/* ▲▲▲ KẾT THÚC KHỐI [AUTOBACKUP-TIMER] ▲▲▲ */
 
-    function saveDataToFirestore() {
-      setCloudStatus("cloud-status cloud-syncing", "⏳ Đang tự động lưu...");
-
-      syncVdvsFromPlayers();
-      mini2Knockout = mergeKnockoutData(mini2Knockout, {});
-
-      const payload = {
-        players, vdvs, dates, matchesData, dateKeoMode, paymentStatus,
-        miniGame1Content, miniGame2Content, titlesConfig,
-        mini1TeamA, mini1TeamB, mini1KeoMode, mini1Payment,
-        mini1Sub1TeamA, mini1Sub1TeamB, mini1Sub1KeoMode, mini1Sub1Payment, miniGame1Sub1Matches,
-        mini1Sub2TeamA, mini1Sub2TeamB, mini1Sub2KeoMode, mini1Sub2Payment, miniGame1Sub2Matches,
-        miniGame1Matches,
-        mini2PairsA, mini2PairsB, mini2MatchesA, mini2MatchesB, mini2Knockout,
-        mini2Tour1Content, mini2Tour2Content, mini2KeoMode, mini2Payment
-      };
-
-      try {
-        autoBackupMemory = JSON.parse(JSON.stringify(payload));
-      } catch (e) {}
-
-      docRef.set(payload, { merge: true }).then(() => {
-        setCloudStatus("cloud-status cloud-online", "☁️ Tự Động Lưu (Firestore Online)");
-      }).catch((err) => {
-        console.error("Lỗi khi tự động lưu dữ liệu:", err);
-        setCloudStatus("cloud-status cloud-error", "⚠ Lỗi kết nối tự động lưu!");
-      });
-    }
-/* ▲▲▲ KẾT THÚC KHỐI [AUTOBACKUP-FUNCS] ▲▲▲ */
-
-/* ████████████████ MODULE CORE · LÕI HỆ THỐNG ████████████████ */
-/* ▼▼▼ KHỐI [CORE-INIT] · Khởi động: window.onload ▼▼▼ BẮT ĐẦU */
-    window.onload = async function() {
+/* ████████████████ MODULE CORE · KHỞI CHẠY ỨNG DỤNG ████████████████ */
+/* ▼▼▼ KHỐI [CORE-INIT] ▼▼▼ BẮT ĐẦU */
+    window.addEventListener("DOMContentLoaded", async () => {
       try {
         await loadComponents();
+        mountShell();
       } catch (err) {
-        console.error(err);
+        console.error("❌ Lỗi nạp components HTML:", err);
+        const content = document.getElementById("tabContent");
+        if (content) content.innerHTML = `<div class="p-4 text-red-600 font-bold">Lỗi nạp giao diện components: ${err.message}</div>`;
         return;
       }
-      mountShell();
 
-      document.addEventListener('click', closeAllDropdowns);
-
-      setTimeout(() => {
-        const statusEl = document.getElementById("cloudStatus");
-        if (statusEl && statusEl.innerText.includes("Khởi Tạo")) {
-          initDefaultFirestore();
-        }
-      }, 3000);
-
-      listenToFirestore();
-    };
+      document.addEventListener("click", () => {
+        closeAllDropdowns();
+      });
+      initRealtimeFirestoreSync();
+      startAutoBackupTimer();
+    });
 /* ▲▲▲ KẾT THÚC KHỐI [CORE-INIT] ▲▲▲ */

@@ -27,21 +27,107 @@
     font-size: 12px;
   }
 
-  /* Tối ưu hiển thị bảng tổng hợp trên mobile (co dãn vừa khít màn hình dọc, không cuộn ngang) */
+  /* Bảng tổng hợp kèo ngày - vừa vặn màn hình dọc điện thoại */
+  .day-summary-card {
+    background: #ffffff;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    overflow: hidden;
+    margin-top: 12px;
+  }
+  .day-summary-header {
+    padding: 8px 12px;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .day-summary-admin-bar {
+    padding: 7px 10px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .day-summary-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: auto;
+  }
+  .day-summary-table thead th {
+    background: #1e293b;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    padding: 7px 4px;
+    border-right: 1px solid rgba(255, 255, 255, 0.14);
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+  .day-summary-table thead th:last-child {
+    border-right: none;
+  }
+  .day-summary-table tbody td {
+    padding: 6px 4px;
+    font-size: 11px;
+    border-bottom: 1px solid #e2e8f0;
+    border-right: 1px solid #f1f5f9;
+    vertical-align: middle;
+  }
+  .day-summary-table tbody td:last-child {
+    border-right: none;
+  }
+  .day-summary-table tbody tr:nth-child(even) {
+    background: #f8fafc;
+  }
+
   @media (max-width: 639px) {
     .sum-table-container {
       overflow-x: hidden !important;
     }
-    .sum-table-responsive {
+    .sum-table-responsive,
+    .day-summary-table {
       width: 100% !important;
       min-width: 0 !important;
-      table-layout: auto !important;
+      table-layout: fixed !important;
     }
-    .sum-table-responsive th, 
-    .sum-table-responsive td {
-      padding-left: 2px !important;
-      padding-right: 2px !important;
-      font-size: 11px !important;
+    .day-summary-table thead th {
+      font-size: 8.5px !important;
+      padding: 6px 1px !important;
+      letter-spacing: -0.02em !important;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .day-summary-table tbody td {
+      font-size: 9.5px !important;
+      padding: 5px 1.5px !important;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .day-summary-admin-bar {
+      padding: 6px 6px;
+      gap: 4px;
+    }
+    .day-summary-admin-bar input {
+      width: 72px !important;
+      font-size: 10px !important;
+      padding: 3px 5px !important;
+    }
+    .day-summary-admin-bar button {
+      font-size: 10px !important;
+      padding: 3px 7px !important;
+    }
+    .day-summary-foot-grid {
+      font-size: 9.5px !important;
+      padding: 6px 4px !important;
+      gap: 2px !important;
     }
   }
 </style>
@@ -248,26 +334,49 @@
 <!-- [/PART] -->
 
 <!-- [PART: home.summary] -->
-<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mt-3">
-  <div class="px-3 py-2 bg-slate-800 text-white flex flex-wrap items-center justify-between gap-2">
-    <span class="font-extrabold text-xs sm:text-sm tracking-tight">
-      <i class="fa-solid fa-coins text-amber-400 mr-1.5"></i>TỔNG KẾT &amp; THU CHI TRONG NGÀY
-    </span>
-    <span class="text-[11px] font-bold text-slate-300">Ngày: {{dateStr}}</span>
+<div class="day-summary-card sum-table-container">
+  <!-- Tiêu đề bảng theo mẫu -->
+  <div class="day-summary-header">
+    <i class="fa-solid fa-table-cells text-slate-700 text-xs sm:text-sm"></i>
+    <span class="font-black text-xs sm:text-sm text-slate-900 tracking-wide uppercase">BẢNG TỔNG HỢP KÈO NGÀY</span>
   </div>
-  <div class="w-full overflow-x-auto">
-    <table class="min-w-[680px] w-full border-collapse text-[11px]">
+
+  <!-- Thanh Mở Admin ngay dưới tiêu đề theo mẫu -->
+  <div class="day-summary-admin-bar">
+    <span class="text-[10px] sm:text-xs font-extrabold text-slate-700 flex items-center gap-1 whitespace-nowrap">
+      <i class="fa-solid fa-lock text-amber-600 text-[10px]"></i>Mở Admin:
+    </span>
+    <input id="adminPassInput" type="password" placeholder="Pass..." class="text-[10px] sm:text-xs border border-slate-300 rounded px-2 py-1 bg-white w-24 sm:w-28 focus:outline-none focus:border-blue-500" />
+    <button type="button" onclick="verifyAdminByInput()" class="bg-blue-600 hover:bg-blue-700 text-white text-[10px] sm:text-xs font-extrabold px-2.5 py-1 rounded shadow-sm whitespace-nowrap">
+      Xác Nhận
+    </button>
+  </div>
+
+  <!-- Bảng 9 cột vừa vặn màn hình dọc điện thoại -->
+  <div class="w-full sum-table-container">
+    <table class="day-summary-table sum-table-responsive">
+      <colgroup>
+        <col style="width:17%;" />
+        <col style="width:7.5%;" />
+        <col style="width:7.5%;" />
+        <col style="width:8.5%;" />
+        <col style="width:10%;" />
+        <col style="width:10.5%;" />
+        <col style="width:9.5%;" />
+        <col style="width:8.5%;" />
+        <col style="width:21%;" />
+      </colgroup>
       <thead>
-        <tr class="bg-slate-100 text-slate-700 border-b border-slate-200 font-extrabold text-[10px] uppercase whitespace-nowrap">
-          <th class="py-2 px-2 text-left">Pick Thủ</th>
-          <th class="py-2 px-1.5 text-center">Trận</th>
-          <th class="py-2 px-1.5 text-center">Win</th>
-          <th class="py-2 px-1.5 text-center">Lose</th>
-          <th class="py-2 px-1.5 text-center">Nhận Quỹ (&ge;4)</th>
-          <th class="py-2 px-1.5 text-center">Tổng Kèo</th>
-          <th class="py-2 px-1.5 text-center">Nghỉ</th>
-          <th class="py-2 px-1.5 text-center">Nộp/Nhận</th>
-          <th class="py-2 px-2 text-left">Trạng Thái</th>
+        <tr>
+          <th class="text-left">PICK THỦ</th>
+          <th class="text-center">TRẬN</th>
+          <th class="text-center">WIN</th>
+          <th class="text-center">LOSE</th>
+          <th class="text-center">BỎ TÚI</th>
+          <th class="text-center">TỔNG</th>
+          <th class="text-center">NGHỈ</th>
+          <th class="text-center">THỰC</th>
+          <th class="text-center">NOTE</th>
         </tr>
       </thead>
       <tbody>
@@ -275,58 +384,57 @@
       </tbody>
     </table>
   </div>
-  <div class="px-3 py-2.5 bg-slate-50 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]">
-    <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
-      <div class="text-[10px] font-bold text-slate-500 uppercase">Chi Quỹ (&ge;4 trận)</div>
-      <div class="font-black text-emerald-700 text-xs mt-0.5">{{sumBringBack}}</div>
-    </div>
-    <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
-      <div class="text-[10px] font-bold text-slate-500 uppercase">BTC Thu Về</div>
-      <div class="font-black text-blue-700 text-xs mt-0.5">{{btcThuVeCalculated}}</div>
-    </div>
-    <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
-      <div class="text-[10px] font-bold text-slate-500 uppercase">Phạt Nghỉ</div>
-      <div class="font-black text-xs mt-0.5" style="color:{{sumFine_color}};">{{sumFine_value}}</div>
-    </div>
-    <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
-      <div class="text-[10px] font-bold text-slate-500 uppercase">Quỹ Dư (&lt;4 trận)</div>
-      <div class="font-black text-xs mt-0.5" style="color:{{quyCon_color}};">{{quyCon}}</div>
-    </div>
-    <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 col-span-2 sm:col-span-1">
-      <div class="text-[10px] font-bold text-slate-500 uppercase">Thực Thu</div>
-      <div class="font-black text-slate-900 text-xs mt-0.5">{{sumThucThu}}</div>
+
+  <!-- Hàng PICK THỦ NGHỈ theo mẫu -->
+  <div class="px-2.5 sm:px-3 py-2 bg-white border-t border-slate-200 flex flex-wrap items-center gap-2 text-[10.5px] sm:text-xs">
+    <span class="font-black text-rose-600 uppercase tracking-tight flex items-center gap-1 whitespace-nowrap">
+      <i class="fa-solid fa-user-slash text-xs"></i>PICK THỦ NGHỈ:
+    </span>
+    <div class="flex flex-wrap items-center gap-1.5">
+      {{{countSelect}}}
+      {{{slots}}}
     </div>
   </div>
-  <div class="px-3 py-2 bg-slate-100 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-    <div class="flex items-center gap-2">
-      <span class="font-extrabold text-slate-700">Chuyển tổng ngày vào Bảng Tổng Hợp:</span>
-      <select onchange="handleBtcNoteAdminChange('{{dateStr}}', this)" style="color:{{isYes_color}};" class="text-[11px] font-extrabold bg-white border border-slate-300 rounded px-2 py-1">
-        <option value="YES" {{selected_isYes}}>CÓ (Đã chuyển)</option>
+
+  <!-- Hàng TỔNG BTC THU VỀ căn thẳng các cột bên trên theo mẫu -->
+  <div class="day-summary-foot-grid bg-slate-50 border-t border-slate-200 grid grid-cols-12 items-center px-1.5 sm:px-3 py-2 text-[10px] sm:text-xs font-black">
+    <div class="col-span-5 text-slate-900 uppercase leading-tight">
+      TỔNG BTC THU VỀ
+    </div>
+    <div class="col-span-1 text-center text-slate-400">-</div>
+    <div class="col-span-1 text-center text-slate-400">-</div>
+    <div class="col-span-1 text-center text-slate-800">{{btcThuVeCalculated}}</div>
+    <div class="col-span-1 text-center" style="color:{{sumFine_color}};">{{sumFine_value}}</div>
+    <div class="col-span-1 text-center" style="color:{{quyCon_color}};">{{quyCon}}</div>
+    <div class="col-span-2 flex items-center justify-end gap-1">
+      <span class="inline-block w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full shrink-0" style="background:{{isYes_color}};"></span>
+      <select onchange="handleBtcNoteAdminChange('{{dateStr}}', this)" style="color:{{isYes_color}};" class="text-[9.5px] sm:text-[11px] font-extrabold bg-white border border-slate-300 rounded px-1 py-0.5 max-w-[64px] sm:max-w-none">
+        <option value="YES" {{selected_isYes}}>CÓ</option>
         <option value="NO" {{selected_not_isYes}}>KHÔNG</option>
       </select>
     </div>
-    <div class="flex items-center gap-1.5">
-      <input id="adminPassInput" type="password" placeholder="Mật khẩu Admin..." class="text-[11px] border border-slate-300 rounded px-2 py-1 bg-white w-28" />
-      <button type="button" onclick="verifyAdminByInput()" class="bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold px-2.5 py-1 rounded">
-        Mở khóa
-      </button>
-    </div>
+  </div>
+
+  <!-- Hàng TỔNG BTC THỰC THU theo mẫu -->
+  <div class="px-2.5 sm:px-3 py-2.5 bg-white border-t border-slate-200 flex items-center justify-between text-xs sm:text-sm font-black">
+    <span class="text-slate-900 uppercase tracking-tight">TỔNG BTC THỰC THU:</span>
+    <span class="text-slate-900">{{sumThucThu}}</span>
   </div>
 </div>
 <!-- [/PART] -->
 
 <!-- [PART: home.summary-tr-1] -->
-<tr class="border-b border-slate-100 hover:bg-slate-50/70">
-  <td class="py-1.5 px-2 font-extrabold whitespace-nowrap" style="color:{{vColor}};">{{v}}</td>
-  <td class="py-1.5 px-1.5 text-center font-bold text-slate-700 whitespace-nowrap">{{st_played}}</td>
-  <td class="py-1.5 px-1.5 text-center font-bold text-emerald-600 whitespace-nowrap">{{st_wincount}}</td>
-  <td class="py-1.5 px-1.5 text-center font-bold text-rose-600 whitespace-nowrap">{{st_losecount}}</td>
-  <td class="py-1.5 px-1.5 text-center font-bold text-emerald-700 whitespace-nowrap">{{if_bringBack_0}}</td>
-  <td class="py-1.5 px-1.5 text-center font-extrabold whitespace-nowrap {{if_st_total_0_class}}">{{st_total}}</td>
-  <td class="py-1.5 px-1.5 text-center whitespace-nowrap">{{{xinNghiCell}}}</td>
-  <td class="py-1.5 px-1.5 text-center whitespace-nowrap">
-    <input type="checkbox" {{if_isPaid}} onchange="togglePayment('{{payKey}}')" title="{{if_isAdminVerified}}" class="{{checkboxClass}} w-3.5 h-3.5 cursor-pointer align-middle" />
+<tr class="hover:bg-slate-50/80">
+  <td class="font-extrabold truncate" style="color:{{vColor}};" title="{{v}}">{{v}}</td>
+  <td class="text-center font-bold text-slate-700">{{st_played}}</td>
+  <td class="text-center font-bold text-emerald-600">{{st_wincount}}</td>
+  <td class="text-center font-bold text-rose-600">{{st_losecount}}</td>
+  <td class="text-center font-bold text-emerald-700">{{if_bringBack_0}}</td>
+  <td class="text-center font-black {{if_st_total_0_class}}">{{st_total}}</td>
+  <td class="text-center">{{{xinNghiCell}}}</td>
+  <td class="text-center">
+    <input type="checkbox" {{if_isPaid}} onchange="togglePayment('{{payKey}}')" title="{{if_isAdminVerified}}" class="{{checkboxClass}} w-3.5 h-3.5 sm:w-4 sm:h-4 cursor-pointer align-middle" />
   </td>
-  <td class="py-1.5 px-2 whitespace-nowrap {{noteClass}}" style="{{noteStyle}}">{{noteText}}</td>
+  <td class="text-center truncate {{noteClass}}" style="{{noteStyle}}" title="{{noteText}}">{{noteText}}</td>
 </tr>
 <!-- [/PART] -->

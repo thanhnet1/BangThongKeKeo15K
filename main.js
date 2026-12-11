@@ -444,15 +444,25 @@
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 4px;
+          gap: 5px;
           white-space: nowrap;
+          padding: 2px 5px;
+          border-radius: 8px;
+          background: #f1f5f9;
+          border: 1px solid #e2e8f0;
+        }
+        .cmtd-score-sep {
+          font-weight: 900;
+          color: #64748b;
+          font-size: 12px;
+          user-select: none;
         }
         .cmtd-score-input,
         #tabContent input[type="text"][id*="score"],
         #tabContent input[type="number"][id*="score"],
         #tabContent .score-input {
-          width: 42px !important;
-          min-width: 42px !important;
+          width: 44px !important;
+          min-width: 44px !important;
           height: 28px !important;
           padding: 0 4px !important;
           text-align: center !important;
@@ -460,41 +470,61 @@
           font-size: 12px !important;
           line-height: 26px !important;
           border-radius: 6px !important;
-          border: 1.5px solid #cbd5e1 !important;
-          background: #ffffff !important;
-          color: #0f172a !important;
           transition: all 0.16s ease !important;
-          box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+        }
+        .cmtd-score-c1 {
+          border: 1.5px solid #93c5fd !important;
+          background: #eff6ff !important;
+          color: #1d4ed8 !important;
+          box-shadow: inset 0 1px 2px rgba(37, 99, 235, 0.08) !important;
+        }
+        .cmtd-score-c1.cmtd-score-filled {
+          border-color: #2563eb !important;
+          background: #dbeafe !important;
+          color: #1e3a8a !important;
+        }
+        .cmtd-score-c2 {
+          border: 1.5px solid #c4b5fd !important;
+          background: #f5f3ff !important;
+          color: #6d28d9 !important;
+          box-shadow: inset 0 1px 2px rgba(124, 58, 237, 0.08) !important;
+        }
+        .cmtd-score-c2.cmtd-score-filled {
+          border-color: #7c3aed !important;
+          background: #ede9fe !important;
+          color: #4c1d95 !important;
         }
         .cmtd-score-input:hover,
         #tabContent input[type="text"][id*="score"]:hover,
         #tabContent input[type="number"][id*="score"]:hover,
         #tabContent .score-input:hover {
-          border-color: #3b82f6 !important;
-          background: #f8fafc !important;
+          filter: brightness(0.97);
+          transform: translateY(-1px);
         }
         .cmtd-score-input:focus,
         #tabContent input[type="text"][id*="score"]:focus,
         #tabContent input[type="number"][id*="score"]:focus,
         #tabContent .score-input:focus {
           outline: none !important;
-          border-color: #2563eb !important;
-          background: #eff6ff !important;
-          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2), 0 2px 6px rgba(37, 99, 235, 0.15) !important;
-          transform: translateY(-1px) scale(1.04);
-        }
-        .cmtd-score-filled {
-          border-color: #60a5fa !important;
-          background: #f0f9ff !important;
-          color: #1e3a8a !important;
+          border-color: #0284c7 !important;
+          background: #fef08a !important;
+          color: #0f172a !important;
+          box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.25), 0 2px 6px rgba(2, 132, 199, 0.2) !important;
+          transform: translateY(-1px) scale(1.05);
         }
         .cmtd-score-ham,
+        .cmtd-score-c1.cmtd-score-ham,
+        .cmtd-score-c2.cmtd-score-ham,
         .score-ham {
-          border-color: #f87171 !important;
-          background: #fef2f2 !important;
+          border: 1.5px solid #ef4444 !important;
+          background: #fee2e2 !important;
           color: #dc2626 !important;
           font-weight: 900 !important;
-          box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.12) !important;
+          box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.16) !important;
+        }
+        .cmtd-ham-label {
+          color: #dc2626 !important;
+          font-weight: 900 !important;
         }
         .cmtd-keo-inline {
           display: inline-flex;
@@ -616,6 +646,85 @@
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-KEO-HELPERS] ▲▲▲ */
 /* ▼▼▼ KHỐI [HOME-DAYTAB] · Bảng Kèo Truyền Thống + Tổng Hợp Truyền Thống + Quản Lý Nghỉ + Kèo Tùy Chọn + Thống Kê Tùy Chọn ▼▼▼ BẮT ĐẦU */
+    function colorizeHamText(htmlStr) {
+      return String(htmlStr || '').replace(
+        /(>[^<]*?)\bHẦM\b([^<]*?<)/gi,
+        '$1<span class="cmtd-ham-label" style="color:#dc2626;font-weight:900;">HẦM</span>$2'
+      );
+    }
+
+    function reorderNormalTableColumnsToSideBySide(htmlStr) {
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = htmlStr;
+
+      const tbody = wrapper.querySelector('#normalMatchesTbody');
+      if (!tbody) return htmlStr;
+
+      const table = tbody.closest('table');
+      if (!table) return htmlStr;
+
+      const rows = Array.from(table.querySelectorAll('tr'));
+      rows.forEach(tr => {
+        const cells = Array.from(tr.children);
+        if (cells.length < 6) return;
+
+        // Xác định vị trí các cột theo nội dung/attribute hoặc vị trí chuẩn:
+        // Thông thường: [0:#], [1:Cặp 1], [2:Tỷ số], [3:Cặp 2], [4:(tuỳ chọn) Mức kèo], [kế cuối:Kèo], [cuối:Xóa]
+        let idxC1 = -1, idxScore = -1, idxC2 = -1, idxCustomKeo = -1, idxKeo = -1, idxDelete = -1;
+
+        cells.forEach((cell, i) => {
+          if (i === 0) return;
+          const txt = (cell.textContent || '').trim().toLowerCase();
+          const hasScoreInput = !!cell.querySelector('input[id*="score"], .cmtd-score-box, .cmtd-score-input');
+          const hasC1 = !!cell.querySelector('select[id*="c1_p1"], select[id*="c1_p2"]');
+          const hasC2 = !!cell.querySelector('select[id*="c2_p1"], select[id*="c2_p2"]');
+          const hasCustomKeo = !!cell.querySelector('input[id*="customWin"], input[id*="customLose"], .cmtd-keo-inline');
+          const hasDeleteBtn = !!cell.querySelector('button[onclick*="deleteSpecificMatch"]');
+
+          if (hasC1 || txt.includes('cặp 1')) idxC1 = i;
+          else if (hasScoreInput || txt.includes('tỷ số') || txt.includes('ty so')) idxScore = i;
+          else if (hasC2 || txt.includes('cặp 2')) idxC2 = i;
+          else if (hasCustomKeo || txt.includes('mức kèo') || txt.includes('mệnh giá')) idxCustomKeo = i;
+          else if (hasDeleteBtn || txt === 'xóa' || txt === 'xoa') idxDelete = i;
+          else if (txt === 'kèo' || txt === 'keo' || cell.querySelector('.cmtd-keo-badge')) idxKeo = i;
+        });
+
+        // Nếu không dò được đầy đủ và đủ 7 cột dạng [#, C1, Score, C2, CustomKeo, Keo, Del]
+        if (idxC1 === -1 && cells.length >= 6) {
+          idxC1 = 1;
+          idxScore = 2;
+          idxC2 = 3;
+          if (cells.length === 7) {
+            idxCustomKeo = 4;
+            idxKeo = 5;
+            idxDelete = 6;
+          } else {
+            idxKeo = 4;
+            idxDelete = 5;
+          }
+        }
+
+        const ordered = [];
+        if (cells[0]) ordered.push(cells[0]);
+        if (idxC1 > -1 && cells[idxC1]) ordered.push(cells[idxC1]);
+        if (idxC2 > -1 && cells[idxC2]) ordered.push(cells[idxC2]);
+        if (idxScore > -1 && cells[idxScore]) ordered.push(cells[idxScore]);
+        if (idxCustomKeo > -1 && cells[idxCustomKeo]) ordered.push(cells[idxCustomKeo]);
+        if (idxKeo > -1 && cells[idxKeo]) ordered.push(cells[idxKeo]);
+        if (idxDelete > -1 && cells[idxDelete]) ordered.push(cells[idxDelete]);
+
+        // Bổ sung mọi cell còn lại nếu có
+        cells.forEach((cell, i) => {
+          if (!ordered.includes(cell)) ordered.push(cell);
+        });
+
+        tr.innerHTML = '';
+        ordered.forEach(c => tr.appendChild(c));
+      });
+
+      return wrapper.innerHTML;
+    }
+
     function buildMatchRowHtml(dateStr, m, idx, mode) {
       ensureMatchRowStyles();
       const safeMatch = m || {};
@@ -644,20 +753,22 @@
       const displayScore2 = (s2 === 0 ? "HẦM" : (isNaN(s2) ? '' : String(s2)));
 
       const score1ColorClass = (s1 === 0)
-        ? "cmtd-score-input cmtd-score-ham score-ham text-red-600 bg-red-50 font-black"
-        : (!isNaN(s1) ? "cmtd-score-input cmtd-score-filled text-slate-900 font-extrabold" : "cmtd-score-input text-slate-800 bg-white");
+        ? "cmtd-score-input cmtd-score-c1 cmtd-score-ham score-ham"
+        : (!isNaN(s1) ? "cmtd-score-input cmtd-score-c1 cmtd-score-filled" : "cmtd-score-input cmtd-score-c1");
 
       const score2ColorClass = (s2 === 0)
-        ? "cmtd-score-input cmtd-score-ham score-ham text-red-600 bg-red-50 font-black"
-        : (!isNaN(s2) ? "cmtd-score-input cmtd-score-filled text-slate-900 font-extrabold" : "cmtd-score-input text-slate-800 bg-white");
+        ? "cmtd-score-input cmtd-score-c2 cmtd-score-ham score-ham"
+        : (!isNaN(s2) ? "cmtd-score-input cmtd-score-c2 cmtd-score-filled" : "cmtd-score-input cmtd-score-c2");
 
-      const score1Inner = `<span class="cmtd-score-box">` + renderComponent('home.day-tab-input-1', {
+      const rawScore1Html = renderComponent('home.day-tab-input-1', {
         displayScore1, score1ColorClass, dateStr, idx
-      }) + `</span>`;
-
-      const score2Inner = `<span class="cmtd-score-box">` + renderComponent('home.day-tab-input-2', {
+      });
+      const rawScore2Html = renderComponent('home.day-tab-input-2', {
         displayScore2, score2ColorClass, dateStr, idx
-      }) + `</span>`;
+      });
+
+      const score1Inner = `<span class="cmtd-score-box">${rawScore1Html}<span class="cmtd-score-sep">:</span>${rawScore2Html}</span>`;
+      const score2Inner = '';
 
       const c1_p1_color = safeMatch.c1_p1 ? VDV_COLORS[vdvs.indexOf(safeMatch.c1_p1) % VDV_COLORS.length] : "#334155";
       const c1_p2_color = safeMatch.c1_p2 ? VDV_COLORS[vdvs.indexOf(safeMatch.c1_p2) % VDV_COLORS.length] : "#334155";
@@ -919,13 +1030,22 @@
         }
       });
 
+      const normalCustomKeoHeaderHtml = normalMode === 'free'
+        ? '<th class="w-36 py-2 px-1.5 text-center">Mức Kèo (+ / -)</th>'
+        : '';
+
       let html = renderComponent('home.day-tab', {
         dateStr,
+        normalCustomKeoHeader: normalCustomKeoHeaderHtml,
         selected_currentMode_default: (normalMode === 'default' ? 'selected' : ''),
         selected_currentMode_k25: (normalMode === 'k25' ? 'selected' : ''),
         selected_currentMode_no_keo: (normalMode === 'no_keo' ? 'selected' : ''),
         selected_currentMode_free: (normalMode === 'free' ? 'selected' : '')
       });
+
+      html = html
+        .replace(/\{\{\{normalCustomKeoHeader\}\}\}/g, normalCustomKeoHeaderHtml)
+        .replace(/\{\{normalCustomKeoHeader\}\}/g, normalCustomKeoHeaderHtml);
 
       if (html.indexOf('value="free"') === -1) {
         const freeOptHtml = `<option value="free" ${normalMode === 'free' ? 'selected' : ''}>Kèo tùy chọn</option>`;
@@ -940,7 +1060,9 @@
       html += `</div>`;
       html += buildNormalSummaryTableHtml(dateStr, normalMatchesOnly, normalMode);
       html += `</div>`;
+      html = reorderNormalTableColumnsToSideBySide(html);
       html += buildFreeMatchTableHtml(dateStr, freeRowsWithIdx);
+      html = colorizeHamText(html);
 
       renderSingleDaySummaryTable(dateStr, html, container);
     }
@@ -1257,7 +1379,7 @@
         sumThucThu: `${sumThucThu}`
       });
 
-      targetContainer.innerHTML = (matchesHtml || "") + (summaryTableHtml || "");
+      targetContainer.innerHTML = colorizeHamText((matchesHtml || "") + (summaryTableHtml || ""));
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-SUMMARY] ▲▲▲ */
 
@@ -1459,7 +1581,6 @@
 
       activeDates.forEach(d => {
         const allMatches = Array.isArray(matchesData[d]) ? matchesData[d] : [];
-        // Chỉ lấy kèo truyền thống (bỏ qua m.keoType === "free")
         const normalMatchesOnly = allMatches.filter(m => m && m.keoType !== "free");
         const normalMode = dateKeoMode[d] || "default";
 
@@ -1913,7 +2034,7 @@
         quyCon1: (quyCon1 > 0 ? `+${quyCon1}` : quyCon1)
       });
 
-      container.innerHTML = html;
+      container.innerHTML = colorizeHamText(html);
     }
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-TEAM-TAB] ▲▲▲ */
 /* ▼▼▼ KHỐI [MINIGAME1-SUB1-DATA] ▼▼▼ BẮT ĐẦU */
@@ -2249,7 +2370,7 @@
         quyCon: (quyCon > 0 ? `+${quyCon}` : quyCon)
       });
 
-      container.innerHTML = html;
+      container.innerHTML = colorizeHamText(html);
     }
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-SUB1-TAB] ▲▲▲ */
 /* ▼▼▼ KHỐI [MINIGAME1-SUB2-DATA] ▼▼▼ BẮT ĐẦU */
@@ -2612,7 +2733,7 @@
         quyCon2: (quyCon2 > 0 ? `+${quyCon2}` : quyCon2)
       });
 
-      container.innerHTML = html;
+      container.innerHTML = colorizeHamText(html);
     }
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-SUB2-TAB] ▲▲▲ */
 
@@ -3019,7 +3140,7 @@
         quyCon2: (quyCon2 > 0 ? `+${quyCon2}` : quyCon2)
       });
 
-      container.innerHTML = html;
+      container.innerHTML = colorizeHamText(html);
     }
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME2-TAB] ▲▲▲ */
 

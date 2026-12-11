@@ -416,17 +416,34 @@
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-NAV] ▲▲▲ */
 /* ▼▼▼ KHỐI [HOME-MATCH-OPS] · Thao tác trận trong ngày: đổi kèo, thêm/xóa/sửa trận, tích nộp ▼▼▼ BẮT ĐẦU */
     function changeKeoMode(dateStr, mode) {
-      dateKeoMode[dateStr] = mode;
+      dateKeoMode[dateStr] = (mode === 'free') ? 'default' : mode;
       saveDataToFirestore();
       renderCurrentTab();
     }
 
+    function reindexDayMatches(dateStr) {
+      if (!matchesData[dateStr]) return;
+      matchesData[dateStr].forEach((m, idx) => { m.id = idx + 1; });
+    }
+
     function addMatch(dateStr) {
       if (!matchesData[dateStr]) matchesData[dateStr] = [];
-      const newId = matchesData[dateStr].length + 1;
       matchesData[dateStr].push({
-        id: newId, c1_p1: "", c1_p2: "", c2_p1: "", c2_p2: "", score1: "", score2: "", customWin: 5, customLose: -15
+        id: matchesData[dateStr].length + 1, keoType: "normal",
+        c1_p1: "", c1_p2: "", c2_p1: "", c2_p2: "", score1: "", score2: "", customWin: 5, customLose: -15
       });
+      reindexDayMatches(dateStr);
+      saveDataToFirestore();
+      renderCurrentTab();
+    }
+
+    function addFreeMatch(dateStr) {
+      if (!matchesData[dateStr]) matchesData[dateStr] = [];
+      matchesData[dateStr].push({
+        id: matchesData[dateStr].length + 1, keoType: "free",
+        c1_p1: "", c1_p2: "", c2_p1: "", c2_p2: "", score1: "", score2: "", customWin: 5, customLose: -15
+      });
+      reindexDayMatches(dateStr);
       saveDataToFirestore();
       renderCurrentTab();
     }
@@ -435,7 +452,7 @@
       if (matchesData[dateStr] && matchesData[dateStr][matchIndex]) {
         if (confirm(`Bạn có chắc muốn xóa Trận ${matchIndex + 1}?`)) {
           matchesData[dateStr].splice(matchIndex, 1);
-          matchesData[dateStr].forEach((m, idx) => m.id = idx + 1);
+          reindexDayMatches(dateStr);
           saveDataToFirestore();
           renderCurrentTab();
         }
@@ -492,82 +509,93 @@
       return { winAmt, loseAmt };
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-KEO-HELPERS] ▲▲▲ */
-/* ▼▼▼ KHỐI [HOME-DAYTAB] · Bảng thống kê trận pick của ngày ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [HOME-DAYTAB] · Bảng thống kê trận pick của ngày (Tách 2 bảng: Thường & Kèo tự do) ▼▼▼ BẮT ĐẦU */
+    function buildMatchRowHtml(dateStr, m, idx, mode) {
+      const val1 = (m.score1 || "").toString().trim();
+      const val2 = (m.score2 || "").toString().trim();
+
+      const s1 = parseInt(val1);
+      const s2 = parseInt(val2);
+      
+      let keo1 = 0;
+      let keo2 = 0;
+
+      let { winAmt, loseAmt } = getKeoValues(mode, m);
+
+      if (!isNaN(s1) && !isNaN(s2)) {
+        let isHam = (s1 === 0 || s2 === 0);
+        let effectiveWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
+        let effectiveLose = isHam ? loseAmt * 2 : loseAmt;
+
+        if (s1 > s2) { keo1 = effectiveWin; keo2 = effectiveLose; } 
+        else if (s2 > s1) { keo1 = effectiveLose; keo2 = effectiveWin; } 
+        else { keo1 = 0; keo2 = 0; }
+      }
+
+      const displayScore1 = (s1 === 0 ? "HẦM" : (isNaN(s1) ? '' : String(s1)));
+      const displayScore2 = (s2 === 0 ? "HẦM" : (isNaN(s2) ? '' : String(s2)));
+
+      const score1ColorClass = (s1 === 0 ? "score-ham text-red-600 bg-red-50 font-black" : "text-slate-800 bg-white");
+      const score2ColorClass = (s2 === 0 ? "score-ham text-red-600 bg-red-50 font-black" : "text-slate-800 bg-white");
+
+      const score1Inner = renderComponent('home.day-tab-input-1', {
+        displayScore1, score1ColorClass, dateStr, idx
+      });
+
+      const score2Inner = renderComponent('home.day-tab-input-2', {
+        displayScore2, score2ColorClass, dateStr, idx
+      });
+
+      const c1_p1_color = m.c1_p1 ? VDV_COLORS[vdvs.indexOf(m.c1_p1) % VDV_COLORS.length] : "#334155";
+      const c1_p2_color = m.c1_p2 ? VDV_COLORS[vdvs.indexOf(m.c1_p2) % VDV_COLORS.length] : "#334155";
+      const c2_p1_color = m.c2_p1 ? VDV_COLORS[vdvs.indexOf(m.c2_p1) % VDV_COLORS.length] : "#334155";
+      const c2_p2_color = m.c2_p2 ? VDV_COLORS[vdvs.indexOf(m.c2_p2) % VDV_COLORS.length] : "#334155";
+
+      let customKeoInputHtml = "";
+      if (mode === 'free') {
+        customKeoInputHtml = renderComponent('home.day-tab-td-1', {
+          m_customWin_or_default: (m.customWin !== undefined ? m.customWin : winAmt), dateStr, idx,
+          m_customLose_or_default: (m.customLose !== undefined ? m.customLose : loseAmt)
+        });
+      }
+
+      return renderComponent('home.day-tab-tr-1', {
+        dateStr, idx, m_id: m.id, c1_p1_color,
+        generateVdvOptionsHtml_m_c1_p1: (generateVdvOptionsHtml(m.c1_p1)), c1_p2_color,
+        generateVdvOptionsHtml_m_c1_p2: (generateVdvOptionsHtml(m.c1_p2)), c2_p1_color,
+        generateVdvOptionsHtml_m_c2_p1: (generateVdvOptionsHtml(m.c2_p1)), c2_p2_color,
+        generateVdvOptionsHtml_m_c2_p2: (generateVdvOptionsHtml(m.c2_p2)), score1Inner, score2Inner, customKeoInputHtml,
+        winLoseClass_keo1: (keo1 > 0 ? 'number-pos' : (keo1 < 0 ? 'number-neg' : 'number-zero')),
+        keo1: (keo1 > 0 ? `+${keo1}` : keo1),
+        winLoseClass_keo2: (keo2 > 0 ? 'number-pos' : (keo2 < 0 ? 'number-neg' : 'number-zero')),
+        keo2: (keo2 > 0 ? `+${keo2}` : keo2)
+      });
+    }
+
     function renderSingleDayTab(container, dateStr) {
       const matches = matchesData[dateStr] || [];
-      const currentMode = dateKeoMode[dateStr] || "default";
+      const normalMode = (!dateKeoMode[dateStr] || dateKeoMode[dateStr] === "free") ? "default" : dateKeoMode[dateStr];
+
+      let normalRows = "";
+      let freeRows = "";
+
+      matches.forEach((m, idx) => {
+        if (m.keoType === "free") {
+          freeRows += buildMatchRowHtml(dateStr, m, idx, "free");
+        } else {
+          normalRows += buildMatchRowHtml(dateStr, m, idx, normalMode);
+        }
+      });
 
       let html = renderComponent('home.day-tab', {
         dateStr,
-        freeKeoHeader: (currentMode === 'free' ? '<th class="py-2.5 px-2 text-center border-r border-slate-200" style="width:150px;">Mệnh giá thắng/thua</th>' : ''),
-        selected_currentMode_default: (currentMode === 'default' ? 'selected' : ''),
-        selected_currentMode_k25: (currentMode === 'k25' ? 'selected' : ''),
-        selected_currentMode_no_keo: (currentMode === 'no_keo' ? 'selected' : ''),
-        selected_currentMode_free: (currentMode === 'free' ? 'selected' : '')
+        selected_currentMode_default: (normalMode === 'default' ? 'selected' : ''),
+        selected_currentMode_k25: (normalMode === 'k25' ? 'selected' : ''),
+        selected_currentMode_no_keo: (normalMode === 'no_keo' ? 'selected' : ''),
+        freeMatchesRowsHtml: freeRows
       });
 
-      matches.forEach((m, idx) => {
-        const val1 = (m.score1 || "").toString().trim();
-        const val2 = (m.score2 || "").toString().trim();
-
-        const s1 = parseInt(val1);
-        const s2 = parseInt(val2);
-        
-        let keo1 = 0;
-        let keo2 = 0;
-
-        let { winAmt, loseAmt } = getKeoValues(currentMode, m);
-
-        if (!isNaN(s1) && !isNaN(s2)) {
-          let isHam = (s1 === 0 || s2 === 0);
-          let effectiveWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
-          let effectiveLose = isHam ? loseAmt * 2 : loseAmt;
-
-          if (s1 > s2) { keo1 = effectiveWin; keo2 = effectiveLose; } 
-          else if (s2 > s1) { keo1 = effectiveLose; keo2 = effectiveWin; } 
-          else { keo1 = 0; keo2 = 0; }
-        }
-
-        const displayScore1 = (s1 === 0 ? "HẦM" : (isNaN(s1) ? '' : String(s1)));
-        const displayScore2 = (s2 === 0 ? "HẦM" : (isNaN(s2) ? '' : String(s2)));
-
-        const score1ColorClass = (s1 === 0 ? "score-ham text-red-600 bg-red-50 font-black" : "text-slate-800 bg-white");
-        const score2ColorClass = (s2 === 0 ? "score-ham text-red-600 bg-red-50 font-black" : "text-slate-800 bg-white");
-
-        const score1Inner = renderComponent('home.day-tab-input-1', {
-          displayScore1, score1ColorClass, dateStr, idx
-        });
-
-        const score2Inner = renderComponent('home.day-tab-input-2', {
-          displayScore2, score2ColorClass, dateStr, idx
-        });
-
-        const c1_p1_color = m.c1_p1 ? VDV_COLORS[vdvs.indexOf(m.c1_p1) % VDV_COLORS.length] : "#334155";
-        const c1_p2_color = m.c1_p2 ? VDV_COLORS[vdvs.indexOf(m.c1_p2) % VDV_COLORS.length] : "#334155";
-        const c2_p1_color = m.c2_p1 ? VDV_COLORS[vdvs.indexOf(m.c2_p1) % VDV_COLORS.length] : "#334155";
-        const c2_p2_color = m.c2_p2 ? VDV_COLORS[vdvs.indexOf(m.c2_p2) % VDV_COLORS.length] : "#334155";
-
-        let customKeoInputHtml = "";
-        if (currentMode === 'free') {
-          customKeoInputHtml = renderComponent('home.day-tab-td-1', {
-            m_customWin_or_default: (m.customWin !== undefined ? m.customWin : winAmt), dateStr, idx,
-            m_customLose_or_default: (m.customLose !== undefined ? m.customLose : loseAmt)
-          });
-        }
-
-        html += renderComponent('home.day-tab-tr-1', {
-          dateStr, idx, m_id: m.id, c1_p1_color,
-          generateVdvOptionsHtml_m_c1_p1: (generateVdvOptionsHtml(m.c1_p1)), c1_p2_color,
-          generateVdvOptionsHtml_m_c1_p2: (generateVdvOptionsHtml(m.c1_p2)), c2_p1_color,
-          generateVdvOptionsHtml_m_c2_p1: (generateVdvOptionsHtml(m.c2_p1)), c2_p2_color,
-          generateVdvOptionsHtml_m_c2_p2: (generateVdvOptionsHtml(m.c2_p2)), score1Inner, score2Inner, customKeoInputHtml,
-          winLoseClass_keo1: (keo1 > 0 ? 'number-pos' : (keo1 < 0 ? 'number-neg' : 'number-zero')),
-          keo1: (keo1 > 0 ? `+${keo1}` : keo1),
-          winLoseClass_keo2: (keo2 > 0 ? 'number-pos' : (keo2 < 0 ? 'number-neg' : 'number-zero')),
-          keo2: (keo2 > 0 ? `+${keo2}` : keo2)
-        });
-      });
-
+      html += normalRows;
       html += renderComponent('home.day-tab-end-tbody-1');
       html += buildAbsentSelectorRow(dateStr, 0);
       renderSingleDaySummaryTable(dateStr, html, container);
@@ -720,13 +748,13 @@
     }
 /* ▲▲▲ KẾT THÚC XÁC THỰC ADMIN ▲▲▲ */
 
-/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Ngày (Căn giữa cột NGHỈ & tổng thực thu) ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Ngày (Thắng/Thua số nguyên & Phạt nghỉ cộng cột Tổng) ▼▼▼ BẮT ĐẦU */
     function renderSingleDaySummaryTable(dateStr, matchesHtml, container) {
       const targetContainer = container || document.getElementById("tabContent");
       if (!targetContainer) return;
 
       const matches = matchesData[dateStr] || [];
-      const currentMode = dateKeoMode[dateStr] || "default";
+      const currentMode = (!dateKeoMode[dateStr] || dateKeoMode[dateStr] === "free") ? "default" : dateKeoMode[dateStr];
       let stats = {};
 
       vdvs.forEach(v => { stats[v] = { played: 0, wincount: 0, losecount: 0, winK: 0, loseK: 0, total: 0 }; });
@@ -734,7 +762,8 @@
       matches.forEach(m => {
         const s1 = parseInt(m.score1);
         const s2 = parseInt(m.score2);
-        let { winAmt, loseAmt } = getKeoValues(currentMode, m);
+        const effectiveMode = (m.keoType === "free") ? "free" : currentMode;
+        let { winAmt, loseAmt } = getKeoValues(effectiveMode, m);
 
         if (!isNaN(s1) && !isNaN(s2)) {
           const pair1 = [m.c1_p1, m.c1_p2].filter(Boolean);
@@ -754,7 +783,8 @@
       });
 
       let sumBringBack = 0, sumThucThu = 0, sumFine = 0;
-      let btcThuVeCalculated = 0; 
+      let btcThuVeCalculated = 0;
+      let quyDuChuaDuTieuChi = 0;
       const fineMap = getAbsentFineMap(dateStr);
       let summaryRowsHtml = "";
 
@@ -771,19 +801,23 @@
           const vIndex = vdvs.indexOf(v);
           const vColor = VDV_COLORS[vIndex % VDV_COLORS.length];
 
-          const fine = isAbsent ? fineMap[v] : 0; // Tiền phạt nghỉ không phép (-30K) hoặc 0K
-          const netTotal = st.total + fine;       // Cộng trực tiếp phạt/nghỉ vào cột TỔNG
+          const fine = isAbsent ? fineMap[v] : 0; // -30k không phép | 0k có phép
+          const netTotal = st.total + fine;       // Cộng trực tiếp phạt nghỉ vào cột TỔNG
           sumFine += fine;
-          btcThuVeCalculated += netTotal;
 
           let bringBack = 0;
           if (st.played >= 4 && netTotal > 0) {
             bringBack = netTotal;
             sumBringBack += bringBack;
+          } else if (st.played < 4 && netTotal > 0) {
+            quyDuChuaDuTieuChi += netTotal;
           }
 
           if (isPaid) {
             sumThucThu += netTotal;
+            if (netTotal < 0) {
+              btcThuVeCalculated += Math.abs(netTotal);
+            }
           }
 
           let noteText = "";
@@ -825,9 +859,9 @@
             st_played: st.played > 0 ? st.played : (isAbsent ? 0 : '-'),
             st_wincount: st.wincount > 0 ? st.wincount : '', 
             st_losecount: st.losecount > 0 ? st.losecount : '',
-            if_bringBack_0: (bringBack > 0 ? `${bringBack}` : ''),
+            if_bringBack_0: (bringBack > 0 ? `+${bringBack}K` : '-'),
             if_st_total_0_class: (netTotal < 0 ? 'number-neg' : (netTotal > 0 ? 'number-pos' : 'number-zero')),
-            st_total: netTotal !== 0 ? (netTotal > 0 ? `+${netTotal}` : netTotal) : '0',
+            st_total: netTotal !== 0 ? (netTotal > 0 ? `+${netTotal}K` : `${netTotal}K`) : '0K',
             xinNghiCell,
             checkboxClass, if_isPaid: (isPaid ? 'checked' : ''), payKey,
             if_isAdminVerified: (isAdminVerified ? '' : 'Cần đăng nhập Admin'), noteText, noteStyle, noteClass
@@ -861,15 +895,17 @@
         summaryRowsHtml,
         countSelect,
         slots,
-        sumBringBack: sumBringBack !== 0 ? (sumBringBack > 0 ? `+${sumBringBack}` : sumBringBack) : '',
-        btcThuVeCalculated: btcThuVeCalculated !== 0 ? (btcThuVeCalculated > 0 ? `+${btcThuVeCalculated}` : btcThuVeCalculated) : '0',
+        sumBringBack: sumBringBack > 0 ? `+${sumBringBack}K` : '0K',
+        btcThuVeCalculated: btcThuVeCalculated > 0 ? `+${btcThuVeCalculated}K` : '0K',
         sumFine_color: (sumFine < 0 ? '#dc2626' : '#64748b'),
-        sumFine_value: sumFine !== 0 ? `${sumFine}k` : '0k',
-        sumThucThu: sumThucThu !== 0 ? (sumThucThu > 0 ? `+${sumThucThu}` : sumThucThu) : '0', 
+        sumFine_value: sumFine !== 0 ? `${sumFine}K` : '0K',
+        sumThucThu: sumThucThu !== 0 ? (sumThucThu > 0 ? `+${sumThucThu}K` : `${sumThucThu}K`) : '0K', 
         dateStr,
         isYes_color: (isYes ? '#16a34a' : '#dc2626'),
         selected_isYes: (isYes ? 'selected' : ''),
-        selected_not_isYes: (!isYes ? 'selected' : '')
+        selected_not_isYes: (!isYes ? 'selected' : ''),
+        quyCon_color: quyDuChuaDuTieuChi > 0 ? '#059669' : '#64748b',
+        quyCon: quyDuChuaDuTieuChi > 0 ? `+${quyDuChuaDuTieuChi}K` : '0K'
       });
 
       targetContainer.innerHTML = (matchesHtml || "") + (summaryTableHtml || "");
@@ -884,7 +920,7 @@
       if (dateStr && !dates.includes(dateStr)) {
         dates.push(dateStr);
         matchesData[dateStr] = Array.from({ length: 5 }, (_, i) => ({
-          id: i + 1, c1_p1: "", c1_p2: "", c2_p1: "", c2_p2: "", score1: "", score2: "", customWin: 5, customLose: -15
+          id: i + 1, keoType: "normal", c1_p1: "", c1_p2: "", c2_p1: "", c2_p2: "", score1: "", score2: "", customWin: 5, customLose: -15
         }));
         dateKeoMode[dateStr] = "default";
         currentTab = dateStr;
@@ -935,6 +971,7 @@
         let matches = matchesData[d] || [];
         let rows = matches.map((m, idx) => ({
           "Trận": idx + 1,
+          "Loại kèo": m.keoType === "free" ? "Kèo tự do" : "Kèo thường",
           "Cặp 1 - VĐV 1": m.c1_p1 || "",
           "Cặp 1 - VĐV 2": m.c1_p2 || "",
           "Cặp 2 - VĐV 1": m.c2_p1 || "",
@@ -1045,7 +1082,6 @@
 /* ▲▲▲ KẾT THÚC KHỐI [TONGHOP-MENU] ▲▲▲ */
 /* ▼▼▼ KHỐI [TONGHOP-TAB] · Bảng Tổng Hợp Các Ngày ▼▼▼ BẮT ĐẦU */
     function renderTongHopTab(container) {
-      // Chỉ lấy các ngày có trạng thái btcNoteAdminOption === "YES" (Đã chuyển về quỹ)
       let activeDates = dates.filter(d => {
         const pStatus = paymentStatus[d];
         return (pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption === "YES");
@@ -1071,7 +1107,7 @@
 
       activeDates.forEach(d => {
         const matches = matchesData[d] || [];
-        const currentMode = dateKeoMode[d] || "default";
+        const currentMode = (!dateKeoMode[d] || dateKeoMode[d] === "free") ? "default" : dateKeoMode[d];
 
         let statsDay = {};
         uniqueVdvs.forEach(v => { statsDay[v] = { played: 0, total: 0 }; });
@@ -1079,8 +1115,8 @@
         matches.forEach(m => {
           const s1 = parseInt(m.score1);
           const s2 = parseInt(m.score2);
-
-          let { winAmt, loseAmt } = getKeoValues(currentMode, m);
+          const effectiveMode = (m.keoType === "free") ? "free" : currentMode;
+          let { winAmt, loseAmt } = getKeoValues(effectiveMode, m);
 
           if (!isNaN(s1) && !isNaN(s2)) {
             const pair1 = [m.c1_p1, m.c1_p2].filter(Boolean);
@@ -1120,7 +1156,6 @@
           }
         });
 
-        // Gán đúng giá trị bằng đúng BTC thực thu của ngày đó
         dayTotalsSum[d] = btcThuVeCalculatedDay;
       });
 
@@ -2728,7 +2763,7 @@
       dates = [todayStr];
       matchesData = {};
       matchesData[todayStr] = [
-        { id: 1, c1_p1: "Trí Đỏ", c1_p2: "Long Diễn", c2_p1: "Tuấn La", c2_p2: "Thành Sóc", score1: "11", score2: "9", customWin: 5, customLose: -15 }
+        { id: 1, keoType: "normal", c1_p1: "Trí Đỏ", c1_p2: "Long Diễn", c2_p1: "Tuấn La", c2_p2: "Thành Sóc", score1: "11", score2: "9", customWin: 5, customLose: -15 }
       ];
       dateKeoMode[todayStr] = "default";
 
@@ -2806,3 +2841,4 @@
       listenToFirestore();
     };
 /* ▲▲▲ KẾT THÚC KHỐI [CORE-INIT] ▲▲▲ */
+```[cite: 11]

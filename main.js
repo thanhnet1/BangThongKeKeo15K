@@ -527,7 +527,7 @@
       return { winAmt, loseAmt };
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-KEO-HELPERS] ▲▲▲ */
-/* ▼▼▼ KHỐI [HOME-DAYTAB] · Bảng Kèo Truyền Thống + Quản Lý Nghỉ + Bảng Kèo Tùy Chọn ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [HOME-DAYTAB] · Bảng Kèo Truyền Thống + Tổng Hợp Truyền Thống + Quản Lý Nghỉ + Kèo Tùy Chọn + Thống Kê Tùy Chọn ▼▼▼ BẮT ĐẦU */
     function buildMatchRowHtml(dateStr, m, idx, mode) {
       const safeMatch = m || {};
       const val1 = (safeMatch.score1 || "").toString().trim();
@@ -591,11 +591,147 @@
       });
     }
 
+    function computeFilteredStats(matchesList, forceMode = null, fallbackMode = "default") {
+      const stMap = {};
+      vdvs.forEach(v => {
+        stMap[v] = { played: 0, wincount: 0, losecount: 0, total: 0 };
+      });
+
+      (matchesList || []).forEach(m => {
+        if (!m) return;
+        const s1 = parseInt(m.score1);
+        const s2 = parseInt(m.score2);
+        const modeToUse = forceMode || ((m.keoType === "free") ? "free" : fallbackMode);
+        const { winAmt, loseAmt } = getKeoValues(modeToUse, m);
+
+        if (!isNaN(s1) && !isNaN(s2)) {
+          const pair1 = [m.c1_p1, m.c1_p2].filter(Boolean);
+          const pair2 = [m.c2_p1, m.c2_p2].filter(Boolean);
+          const isHam = (s1 === 0 || s2 === 0);
+          const effectiveWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
+          const effectiveLose = isHam ? loseAmt * 2 : loseAmt;
+
+          if (s1 > s2) {
+            pair1.forEach(v => { if (stMap[v]) { stMap[v].played++; stMap[v].wincount++; stMap[v].total += effectiveWin; } });
+            pair2.forEach(v => { if (stMap[v]) { stMap[v].played++; stMap[v].losecount++; stMap[v].total += effectiveLose; } });
+          } else if (s2 > s1) {
+            pair2.forEach(v => { if (stMap[v]) { stMap[v].played++; stMap[v].wincount++; stMap[v].total += effectiveWin; } });
+            pair1.forEach(v => { if (stMap[v]) { stMap[v].played++; stMap[v].losecount++; stMap[v].total += effectiveLose; } });
+          }
+        }
+      });
+
+      return stMap;
+    }
+
+    function buildNormalSummaryTableHtml(dateStr, normalMatches, normalMode) {
+      const stMap = computeFilteredStats(normalMatches, null, normalMode);
+      const uniqueVdvs = Array.from(new Set(vdvs));
+      const activeRows = uniqueVdvs.filter(v => stMap[v] && stMap[v].played > 0);
+
+      let sumPlayed = 0, sumWin = 0, sumLose = 0, sumTotal = 0;
+
+      const bodyHtml = activeRows.length > 0
+        ? activeRows.map(v => {
+            const st = stMap[v];
+            sumPlayed += st.played;
+            sumWin += st.wincount;
+            sumLose += st.losecount;
+            sumTotal += st.total;
+            const vIndex = vdvs.indexOf(v);
+            const vColor = vIndex !== -1 ? VDV_COLORS[vIndex % VDV_COLORS.length] : "#1e293b";
+            const totalClass = st.total > 0 ? "number-pos" : (st.total < 0 ? "number-neg" : "number-zero");
+            const totalText = st.total > 0 ? `+${st.total}` : `${st.total}`;
+            return `
+              <tr class="border-b border-slate-100 hover:bg-slate-50/70">
+                <td class="py-1.5 px-2 font-bold text-[11px] whitespace-nowrap" style="color:${vColor};">${v}</td>
+                <td class="py-1.5 px-1.5 text-center font-bold text-slate-700 text-[11px] whitespace-nowrap">${st.played}</td>
+                <td class="py-1.5 px-1.5 text-center font-bold text-emerald-600 text-[11px] whitespace-nowrap">${st.wincount || '-'}</td>
+                <td class="py-1.5 px-1.5 text-center font-bold text-rose-600 text-[11px] whitespace-nowrap">${st.losecount || '-'}</td>
+                <td class="py-1.5 px-2 text-right font-extrabold text-[11px] whitespace-nowrap ${totalClass}">${totalText}</td>
+              </tr>
+            `;
+          }).join('')
+        : `<tr><td colspan="5" class="py-2.5 px-2 text-center text-slate-400 italic text-[11px]">Chưa có kết quả kèo truyền thống.</td></tr>`;
+
+      const sumTotalClass = sumTotal > 0 ? "number-pos" : (sumTotal < 0 ? "number-neg" : "number-zero");
+      const sumTotalText = sumTotal > 0 ? `+${sumTotal}` : `${sumTotal}`;
+
+      return `
+        <div class="border-t border-slate-200 bg-slate-50/60">
+          <div class="px-3 py-1.5 bg-slate-100/90 border-b border-slate-200 flex items-center justify-between">
+            <span class="text-[11px] font-black text-slate-700 uppercase tracking-wide">
+              <i class="fa-solid fa-square-poll-vertical text-slate-600 mr-1"></i>TỔNG HỢP KÈO TRUYỀN THỐNG
+            </span>
+            <span class="text-[10px] font-bold text-slate-500">${dateStr}</span>
+          </div>
+          <div class="w-full overflow-x-auto">
+            <table class="min-w-[420px] w-full border-collapse text-[11px]">
+              <thead>
+                <tr class="bg-slate-200/70 text-slate-700 border-b border-slate-200 font-extrabold text-[10px] uppercase">
+                  <th class="py-1.5 px-2 text-left">PICK THỦ</th>
+                  <th class="w-16 py-1.5 px-1.5 text-center">TRẬN</th>
+                  <th class="w-16 py-1.5 px-1.5 text-center">WIN</th>
+                  <th class="w-16 py-1.5 px-1.5 text-center">LOSE</th>
+                  <th class="w-24 py-1.5 px-2 text-right">TỔNG KÈO</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${bodyHtml}
+              </tbody>
+              <tfoot>
+                <tr class="bg-slate-100 border-t border-slate-300 font-black text-[11px]">
+                  <td class="py-1.5 px-2 text-slate-800 uppercase">TỔNG CỘNG</td>
+                  <td class="py-1.5 px-1.5 text-center text-slate-800">${sumPlayed}</td>
+                  <td class="py-1.5 px-1.5 text-center text-emerald-700">${sumWin}</td>
+                  <td class="py-1.5 px-1.5 text-center text-rose-700">${sumLose}</td>
+                  <td class="py-1.5 px-2 text-right ${sumTotalClass}">${sumTotalText}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
     function buildFreeMatchTableHtml(dateStr, freeRowsWithIdx) {
       const hasFree = freeRowsWithIdx.length > 0;
+      const freeMatchesOnly = freeRowsWithIdx.map(item => item.m);
+      const stMap = computeFilteredStats(freeMatchesOnly, "free", "free");
+      const uniqueVdvs = Array.from(new Set(vdvs));
+      const activeFreeVdvs = uniqueVdvs.filter(v => stMap[v] && stMap[v].played > 0);
+
+      let freeSumPlayed = 0, freeSumWin = 0, freeSumLose = 0, freeSumTotal = 0;
+
       const bodyHtml = hasFree
         ? freeRowsWithIdx.map(({ m, idx }) => buildMatchRowHtml(dateStr, m, idx, "free")).join('')
         : `<tr><td colspan="7" class="py-3 px-2 text-center text-slate-400 italic text-[11px]">Chưa có trận kèo tùy chọn nào. Bấm "+ Thêm Trận" để tạo.</td></tr>`;
+
+      const statsBodyHtml = activeFreeVdvs.length > 0
+        ? activeFreeVdvs.map(v => {
+            const st = stMap[v];
+            freeSumPlayed += st.played;
+            freeSumWin += st.wincount;
+            freeSumLose += st.losecount;
+            freeSumTotal += st.total;
+            const vIndex = vdvs.indexOf(v);
+            const vColor = vIndex !== -1 ? VDV_COLORS[vIndex % VDV_COLORS.length] : "#1e293b";
+            const totalClass = st.total > 0 ? "number-pos" : (st.total < 0 ? "number-neg" : "number-zero");
+            const totalText = st.total > 0 ? `+${st.total}` : `${st.total}`;
+            return `
+              <tr class="border-b border-indigo-100 hover:bg-indigo-50/50">
+                <td class="py-1.5 px-2 font-bold text-[11px] whitespace-nowrap" style="color:${vColor};">${v}</td>
+                <td class="py-1.5 px-1.5 text-center font-bold text-slate-700 text-[11px] whitespace-nowrap">${st.played}</td>
+                <td class="py-1.5 px-1.5 text-center font-bold text-emerald-600 text-[11px] whitespace-nowrap">${st.wincount || '-'}</td>
+                <td class="py-1.5 px-1.5 text-center font-bold text-rose-600 text-[11px] whitespace-nowrap">${st.losecount || '-'}</td>
+                <td class="py-1.5 px-2 text-right font-extrabold text-[11px] whitespace-nowrap ${totalClass}">${totalText}</td>
+              </tr>
+            `;
+          }).join('')
+        : `<tr><td colspan="5" class="py-2.5 px-2 text-center text-slate-400 italic text-[11px]">Chưa có kết quả kèo tùy chọn.</td></tr>`;
+
+      const freeSumTotalClass = freeSumTotal > 0 ? "number-pos" : (freeSumTotal < 0 ? "number-neg" : "number-zero");
+      const freeSumTotalText = freeSumTotal > 0 ? `+${freeSumTotal}` : `${freeSumTotal}`;
 
       return `
         <div class="bg-white rounded-xl shadow-sm border border-indigo-200 overflow-hidden mt-3">
@@ -610,22 +746,57 @@
             </button>
           </div>
           <div class="w-full overflow-x-auto">
-            <table class="min-w-[590px] w-full border-collapse text-[11px]">
+            <table class="min-w-[640px] w-full border-collapse text-[11px]">
               <thead>
                 <tr class="bg-indigo-50 text-indigo-950 border-b border-indigo-200 font-extrabold text-[10px] uppercase">
-                  <th class="w-10 py-2 px-1.5 text-center">#</th>
-                  <th class="py-2 px-1.5 text-left">Cặp 1</th>
-                  <th class="w-24 py-2 px-1.5 text-center">Tỷ số</th>
-                  <th class="py-2 px-1.5 text-left">Cặp 2</th>
-                  <th class="w-28 py-2 px-1.5 text-center">Mức Kèo (+ / -)</th>
-                  <th class="w-16 py-2 px-1.5 text-center">Kèo</th>
-                  <th class="w-9 py-2 px-1 text-center">Xóa</th>
+                  <th class="w-11 py-2 px-1.5 text-center">#</th>
+                  <th class="min-w-[135px] py-2 px-2 text-left">Cặp 1</th>
+                  <th class="w-28 py-2 px-1.5 text-center">Tỷ số</th>
+                  <th class="min-w-[135px] py-2 px-2 text-left">Cặp 2</th>
+                  <th class="w-36 py-2 px-1.5 text-center">Mức Kèo (+ / -)</th>
+                  <th class="w-20 py-2 px-1.5 text-center">Kèo</th>
+                  <th class="w-11 py-2 px-1 text-center">Xóa</th>
                 </tr>
               </thead>
               <tbody id="freeMatchesTbody">
                 ${bodyHtml}
               </tbody>
             </table>
+          </div>
+
+          <!-- BẢNG THỐNG KÊ KÈO TÙY CHỌN NGAY BÊN DƯỚI -->
+          <div class="border-t border-indigo-200 bg-indigo-50/40">
+            <div class="px-3 py-1.5 bg-indigo-100/80 border-b border-indigo-200 flex items-center justify-between">
+              <span class="text-[11px] font-black text-indigo-950 uppercase tracking-wide">
+                <i class="fa-solid fa-chart-simple text-indigo-700 mr-1"></i>THỐNG KÊ KÈO TÙY CHỌN
+              </span>
+              <span class="text-[10px] font-bold text-indigo-700">${dateStr}</span>
+            </div>
+            <div class="w-full overflow-x-auto">
+              <table class="min-w-[420px] w-full border-collapse text-[11px]">
+                <thead>
+                  <tr class="bg-indigo-100/60 text-indigo-950 border-b border-indigo-200 font-extrabold text-[10px] uppercase">
+                    <th class="py-1.5 px-2 text-left">PICK THỦ</th>
+                    <th class="w-16 py-1.5 px-1.5 text-center">TRẬN</th>
+                    <th class="w-16 py-1.5 px-1.5 text-center">WIN</th>
+                    <th class="w-16 py-1.5 px-1.5 text-center">LOSE</th>
+                    <th class="w-24 py-1.5 px-2 text-right">TỔNG KÈO</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${statsBodyHtml}
+                </tbody>
+                <tfoot>
+                  <tr class="bg-indigo-100/80 border-t border-indigo-300 font-black text-[11px]">
+                    <td class="py-1.5 px-2 text-indigo-950 uppercase">TỔNG CỘNG</td>
+                    <td class="py-1.5 px-1.5 text-center text-slate-800">${freeSumPlayed}</td>
+                    <td class="py-1.5 px-1.5 text-center text-emerald-700">${freeSumWin}</td>
+                    <td class="py-1.5 px-1.5 text-center text-rose-700">${freeSumLose}</td>
+                    <td class="py-1.5 px-2 text-right ${freeSumTotalClass}">${freeSumTotalText}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
           </div>
         </div>
       `.replace(/\{\{\{dateStr\}\}\}/g, dateStr).replace(/\{\{dateStr\}\}/g, dateStr);
@@ -636,6 +807,7 @@
       const normalMode = (!dateKeoMode[dateStr] || dateKeoMode[dateStr] === "free") ? "default" : dateKeoMode[dateStr];
 
       let normalRows = "";
+      let normalMatchesOnly = [];
       let freeRowsWithIdx = [];
 
       matches.forEach((m, idx) => {
@@ -643,6 +815,7 @@
           freeRowsWithIdx.push({ m, idx });
         } else {
           normalRows += buildMatchRowHtml(dateStr, m, idx, normalMode);
+          normalMatchesOnly.push(m);
         }
       });
 
@@ -656,7 +829,9 @@
       html += normalRows;
       html += renderComponent('home.day-tab-end-tbody-1');
       html += buildAbsentSelectorRow(dateStr, 0);
-      html += `</div></div>`;
+      html += `</div>`;
+      html += buildNormalSummaryTableHtml(dateStr, normalMatchesOnly, normalMode);
+      html += `</div>`;
       html += buildFreeMatchTableHtml(dateStr, freeRowsWithIdx);
 
       renderSingleDaySummaryTable(dateStr, html, container);

@@ -668,8 +668,6 @@
         const cells = Array.from(tr.children);
         if (cells.length < 6) return;
 
-        // Xác định vị trí các cột theo nội dung/attribute hoặc vị trí chuẩn:
-        // Thông thường: [0:#], [1:Cặp 1], [2:Tỷ số], [3:Cặp 2], [4:(tuỳ chọn) Mức kèo], [kế cuối:Kèo], [cuối:Xóa]
         let idxC1 = -1, idxScore = -1, idxC2 = -1, idxCustomKeo = -1, idxKeo = -1, idxDelete = -1;
 
         cells.forEach((cell, i) => {
@@ -689,7 +687,6 @@
           else if (txt === 'kèo' || txt === 'keo' || cell.querySelector('.cmtd-keo-badge')) idxKeo = i;
         });
 
-        // Nếu không dò được đầy đủ và đủ 7 cột dạng [#, C1, Score, C2, CustomKeo, Keo, Del]
         if (idxC1 === -1 && cells.length >= 6) {
           idxC1 = 1;
           idxScore = 2;
@@ -713,7 +710,6 @@
         if (idxKeo > -1 && cells[idxKeo]) ordered.push(cells[idxKeo]);
         if (idxDelete > -1 && cells[idxDelete]) ordered.push(cells[idxDelete]);
 
-        // Bổ sung mọi cell còn lại nếu có
         cells.forEach((cell, i) => {
           if (!ordered.includes(cell)) ordered.push(cell);
         });
@@ -834,114 +830,257 @@
       return stMap;
     }
 
-    function buildNormalSummaryTableHtml(dateStr, normalMatches, normalMode) {
-      const stMap = computeFilteredStats(normalMatches, null, normalMode);
+    /* ▼▼▼ HÀM DÙNG CHUNG DỰNG BẢNG TỔNG HỢP / THỐNG KÊ THEO ĐÚNG CẤU TRÚC BẢNG TỔNG HỢP NGÀY ▼▼▼ */
+    function buildDailyStyleSummaryBlockHtml(options) {
+      const {
+        dateStr,
+        matchesList,
+        forceMode = null,
+        fallbackMode = "default",
+        includeAbsent = false,
+        payPrefix = "day_normal",
+        titleText = "TỔNG HỢP KÈO TRUYỀN THỐNG",
+        iconClass = "fa-square-poll-vertical text-slate-700",
+        headerBgClass = "bg-slate-100/90 text-slate-800 border-slate-200",
+        badgeTextClass = "text-slate-500",
+        wrapperBorderClass = "border-slate-200 bg-slate-50/60"
+      } = options;
+
+      const stMap = computeFilteredStats(matchesList, forceMode, fallbackMode);
       const uniqueVdvs = Array.from(new Set(vdvs));
-      const activeRows = uniqueVdvs.filter(v => stMap[v] && stMap[v].played > 0);
+      const fineMap = includeAbsent ? getAbsentFineMap(dateStr) : {};
+      const infoAbsent = includeAbsent ? getAbsentInfo(dateStr) : { count: 0, players: [], status: {} };
+      const dJs = escAbsentJs(dateStr);
 
-      let sumPlayed = 0, sumWin = 0, sumLose = 0, sumTotal = 0;
+      let sumBringBack = 0, sumThucThu = 0, sumFine = 0;
+      let btcThuVeCalculated = 0;
+      let quyDuChuaDuTieuChi = 0;
+      let summaryRowsHtml = "";
 
-      const bodyHtml = activeRows.length > 0
-        ? activeRows.map(v => {
-            const st = stMap[v];
-            sumPlayed += st.played;
-            sumWin += st.wincount;
-            sumLose += st.losecount;
-            sumTotal += st.total;
-            const vIndex = vdvs.indexOf(v);
-            const vColor = vIndex !== -1 ? VDV_COLORS[vIndex % VDV_COLORS.length] : "#1e293b";
-            const totalClass = st.total > 0 ? "number-pos" : (st.total < 0 ? "number-neg" : "number-zero");
-            const totalText = st.total > 0 ? `+${st.total}` : `${st.total}`;
-            return `
-              <tr class="border-b border-slate-100 hover:bg-slate-50/70">
-                <td class="py-1.5 px-2 font-bold text-[11px] whitespace-nowrap" style="color:${vColor};">${v}</td>
-                <td class="py-1.5 px-1.5 text-center font-bold text-slate-700 text-[11px] whitespace-nowrap">${st.played}</td>
-                <td class="py-1.5 px-1.5 text-center font-bold text-emerald-600 text-[11px] whitespace-nowrap">${st.wincount || '-'}</td>
-                <td class="py-1.5 px-1.5 text-center font-bold text-rose-600 text-[11px] whitespace-nowrap">${st.losecount || '-'}</td>
-                <td class="py-1.5 px-2 text-right font-extrabold text-[11px] whitespace-nowrap ${totalClass}">${totalText}</td>
-              </tr>
+      uniqueVdvs.forEach((v) => {
+        const st = stMap[v] || { played: 0, wincount: 0, losecount: 0, total: 0 };
+        const isAbsent = includeAbsent && Object.prototype.hasOwnProperty.call(fineMap, v);
+
+        if (st.played > 0 || isAbsent) {
+          const payKey = `${payPrefix}_${dateStr}_${v}`;
+          const isPaid = !!(paymentStatus && paymentStatus[payKey]);
+          const vIndex = vdvs.indexOf(v);
+          const vColor = vIndex !== -1 ? VDV_COLORS[vIndex % VDV_COLORS.length] : "#1e293b";
+
+          const fine = isAbsent ? fineMap[v] : 0;
+          const netTotal = st.total + fine;
+          sumFine += fine;
+
+          let bringBack = 0;
+          if (st.played >= 4 && netTotal > 0) {
+            bringBack = netTotal;
+            sumBringBack += bringBack;
+          } else if (st.played < 4 && netTotal > 0) {
+            quyDuChuaDuTieuChi += netTotal;
+          }
+
+          if (isPaid) {
+            sumThucThu += netTotal;
+            if (netTotal < 0) {
+              btcThuVeCalculated += Math.abs(netTotal);
+            }
+          }
+
+          let noteText = "";
+          let noteStyle = "";
+          let noteClass = "";
+
+          if (isAbsent && st.played === 0) {
+            if (fine < 0) {
+              noteText = isPaid ? "Đã nộp phạt" : "Chưa nộp";
+              noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#dc2626; font-weight:700;";
+            } else {
+              noteText = "Nghỉ 0k";
+              noteStyle = "color:#64748b; font-weight:600;";
+            }
+          } else if (netTotal < 0) {
+            noteText = isPaid ? "Đã nộp" : "Chưa nộp";
+            noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#dc2626; font-weight:700;";
+          } else if (netTotal > 0) {
+            noteText = isPaid ? "Đã nhận" : "Chưa nhận";
+            noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#0284c7; font-weight:700;";
+          } else {
+            noteText = "-";
+            noteStyle = "color:#94a3b8;";
+          }
+
+          let xinNghiCell = "-";
+          if (isAbsent) {
+            let slotIdx = infoAbsent.players.indexOf(v);
+            let isUnexcused = (infoAbsent.status[v] !== 'excused');
+            xinNghiCell = `
+              <select onchange="setAbsentStatus('${dJs}', ${slotIdx}, this.value)" class="text-[9.5px] font-extrabold rounded border border-slate-300 px-0.5 py-0.5 bg-white text-center w-full" style="color: ${isUnexcused ? '#dc2626' : '#16a34a'};">
+                <option value="unexcused" ${isUnexcused ? 'selected' : ''}>-30k</option>
+                <option value="excused" ${!isUnexcused ? 'selected' : ''}>0k</option>
+              </select>
             `;
-          }).join('')
-        : `<tr><td colspan="5" class="py-2.5 px-2 text-center text-slate-400 italic text-[11px]">Chưa có kết quả kèo truyền thống.</td></tr>`;
+          }
 
-      const sumTotalClass = sumTotal > 0 ? "number-pos" : (sumTotal < 0 ? "number-neg" : "number-zero");
-      const sumTotalText = sumTotal > 0 ? `+${sumTotal}` : `${sumTotal}`;
+          const checkboxClass = isAdminVerified ? "checkbox-cell admin-active" : "checkbox-cell";
+
+          summaryRowsHtml += renderComponent('home.summary-tr-1', {
+            vColor, v,
+            st_played: st.played > 0 ? st.played : (isAbsent ? 0 : '-'),
+            st_wincount: st.wincount > 0 ? st.wincount : '',
+            st_losecount: st.losecount > 0 ? st.losecount : '',
+            if_bringBack_0: (bringBack > 0 ? `${bringBack}` : ''),
+            if_st_total_0_class: (netTotal < 0 ? 'number-neg' : (netTotal > 0 ? 'number-pos' : 'number-zero')),
+            st_total: `${netTotal}`,
+            xinNghiCell,
+            checkboxClass, if_isPaid: (isPaid ? 'checked' : ''), payKey,
+            if_isAdminVerified: (isAdminVerified ? '' : 'Cần đăng nhập Admin'), noteText, noteStyle, noteClass
+          });
+        }
+      });
+
+      if (!summaryRowsHtml) {
+        summaryRowsHtml = `<tr><td colspan="9" class="py-2.5 px-2 text-center text-slate-400 italic text-[11px]">Chưa có dữ liệu thống kê.</td></tr>`;
+      }
+
+      const pStatus = paymentStatus[dateStr];
+      const currentBtcAdminOption = (pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption) ? pStatus.btcNoteAdminOption : "NO";
+      const isYes = currentBtcAdminOption === "YES";
+
+      const absentFooterHtml = includeAbsent ? `
+        <div class="px-2.5 sm:px-3 py-2 bg-white border-t border-slate-200 flex flex-wrap items-center gap-2 text-[10.5px] sm:text-xs">
+          <span class="font-black text-rose-600 uppercase tracking-tight flex items-center gap-1 whitespace-nowrap">
+            <i class="fa-solid fa-user-slash text-xs"></i>PICK THỦ NGHỈ:
+          </span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select onchange="setAbsentCount('${dJs}', this.value)" class="text-[10px] font-bold text-slate-800 bg-white border border-slate-300 rounded px-1.5 py-0.5">
+              ${ABSENT_COUNT_OPTIONS.map(n => `<option value="${n}" ${infoAbsent.count === n ? 'selected' : ''}>${n === 0 ? 'Không' : n + ' VĐV'}</option>`).join('')}
+            </select>
+            ${infoAbsent.players.map((cur, i) => {
+              const names = Array.from(new Set(vdvs));
+              const optHtml = names.map(nm => `<option value="${escAbsentAttr(nm)}" ${cur === nm ? 'selected' : ''}>${nm}</option>`).join('');
+              return `
+                <select onchange="setAbsentPlayerSlot('${dJs}', ${i}, this.value)" class="text-[10px] font-bold border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[82px] truncate">
+                  <option value="">-- Chọn --</option>
+                  ${optHtml}
+                </select>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      const sumFineColor = sumFine < 0 ? '#dc2626' : '#64748b';
+      const sumFineValue = sumFine !== 0 ? `${sumFine}k` : '0k';
+      const quyConColor = quyDuChuaDuTieuChi > 0 ? '#059669' : '#64748b';
+      const quyConVal = quyDuChuaDuTieuChi > 0 ? `${quyDuChuaDuTieuChi}` : '0';
+      const isYesColor = isYes ? '#16a34a' : '#dc2626';
 
       return `
-        <div class="border-t border-slate-200 bg-slate-50/60">
-          <div class="px-3 py-1.5 bg-slate-100/90 border-b border-slate-200 flex items-center justify-between">
-            <span class="text-[11px] font-black text-slate-700 uppercase tracking-wide">
-              <i class="fa-solid fa-square-poll-vertical text-slate-600 mr-1"></i>TỔNG HỢP KÈO TRUYỀN THỐNG
+        <div class="border-t ${wrapperBorderClass} sum-table-container">
+          <div class="px-3 py-1.5 ${headerBgClass} border-b flex items-center justify-between">
+            <span class="text-[11px] font-black uppercase tracking-wide">
+              <i class="fa-solid ${iconClass} mr-1"></i>${titleText}
             </span>
-            <span class="text-[10px] font-bold text-slate-500">${dateStr}</span>
+            <span class="text-[10px] font-bold ${badgeTextClass}">${dateStr}</span>
           </div>
-          <div class="w-full overflow-x-auto">
-            <table class="min-w-[440px] w-full border-collapse text-[11px]">
+
+          <div class="w-full sum-table-container">
+            <table class="day-summary-table sum-table-responsive">
+              <colgroup>
+                <col style="width:17%;" />
+                <col style="width:7.5%;" />
+                <col style="width:7.5%;" />
+                <col style="width:8.5%;" />
+                <col style="width:10%;" />
+                <col style="width:10.5%;" />
+                <col style="width:9.5%;" />
+                <col style="width:8.5%;" />
+                <col style="width:21%;" />
+              </colgroup>
               <thead>
-                <tr class="bg-slate-200/70 text-slate-700 border-b border-slate-200 font-extrabold text-[10px] uppercase whitespace-nowrap">
-                  <th class="py-1.5 px-2 text-left">PICK THỦ</th>
-                  <th class="w-16 py-1.5 px-1.5 text-center">TRẬN</th>
-                  <th class="w-16 py-1.5 px-1.5 text-center">WIN</th>
-                  <th class="w-16 py-1.5 px-1.5 text-center">LOSE</th>
-                  <th class="w-24 py-1.5 px-2 text-right">TỔNG KÈO</th>
+                <tr>
+                  <th class="text-left">PICK THỦ</th>
+                  <th class="text-center">TRẬN</th>
+                  <th class="text-center">WIN</th>
+                  <th class="text-center">LOSE</th>
+                  <th class="text-center">BỎ TÚI</th>
+                  <th class="text-center">TỔNG</th>
+                  <th class="text-center">NGHỈ</th>
+                  <th class="text-center">THỰC</th>
+                  <th class="text-center">NOTE</th>
                 </tr>
               </thead>
               <tbody>
-                ${bodyHtml}
+                ${summaryRowsHtml}
               </tbody>
-              <tfoot>
-                <tr class="bg-slate-100 border-t border-slate-300 font-black text-[11px] whitespace-nowrap">
-                  <td class="py-1.5 px-2 text-slate-800 uppercase">TỔNG CỘNG</td>
-                  <td class="py-1.5 px-1.5 text-center text-slate-800">${sumPlayed}</td>
-                  <td class="py-1.5 px-1.5 text-center text-emerald-700">${sumWin}</td>
-                  <td class="py-1.5 px-1.5 text-center text-rose-700">${sumLose}</td>
-                  <td class="py-1.5 px-2 text-right ${sumTotalClass}">${sumTotalText}</td>
-                </tr>
-              </tfoot>
             </table>
+          </div>
+
+          ${absentFooterHtml}
+
+          <div class="day-summary-foot-grid bg-slate-50 border-t border-slate-200 grid grid-cols-12 items-center px-1.5 sm:px-3 py-2 text-[10px] sm:text-xs font-black">
+            <div class="col-span-5 text-slate-900 uppercase leading-tight">
+              TỔNG BTC THU VỀ
+            </div>
+            <div class="col-span-1 text-center text-slate-400">-</div>
+            <div class="col-span-1 text-center text-slate-400">-</div>
+            <div class="col-span-1 text-center text-slate-800">${btcThuVeCalculated}</div>
+            <div class="col-span-1 text-center" style="color:${sumFineColor};">${sumFineValue}</div>
+            <div class="col-span-1 text-center" style="color:${quyConColor};">${quyConVal}</div>
+            <div class="col-span-2 flex items-center justify-end gap-1">
+              <span class="inline-block w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full shrink-0" style="background:${isYesColor};"></span>
+              <select onchange="handleBtcNoteAdminChange('${dJs}', this)" style="color:${isYesColor};" class="text-[9.5px] sm:text-[11px] font-extrabold bg-white border border-slate-300 rounded px-1 py-0.5 max-w-[64px] sm:max-w-none">
+                <option value="YES" ${isYes ? 'selected' : ''}>CÓ</option>
+                <option value="NO" ${!isYes ? 'selected' : ''}>KHÔNG</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="px-2.5 sm:px-3 py-2.5 bg-white border-t border-slate-200 flex items-center justify-between text-xs sm:text-sm font-black">
+            <span class="text-slate-900 uppercase tracking-tight">TỔNG BTC THỰC THU:</span>
+            <span class="text-slate-900">${sumThucThu}</span>
           </div>
         </div>
       `;
     }
 
+    function buildNormalSummaryTableHtml(dateStr, normalMatches, normalMode) {
+      return buildDailyStyleSummaryBlockHtml({
+        dateStr,
+        matchesList: normalMatches,
+        forceMode: null,
+        fallbackMode: normalMode,
+        includeAbsent: true,
+        payPrefix: "normal_stat",
+        titleText: "TỔNG HỢP KÈO TRUYỀN THỐNG",
+        iconClass: "fa-square-poll-vertical text-slate-700",
+        headerBgClass: "bg-slate-100/90 text-slate-800 border-slate-200",
+        badgeTextClass: "text-slate-500",
+        wrapperBorderClass: "border-slate-200 bg-slate-50/60"
+      });
+    }
+
     function buildFreeMatchTableHtml(dateStr, freeRowsWithIdx) {
       const hasFree = freeRowsWithIdx.length > 0;
       const freeMatchesOnly = freeRowsWithIdx.map(item => item.m);
-      const stMap = computeFilteredStats(freeMatchesOnly, "free", "free");
-      const uniqueVdvs = Array.from(new Set(vdvs));
-      const activeFreeVdvs = uniqueVdvs.filter(v => stMap[v] && stMap[v].played > 0);
-
-      let freeSumPlayed = 0, freeSumWin = 0, freeSumLose = 0, freeSumTotal = 0;
 
       const bodyHtml = hasFree
         ? freeRowsWithIdx.map(({ m, idx }) => buildMatchRowHtml(dateStr, m, idx, "free")).join('')
         : `<tr><td colspan="7" class="py-3 px-2 text-center text-slate-400 italic text-[11px]">Chưa có trận kèo tùy chọn nào. Bấm "+ Thêm Trận" để tạo.</td></tr>`;
 
-      const statsBodyHtml = activeFreeVdvs.length > 0
-        ? activeFreeVdvs.map(v => {
-            const st = stMap[v];
-            freeSumPlayed += st.played;
-            freeSumWin += st.wincount;
-            freeSumLose += st.losecount;
-            freeSumTotal += st.total;
-            const vIndex = vdvs.indexOf(v);
-            const vColor = vIndex !== -1 ? VDV_COLORS[vIndex % VDV_COLORS.length] : "#1e293b";
-            const totalClass = st.total > 0 ? "number-pos" : (st.total < 0 ? "number-neg" : "number-zero");
-            const totalText = st.total > 0 ? `+${st.total}` : `${st.total}`;
-            return `
-              <tr class="border-b border-indigo-100 hover:bg-indigo-50/50">
-                <td class="py-1.5 px-2 font-bold text-[11px] whitespace-nowrap" style="color:${vColor};">${v}</td>
-                <td class="py-1.5 px-1.5 text-center font-bold text-slate-700 text-[11px] whitespace-nowrap">${st.played}</td>
-                <td class="py-1.5 px-1.5 text-center font-bold text-emerald-600 text-[11px] whitespace-nowrap">${st.wincount || '-'}</td>
-                <td class="py-1.5 px-1.5 text-center font-bold text-rose-600 text-[11px] whitespace-nowrap">${st.losecount || '-'}</td>
-                <td class="py-1.5 px-2 text-right font-extrabold text-[11px] whitespace-nowrap ${totalClass}">${totalText}</td>
-              </tr>
-            `;
-          }).join('')
-        : `<tr><td colspan="5" class="py-2.5 px-2 text-center text-slate-400 italic text-[11px]">Chưa có kết quả kèo tùy chọn.</td></tr>`;
-
-      const freeSumTotalClass = freeSumTotal > 0 ? "number-pos" : (freeSumTotal < 0 ? "number-neg" : "number-zero");
-      const freeSumTotalText = freeSumTotal > 0 ? `+${freeSumTotal}` : `${freeSumTotal}`;
+      const statsBlockHtml = buildDailyStyleSummaryBlockHtml({
+        dateStr,
+        matchesList: freeMatchesOnly,
+        forceMode: "free",
+        fallbackMode: "free",
+        includeAbsent: false,
+        payPrefix: "free_stat",
+        titleText: "THỐNG KÊ KÈO TÙY CHỌN",
+        iconClass: "fa-chart-simple text-indigo-700",
+        headerBgClass: "bg-indigo-100/80 text-indigo-950 border-indigo-200",
+        badgeTextClass: "text-indigo-700",
+        wrapperBorderClass: "border-indigo-200 bg-indigo-50/40"
+      });
 
       return `
         <div class="bg-white rounded-xl shadow-sm border border-indigo-200 overflow-hidden mt-3">
@@ -974,40 +1113,8 @@
             </table>
           </div>
 
-          <!-- BẢNG THỐNG KÊ KÈO TÙY CHỌN NGAY BÊN DƯỚI -->
-          <div class="border-t border-indigo-200 bg-indigo-50/40">
-            <div class="px-3 py-1.5 bg-indigo-100/80 border-b border-indigo-200 flex items-center justify-between">
-              <span class="text-[11px] font-black text-indigo-950 uppercase tracking-wide">
-                <i class="fa-solid fa-chart-simple text-indigo-700 mr-1"></i>THỐNG KÊ KÈO TÙY CHỌN
-              </span>
-              <span class="text-[10px] font-bold text-indigo-700">${dateStr}</span>
-            </div>
-            <div class="w-full overflow-x-auto">
-              <table class="min-w-[440px] w-full border-collapse text-[11px]">
-                <thead>
-                  <tr class="bg-indigo-100/60 text-indigo-950 border-b border-indigo-200 font-extrabold text-[10px] uppercase whitespace-nowrap">
-                    <th class="py-1.5 px-2 text-left">PICK THỦ</th>
-                    <th class="w-16 py-1.5 px-1.5 text-center">TRẬN</th>
-                    <th class="w-16 py-1.5 px-1.5 text-center">WIN</th>
-                    <th class="w-16 py-1.5 px-1.5 text-center">LOSE</th>
-                    <th class="w-24 py-1.5 px-2 text-right">TỔNG KÈO</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${statsBodyHtml}
-                </tbody>
-                <tfoot>
-                  <tr class="bg-indigo-100/80 border-t border-indigo-300 font-black text-[11px] whitespace-nowrap">
-                    <td class="py-1.5 px-2 text-indigo-950 uppercase">TỔNG CỘNG</td>
-                    <td class="py-1.5 px-1.5 text-center text-slate-800">${freeSumPlayed}</td>
-                    <td class="py-1.5 px-1.5 text-center text-emerald-700">${freeSumWin}</td>
-                    <td class="py-1.5 px-1.5 text-center text-rose-700">${freeSumLose}</td>
-                    <td class="py-1.5 px-2 text-right ${freeSumTotalClass}">${freeSumTotalText}</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </div>
+          <!-- BẢNG THỐNG KÊ KÈO TÙY CHỌN ĐỒNG BỘ CẤU TRÚC BẢNG TỔNG HỢP NGÀY -->
+          ${statsBlockHtml}
         </div>
       `.replace(/\{\{\{dateStr\}\}\}/g, dateStr).replace(/\{\{dateStr\}\}/g, dateStr);
     }

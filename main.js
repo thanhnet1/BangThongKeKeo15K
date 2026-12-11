@@ -6,7 +6,7 @@
 /* ████████████████ MODULE CORE · NẠP COMPONENT HTML ████████████████ */
 /* ▼▼▼ KHỐI [CORE-COMPONENTS] · Nạp & ghép các component (components/*.html) ▼▼▼ BẮT ĐẦU */
     const COMPONENT_FILES = ['header', 'admin', 'autobackup', 'home', 'players', 'pickthu', 'setting', 'tonghop', 'minigame1', 'minigame2', 'common'];
-    const COMPONENT_PARTS = {}; 
+    const COMPONENT_PARTS = {};
 
     async function loadComponents() {
       await Promise.all(COMPONENT_FILES.map(async (name) => {
@@ -55,7 +55,7 @@
         { key: 'minigame2', part: 'minigame2.nav' },
         { key: 'setting', part: 'setting.nav' }
       ];
-      
+
       navItems.forEach(item => {
         const targetContainer = document.getElementById(`component-nav-${item.key}`);
         if (targetContainer) {
@@ -134,8 +134,9 @@
     }
 
     function toggleMenu(menuId, e) {
-      e.stopPropagation();
+      if (e && e.stopPropagation) e.stopPropagation();
       const targetMenu = document.getElementById(menuId);
+      if (!targetMenu) return;
       const isAlreadyShow = targetMenu.classList.contains("show");
       closeAllDropdowns();
       if (!isAlreadyShow) {
@@ -224,11 +225,11 @@
     }
 
     function handleBtcNoteAdminChange(date, selectElement) {
-      const selectedValue = selectElement.value;
+      const selectedValue = selectElement ? selectElement.value : "NO";
       if (selectedValue === "YES") {
         if (!isAdminVerified) {
-          alert("🔒 Tính năng này đang bị khóa. Vui lòng bấm nút 'Đăng Nhập Admin' ở góc trên để mở khóa.");
-          selectElement.value = "NO";
+          alert("🔒 Tính năng này đang bị khóa. Vui lòng bấm nút 'Đăng Nhập Admin' hoặc nhập mật khẩu ở Bảng Tổng Hợp Kèo Ngày.");
+          if (selectElement) selectElement.value = "NO";
           return;
         } else {
           updateBtcNoteAdminPermission(date, "YES");
@@ -254,7 +255,7 @@
 /* ████████████████ MODULE PICKTHU · PICK THỦ ████████████████ */
 /* ▼▼▼ KHỐI [PICKTHU-DATA] · Dữ liệu Pick Thủ: màu VĐV, danh sách players, vdvs ▼▼▼ BẮT ĐẦU */
     const VDV_COLORS = [
-      "#d97706", "#2563eb", "#059669", "#dc2626", "#7c3aed", 
+      "#d97706", "#2563eb", "#059669", "#dc2626", "#7c3aed",
       "#db2777", "#0284c7", "#15803d", "#b45309", "#4338ca",
       "#c026d3", "#0d9488", "#ea580c", "#4f46e5"
     ];
@@ -292,21 +293,30 @@
     }
 
     function openPlayerModal() {
-      document.getElementById('modal-title').innerText = "Thêm Pick Thủ Mới";
-      document.getElementById('player-id').value = "";
-      document.getElementById('player-name').value = "";
-      document.getElementById('player-gender').value = "Nam";
-      document.getElementById('player-modal').classList.remove('hidden');
+      const titleEl = document.getElementById('modal-title');
+      const idEl = document.getElementById('player-id');
+      const nameEl = document.getElementById('player-name');
+      const genderEl = document.getElementById('player-gender');
+      const modalEl = document.getElementById('player-modal');
+      if (titleEl) titleEl.innerText = "Thêm Pick Thủ Mới";
+      if (idEl) idEl.value = "";
+      if (nameEl) nameEl.value = "";
+      if (genderEl) genderEl.value = "Nam";
+      if (modalEl) modalEl.classList.remove('hidden');
     }
 
     function closePlayerModal() {
-      document.getElementById('player-modal').classList.add('hidden');
+      const modalEl = document.getElementById('player-modal');
+      if (modalEl) modalEl.classList.add('hidden');
     }
 
     function savePlayer() {
-      const id = document.getElementById('player-id').value;
-      const name = document.getElementById('player-name').value.trim();
-      const gender = document.getElementById('player-gender').value;
+      const idEl = document.getElementById('player-id');
+      const nameEl = document.getElementById('player-name');
+      const genderEl = document.getElementById('player-gender');
+      const id = idEl ? idEl.value : "";
+      const name = nameEl ? nameEl.value.trim() : "";
+      const gender = genderEl ? genderEl.value : "Nam";
 
       if (!name) {
         alert("Vui lòng nhập tên Pick Thủ!");
@@ -332,11 +342,16 @@
     function editPlayer(id) {
       const player = players.find(p => p.id == id);
       if (player) {
-        document.getElementById('modal-title').innerText = "Chỉnh Sửa Pick Thủ";
-        document.getElementById('player-id').value = player.id;
-        document.getElementById('player-name').value = player.name;
-        document.getElementById('player-gender').value = player.gender;
-        document.getElementById('player-modal').classList.remove('hidden');
+        const titleEl = document.getElementById('modal-title');
+        const idEl = document.getElementById('player-id');
+        const nameEl = document.getElementById('player-name');
+        const genderEl = document.getElementById('player-gender');
+        const modalEl = document.getElementById('player-modal');
+        if (titleEl) titleEl.innerText = "Chỉnh Sửa Pick Thủ";
+        if (idEl) idEl.value = player.id;
+        if (nameEl) nameEl.value = player.name;
+        if (genderEl) genderEl.value = player.gender;
+        if (modalEl) modalEl.classList.remove('hidden');
       }
     }
 
@@ -371,7 +386,7 @@
 /* ▼▼▼ KHỐI [HOME-DATA] · Dữ liệu ngày: dates, matchesData, dateKeoMode, paymentStatus, mức phạt nghỉ ▼▼▼ BẮT ĐẦU */
     let dates = [];
     let matchesData = {};
-    let dateKeoMode = {}; 
+    let dateKeoMode = {};
     let paymentStatus = {};
     const ABSENT_FINE_K = 30;
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-DATA] ▲▲▲ */
@@ -387,7 +402,7 @@
       let minDiff = Infinity;
 
       const parseDateStr = (str) => {
-        const parts = str.split('/');
+        const parts = String(str || '').split('/');
         if (parts.length === 3) {
           let day = parseInt(parts[0], 10);
           let month = parseInt(parts[1], 10) - 1;
@@ -422,12 +437,12 @@
     }
 
     function reindexDayMatches(dateStr) {
-      if (!matchesData[dateStr]) return;
+      if (!Array.isArray(matchesData[dateStr])) return;
       matchesData[dateStr].forEach((m, idx) => { m.id = idx + 1; });
     }
 
     function addMatch(dateStr) {
-      if (!matchesData[dateStr]) matchesData[dateStr] = [];
+      if (!Array.isArray(matchesData[dateStr])) matchesData[dateStr] = [];
       matchesData[dateStr].push({
         id: matchesData[dateStr].length + 1, keoType: "normal",
         c1_p1: "", c1_p2: "", c2_p1: "", c2_p2: "", score1: "", score2: "", customWin: 5, customLose: -15
@@ -438,7 +453,7 @@
     }
 
     function addFreeMatch(dateStr) {
-      if (!matchesData[dateStr]) matchesData[dateStr] = [];
+      if (!Array.isArray(matchesData[dateStr])) matchesData[dateStr] = [];
       matchesData[dateStr].push({
         id: matchesData[dateStr].length + 1, keoType: "free",
         c1_p1: "", c1_p2: "", c2_p1: "", c2_p2: "", score1: "", score2: "", customWin: 5, customLose: -15
@@ -449,7 +464,7 @@
     }
 
     function deleteSpecificMatch(dateStr, matchIndex) {
-      if (matchesData[dateStr] && matchesData[dateStr][matchIndex]) {
+      if (Array.isArray(matchesData[dateStr]) && matchesData[dateStr][matchIndex]) {
         if (confirm(`Bạn có chắc muốn xóa Trận ${matchIndex + 1}?`)) {
           matchesData[dateStr].splice(matchIndex, 1);
           reindexDayMatches(dateStr);
@@ -460,7 +475,8 @@
     }
 
     function updateMatch(dateStr, matchIndex, field, value) {
-      if (!matchesData[dateStr]) matchesData[dateStr] = [];
+      if (!Array.isArray(matchesData[dateStr])) matchesData[dateStr] = [];
+      if (!matchesData[dateStr][matchIndex]) return;
       if (field === 'score1' || field === 'score2') {
         let t = String(value == null ? '' : value).trim();
         const low = t.toLowerCase();
@@ -475,7 +491,7 @@
 
     function togglePayment(payKey) {
       if (!isAdminVerified) {
-        alert("🔒 Tính năng này đang bị khóa. Vui lòng bấm nút 'Đăng Nhập Admin' ở góc trên để mở khóa.");
+        alert("🔒 Tính năng này đang bị khóa. Vui lòng nhập mật khẩu ở mục 'Mở Admin' hoặc bấm nút 'Đăng Nhập Admin' ở góc trên.");
         return;
       }
       paymentStatus[payKey] = !paymentStatus[payKey];
@@ -503,32 +519,35 @@
       if (mode === "k25") { winAmt = 0; loseAmt = -25; }
       else if (mode === "no_keo") { winAmt = 0; loseAmt = 0; }
       else if (mode === "free") {
-        winAmt = matchObj && matchObj.customWin !== undefined ? parseInt(matchObj.customWin) : 5;
-        loseAmt = matchObj && matchObj.customLose !== undefined ? parseInt(matchObj.customLose) : -15;
+        winAmt = matchObj && matchObj.customWin !== undefined && matchObj.customWin !== "" ? parseInt(matchObj.customWin) : 5;
+        loseAmt = matchObj && matchObj.customLose !== undefined && matchObj.customLose !== "" ? parseInt(matchObj.customLose) : -15;
+        if (isNaN(winAmt)) winAmt = 5;
+        if (isNaN(loseAmt)) loseAmt = -15;
       }
       return { winAmt, loseAmt };
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-KEO-HELPERS] ▲▲▲ */
-/* ▼▼▼ KHỐI [HOME-DAYTAB] · Bảng thống kê trận pick của ngày (Tách 2 bảng: Thường & Kèo tự do) ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [HOME-DAYTAB] · Bảng Kèo Truyền Thống + Quản Lý Nghỉ + Bảng Kèo Tùy Chọn ▼▼▼ BẮT ĐẦU */
     function buildMatchRowHtml(dateStr, m, idx, mode) {
-      const val1 = (m.score1 || "").toString().trim();
-      const val2 = (m.score2 || "").toString().trim();
+      const safeMatch = m || {};
+      const val1 = (safeMatch.score1 || "").toString().trim();
+      const val2 = (safeMatch.score2 || "").toString().trim();
 
       const s1 = parseInt(val1);
       const s2 = parseInt(val2);
-      
+
       let keo1 = 0;
       let keo2 = 0;
 
-      let { winAmt, loseAmt } = getKeoValues(mode, m);
+      let { winAmt, loseAmt } = getKeoValues(mode, safeMatch);
 
       if (!isNaN(s1) && !isNaN(s2)) {
         let isHam = (s1 === 0 || s2 === 0);
         let effectiveWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
         let effectiveLose = isHam ? loseAmt * 2 : loseAmt;
 
-        if (s1 > s2) { keo1 = effectiveWin; keo2 = effectiveLose; } 
-        else if (s2 > s1) { keo1 = effectiveLose; keo2 = effectiveWin; } 
+        if (s1 > s2) { keo1 = effectiveWin; keo2 = effectiveLose; }
+        else if (s2 > s1) { keo1 = effectiveLose; keo2 = effectiveWin; }
         else { keo1 = 0; keo2 = 0; }
       }
 
@@ -546,25 +565,25 @@
         displayScore2, score2ColorClass, dateStr, idx
       });
 
-      const c1_p1_color = m.c1_p1 ? VDV_COLORS[vdvs.indexOf(m.c1_p1) % VDV_COLORS.length] : "#334155";
-      const c1_p2_color = m.c1_p2 ? VDV_COLORS[vdvs.indexOf(m.c1_p2) % VDV_COLORS.length] : "#334155";
-      const c2_p1_color = m.c2_p1 ? VDV_COLORS[vdvs.indexOf(m.c2_p1) % VDV_COLORS.length] : "#334155";
-      const c2_p2_color = m.c2_p2 ? VDV_COLORS[vdvs.indexOf(m.c2_p2) % VDV_COLORS.length] : "#334155";
+      const c1_p1_color = safeMatch.c1_p1 ? VDV_COLORS[vdvs.indexOf(safeMatch.c1_p1) % VDV_COLORS.length] : "#334155";
+      const c1_p2_color = safeMatch.c1_p2 ? VDV_COLORS[vdvs.indexOf(safeMatch.c1_p2) % VDV_COLORS.length] : "#334155";
+      const c2_p1_color = safeMatch.c2_p1 ? VDV_COLORS[vdvs.indexOf(safeMatch.c2_p1) % VDV_COLORS.length] : "#334155";
+      const c2_p2_color = safeMatch.c2_p2 ? VDV_COLORS[vdvs.indexOf(safeMatch.c2_p2) % VDV_COLORS.length] : "#334155";
 
       let customKeoInputHtml = "";
       if (mode === 'free') {
         customKeoInputHtml = renderComponent('home.day-tab-td-1', {
-          m_customWin_or_default: (m.customWin !== undefined ? m.customWin : winAmt), dateStr, idx,
-          m_customLose_or_default: (m.customLose !== undefined ? m.customLose : loseAmt)
+          m_customWin_or_default: (safeMatch.customWin !== undefined ? safeMatch.customWin : winAmt), dateStr, idx,
+          m_customLose_or_default: (safeMatch.customLose !== undefined ? safeMatch.customLose : loseAmt)
         });
       }
 
       return renderComponent('home.day-tab-tr-1', {
-        dateStr, idx, m_id: m.id, c1_p1_color,
-        generateVdvOptionsHtml_m_c1_p1: (generateVdvOptionsHtml(m.c1_p1)), c1_p2_color,
-        generateVdvOptionsHtml_m_c1_p2: (generateVdvOptionsHtml(m.c1_p2)), c2_p1_color,
-        generateVdvOptionsHtml_m_c2_p1: (generateVdvOptionsHtml(m.c2_p1)), c2_p2_color,
-        generateVdvOptionsHtml_m_c2_p2: (generateVdvOptionsHtml(m.c2_p2)), score1Inner, score2Inner, customKeoInputHtml,
+        dateStr, idx, m_id: safeMatch.id || (idx + 1), c1_p1_color,
+        generateVdvOptionsHtml_m_c1_p1: (generateVdvOptionsHtml(safeMatch.c1_p1)), c1_p2_color,
+        generateVdvOptionsHtml_m_c1_p2: (generateVdvOptionsHtml(safeMatch.c1_p2)), c2_p1_color,
+        generateVdvOptionsHtml_m_c2_p1: (generateVdvOptionsHtml(safeMatch.c2_p1)), c2_p2_color,
+        generateVdvOptionsHtml_m_c2_p2: (generateVdvOptionsHtml(safeMatch.c2_p2)), score1Inner, score2Inner, customKeoInputHtml,
         winLoseClass_keo1: (keo1 > 0 ? 'number-pos' : (keo1 < 0 ? 'number-neg' : 'number-zero')),
         keo1: (keo1 > 0 ? `+${keo1}` : keo1),
         winLoseClass_keo2: (keo2 > 0 ? 'number-pos' : (keo2 < 0 ? 'number-neg' : 'number-zero')),
@@ -572,16 +591,56 @@
       });
     }
 
+    function buildFreeMatchTableHtml(dateStr, freeRowsWithIdx) {
+      const hasFree = freeRowsWithIdx.length > 0;
+      const bodyHtml = hasFree
+        ? freeRowsWithIdx.map(({ m, idx }) => buildMatchRowHtml(dateStr, m, idx, "free")).join('')
+        : `<tr><td colspan="7" class="py-2.5 px-2 text-center text-slate-400 italic text-[11px]">Chưa có trận kèo tùy chọn nào. Bấm "+ Thêm Trận" để tạo.</td></tr>`;
+
+      return `
+        <div class="bg-white rounded-xl shadow-sm border border-indigo-200 overflow-hidden mt-3 max-w-full overflow-x-hidden">
+          <div class="px-2.5 py-2 bg-gradient-to-r from-indigo-900 to-blue-800 text-white flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <i class="fa-solid fa-sliders text-amber-300 text-xs shrink-0"></i>
+              <span class="font-extrabold text-[12px] sm:text-sm tracking-tight truncate">KÈO TÙY CHỌN · {{dateStr}}</span>
+            </div>
+            <button type="button" onclick="addFreeMatch('${escAbsentJs(dateStr)}')" class="bg-amber-400 hover:bg-amber-500 text-slate-900 text-[11px] font-extrabold px-2 py-1 rounded-md flex items-center gap-1 shrink-0">
+              <i class="fa-solid fa-plus text-[10px]"></i>
+              <span>Thêm Trận</span>
+            </button>
+          </div>
+          <div class="w-full overflow-x-hidden">
+            <table class="w-full table-fixed border-collapse text-[11px]">
+              <thead>
+                <tr class="bg-indigo-50 text-indigo-950 border-b border-indigo-200 font-extrabold text-[9.5px] uppercase">
+                  <th class="w-[6%] py-1.5 px-0.5 text-center">#</th>
+                  <th class="w-[27%] py-1.5 px-1 text-left">Cặp 1</th>
+                  <th class="w-[19%] py-1.5 px-0.5 text-center">Tỷ số</th>
+                  <th class="w-[27%] py-1.5 px-1 text-left">Cặp 2</th>
+                  <th class="w-[12%] py-1.5 px-0.5 text-center">Mức Kèo</th>
+                  <th class="w-[6%] py-1.5 px-0.5 text-center">Kèo</th>
+                  <th class="w-[3%] py-1.5 px-0.5 text-center"></th>
+                </tr>
+              </thead>
+              <tbody id="freeMatchesTbody">
+                ${bodyHtml}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `.replace(/\{\{\{dateStr\}\}\}/g, dateStr).replace(/\{\{dateStr\}\}/g, dateStr);
+    }
+
     function renderSingleDayTab(container, dateStr) {
-      const matches = matchesData[dateStr] || [];
+      const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
       const normalMode = (!dateKeoMode[dateStr] || dateKeoMode[dateStr] === "free") ? "default" : dateKeoMode[dateStr];
 
       let normalRows = "";
-      let freeRows = "";
+      let freeRowsWithIdx = [];
 
       matches.forEach((m, idx) => {
-        if (m.keoType === "free") {
-          freeRows += buildMatchRowHtml(dateStr, m, idx, "free");
+        if (m && m.keoType === "free") {
+          freeRowsWithIdx.push({ m, idx });
         } else {
           normalRows += buildMatchRowHtml(dateStr, m, idx, normalMode);
         }
@@ -591,13 +650,15 @@
         dateStr,
         selected_currentMode_default: (normalMode === 'default' ? 'selected' : ''),
         selected_currentMode_k25: (normalMode === 'k25' ? 'selected' : ''),
-        selected_currentMode_no_keo: (normalMode === 'no_keo' ? 'selected' : ''),
-        freeMatchesRowsHtml: freeRows
+        selected_currentMode_no_keo: (normalMode === 'no_keo' ? 'selected' : '')
       });
 
       html += normalRows;
       html += renderComponent('home.day-tab-end-tbody-1');
       html += buildAbsentSelectorRow(dateStr, 0);
+      html += `</div></div>`;
+      html += buildFreeMatchTableHtml(dateStr, freeRowsWithIdx);
+
       renderSingleDaySummaryTable(dateStr, html, container);
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-DAYTAB] ▲▲▲ */
@@ -624,12 +685,12 @@
 
     function getAbsentInfo(dateStr) {
       const o = getDayStatusObj(dateStr, false) || {};
-      let players = Array.isArray(o.absentPlayers) ? o.absentPlayers.map(x => x || '') : [];
+      let playersList = Array.isArray(o.absentPlayers) ? o.absentPlayers.map(x => x || '') : [];
       let count = parseInt(o.absentCount);
-      if (isNaN(count)) count = players.filter(Boolean).length;
-      while (players.length < count) players.push('');
-      if (players.length > count) players = players.slice(0, count);
-      return { count: count, players: players, status: o.absentStatusMap || {} };
+      if (isNaN(count)) count = playersList.filter(Boolean).length;
+      while (playersList.length < count) playersList.push('');
+      if (playersList.length > count) playersList = playersList.slice(0, count);
+      return { count: count, players: playersList, status: o.absentStatusMap || {} };
     }
 
     function getAbsentFineMap(dateStr) {
@@ -652,12 +713,12 @@
       const n = Math.max(0, parseInt(val) || 0);
       const o = getDayStatusObj(dateStr, true);
       const info = getAbsentInfo(dateStr);
-      let players = info.players.slice(0, n);
-      while (players.length < n) players.push('');
+      let playersList = info.players.slice(0, n);
+      while (playersList.length < n) playersList.push('');
       o.absentCount = n;
-      o.absentPlayers = players;
+      o.absentPlayers = playersList;
       const status = o.absentStatusMap || {};
-      Object.keys(status).forEach(k => { if (!players.includes(k)) delete status[k]; });
+      Object.keys(status).forEach(k => { if (!playersList.includes(k)) delete status[k]; });
       o.absentStatusMap = status;
       persistAbsentChange();
     }
@@ -665,19 +726,19 @@
     function setAbsentPlayerSlot(dateStr, slotIdx, name) {
       const o = getDayStatusObj(dateStr, true);
       const info = getAbsentInfo(dateStr);
-      const players = info.players.slice();
-      if (slotIdx < 0 || slotIdx >= players.length) return;
-      if (name && players.some((p, i) => i !== slotIdx && p === name)) {
+      const playersList = info.players.slice();
+      if (slotIdx < 0 || slotIdx >= playersList.length) return;
+      if (name && playersList.some((p, i) => i !== slotIdx && p === name)) {
         alert("VĐV này đã được chọn nghỉ ở ô khác!");
         renderCurrentTab();
         return;
       }
-      const oldName = players[slotIdx];
-      players[slotIdx] = name || '';
+      const oldName = playersList[slotIdx];
+      playersList[slotIdx] = name || '';
       o.absentCount = info.count;
-      o.absentPlayers = players;
+      o.absentPlayers = playersList;
       const status = o.absentStatusMap || {};
-      if (oldName && oldName !== name && !players.includes(oldName)) delete status[oldName];
+      if (oldName && oldName !== name && !playersList.includes(oldName)) delete status[oldName];
       if (name && !status[name]) status[name] = 'unexcused';
       o.absentStatusMap = status;
       persistAbsentChange();
@@ -704,7 +765,7 @@
       const countSelect = renderComponent('home.absent-select-row-select-1', {
         d,
         countOpts_rows: (countOpts.map(n => renderComponent('home.absent-select-row-option-1', {
-          n, selected_info_count_n: (info.count === n ? 'selected' : ''), if_n_0: (n === 0 ? 'Không có VĐV nghỉ' : n + ' VĐV nghỉ')
+          n, selected_info_count_n: (info.count === n ? 'selected' : ''), if_n_0: (n === 0 ? 'Không' : n + ' VĐV')
         })).join(''))
       });
 
@@ -748,18 +809,19 @@
     }
 /* ▲▲▲ KẾT THÚC XÁC THỰC ADMIN ▲▲▲ */
 
-/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Ngày (Thắng/Thua số nguyên & Phạt nghỉ cộng cột Tổng) ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Theo mẫu + vừa màn hình dọc điện thoại) ▼▼▼ BẮT ĐẦU */
     function renderSingleDaySummaryTable(dateStr, matchesHtml, container) {
       const targetContainer = container || document.getElementById("tabContent");
       if (!targetContainer) return;
 
-      const matches = matchesData[dateStr] || [];
+      const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
       const currentMode = (!dateKeoMode[dateStr] || dateKeoMode[dateStr] === "free") ? "default" : dateKeoMode[dateStr];
       let stats = {};
 
       vdvs.forEach(v => { stats[v] = { played: 0, wincount: 0, losecount: 0, winK: 0, loseK: 0, total: 0 }; });
 
       matches.forEach(m => {
+        if (!m) return;
         const s1 = parseInt(m.score1);
         const s2 = parseInt(m.score2);
         const effectiveMode = (m.keoType === "free") ? "free" : currentMode;
@@ -790,19 +852,20 @@
 
       const uniqueVdvs = Array.from(new Set(vdvs));
       const infoAbsent = getAbsentInfo(dateStr);
+      const dJs = escAbsentJs(dateStr);
 
       uniqueVdvs.forEach((v) => {
         const st = stats[v];
         const isAbsent = Object.prototype.hasOwnProperty.call(fineMap, v);
-        
+
         if (st && (st.played > 0 || isAbsent)) {
           const payKey = `${dateStr}_${v}`;
-          const isPaid = paymentStatus[payKey] || false;
+          const isPaid = !!(paymentStatus && paymentStatus[payKey]);
           const vIndex = vdvs.indexOf(v);
           const vColor = VDV_COLORS[vIndex % VDV_COLORS.length];
 
-          const fine = isAbsent ? fineMap[v] : 0; // -30k không phép | 0k có phép
-          const netTotal = st.total + fine;       // Cộng trực tiếp phạt nghỉ vào cột TỔNG
+          const fine = isAbsent ? fineMap[v] : 0;
+          const netTotal = st.total + fine;
           sumFine += fine;
 
           let bringBack = 0;
@@ -827,17 +890,20 @@
           if (isAbsent && st.played === 0) {
             if (fine < 0) {
               noteText = isPaid ? "Đã nộp phạt" : "Chưa nộp";
-              noteStyle = isPaid ? "color:#16a34a; font-weight:bold;" : "color:#dc2626; font-weight:bold;";
+              noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#dc2626; font-weight:700;";
             } else {
-              noteText = "Nghỉ - 0k";
-              noteStyle = "color:#64748b;";
+              noteText = "Nghỉ 0k";
+              noteStyle = "color:#64748b; font-weight:600;";
             }
           } else if (netTotal < 0) {
             noteText = isPaid ? "Đã nộp" : "Chưa nộp";
-            noteStyle = isPaid ? "color:#16a34a; font-weight:bold;" : "color:#dc2626; font-weight:bold;";
+            noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#dc2626; font-weight:700;";
           } else if (netTotal > 0) {
             noteText = isPaid ? "Đã nhận" : "Chưa nhận";
-            noteStyle = isPaid ? "color:#16a34a; font-weight:bold;" : "color:#0284c7; font-weight:bold;";
+            noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#0284c7; font-weight:700;";
+          } else {
+            noteText = "-";
+            noteStyle = "color:#94a3b8;";
           }
 
           let xinNghiCell = "-";
@@ -845,7 +911,7 @@
             let slotIdx = infoAbsent.players.indexOf(v);
             let isUnexcused = (infoAbsent.status[v] !== 'excused');
             xinNghiCell = `
-              <select onchange="setAbsentStatus('${dateStr}', ${slotIdx}, this.value)" class="text-[10px] font-bold rounded border border-slate-300 px-1 py-0.5 bg-white text-center mx-auto block" style="color: ${isUnexcused ? '#dc2626' : '#16a34a'};">
+              <select onchange="setAbsentStatus('${dJs}', ${slotIdx}, this.value)" class="text-[9.5px] font-extrabold rounded border border-slate-300 px-0.5 py-0.5 bg-white text-center w-full" style="color: ${isUnexcused ? '#dc2626' : '#16a34a'};">
                 <option value="unexcused" ${isUnexcused ? 'selected' : ''}>-30k</option>
                 <option value="excused" ${!isUnexcused ? 'selected' : ''}>0k</option>
               </select>
@@ -855,13 +921,13 @@
           const checkboxClass = isAdminVerified ? "checkbox-cell admin-active" : "checkbox-cell";
 
           summaryRowsHtml += renderComponent('home.summary-tr-1', {
-            vColor, v, 
+            vColor, v,
             st_played: st.played > 0 ? st.played : (isAbsent ? 0 : '-'),
-            st_wincount: st.wincount > 0 ? st.wincount : '', 
+            st_wincount: st.wincount > 0 ? st.wincount : '',
             st_losecount: st.losecount > 0 ? st.losecount : '',
-            if_bringBack_0: (bringBack > 0 ? `+${bringBack}K` : '-'),
+            if_bringBack_0: (bringBack > 0 ? `${bringBack}` : ''),
             if_st_total_0_class: (netTotal < 0 ? 'number-neg' : (netTotal > 0 ? 'number-pos' : 'number-zero')),
-            st_total: netTotal !== 0 ? (netTotal > 0 ? `+${netTotal}K` : `${netTotal}K`) : '0K',
+            st_total: `${netTotal}`,
             xinNghiCell,
             checkboxClass, if_isPaid: (isPaid ? 'checked' : ''), payKey,
             if_isAdminVerified: (isAdminVerified ? '' : 'Cần đăng nhập Admin'), noteText, noteStyle, noteClass
@@ -875,7 +941,7 @@
 
       let countOpts = ABSENT_COUNT_OPTIONS.slice();
       let countSelect = `
-        <select onchange="setAbsentCount('${dateStr}', this.value)" class="text-[11px] font-semibold text-slate-700 bg-white border border-slate-300 rounded px-1.5 py-0.5">
+        <select onchange="setAbsentCount('${dJs}', this.value)" class="text-[10px] font-bold text-slate-800 bg-white border border-slate-300 rounded px-1.5 py-0.5">
           ${countOpts.map(n => `<option value="${n}" ${infoAbsent.count === n ? 'selected' : ''}>${n === 0 ? 'Không' : n + ' VĐV'}</option>`).join('')}
         </select>
       `;
@@ -884,7 +950,7 @@
         let names = Array.from(new Set(vdvs));
         let optHtml = names.map(nm => `<option value="${escAbsentAttr(nm)}" ${cur === nm ? 'selected' : ''}>${nm}</option>`).join('');
         return `
-          <select onchange="setAbsentPlayerSlot('${dateStr}', ${i}, this.value)" class="text-[11px] font-bold border border-slate-300 rounded px-1.5 py-0.5 bg-white max-w-[90px]">
+          <select onchange="setAbsentPlayerSlot('${dJs}', ${i}, this.value)" class="text-[10px] font-bold border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[82px] truncate">
             <option value="">-- Chọn --</option>
             ${optHtml}
           </select>
@@ -895,17 +961,17 @@
         summaryRowsHtml,
         countSelect,
         slots,
-        sumBringBack: sumBringBack > 0 ? `+${sumBringBack}K` : '0K',
-        btcThuVeCalculated: btcThuVeCalculated > 0 ? `+${btcThuVeCalculated}K` : '0K',
+        sumBringBack: sumBringBack > 0 ? `${sumBringBack}` : '-',
+        btcThuVeCalculated: `${btcThuVeCalculated}`,
         sumFine_color: (sumFine < 0 ? '#dc2626' : '#64748b'),
-        sumFine_value: sumFine !== 0 ? `${sumFine}K` : '0K',
-        sumThucThu: sumThucThu !== 0 ? (sumThucThu > 0 ? `+${sumThucThu}K` : `${sumThucThu}K`) : '0K', 
-        dateStr,
+        sumFine_value: sumFine !== 0 ? `${sumFine}k` : '0k',
+        dateStr: dJs,
         isYes_color: (isYes ? '#16a34a' : '#dc2626'),
         selected_isYes: (isYes ? 'selected' : ''),
         selected_not_isYes: (!isYes ? 'selected' : ''),
         quyCon_color: quyDuChuaDuTieuChi > 0 ? '#059669' : '#64748b',
-        quyCon: quyDuChuaDuTieuChi > 0 ? `+${quyDuChuaDuTieuChi}K` : '0K'
+        quyCon: quyDuChuaDuTieuChi > 0 ? `${quyDuChuaDuTieuChi}` : '0',
+        sumThucThu: `${sumThucThu}`
       });
 
       targetContainer.innerHTML = (matchesHtml || "") + (summaryTableHtml || "");
@@ -966,21 +1032,21 @@
     function exportToExcel() {
       closeAllDropdowns();
       let wb = XLSX.utils.book_new();
-      
+
       dates.forEach(d => {
         let matches = matchesData[d] || [];
         let rows = matches.map((m, idx) => ({
           "Trận": idx + 1,
-          "Loại kèo": m.keoType === "free" ? "Kèo tự do" : "Kèo thường",
-          "Cặp 1 - VĐV 1": m.c1_p1 || "",
-          "Cặp 1 - VĐV 2": m.c1_p2 || "",
-          "Cặp 2 - VĐV 1": m.c2_p1 || "",
-          "Cặp 2 - VĐV 2": m.c2_p2 || "",
-          "Điểm 1": m.score1 || "",
-          "Điểm 2": m.score2 || ""
+          "Loại kèo": m && m.keoType === "free" ? "Kèo tự do" : "Kèo thường",
+          "Cặp 1 - VĐV 1": (m && m.c1_p1) || "",
+          "Cặp 1 - VĐV 2": (m && m.c1_p2) || "",
+          "Cặp 2 - VĐV 1": (m && m.c2_p1) || "",
+          "Cặp 2 - VĐV 2": (m && m.c2_p2) || "",
+          "Điểm 1": (m && m.score1) || "",
+          "Điểm 2": (m && m.score2) || ""
         }));
         let ws = XLSX.utils.json_to_sheet(rows);
-        XLSX.utils.book_append_sheet(wb, ws, d.replace(/\//g, "-"));
+        XLSX.utils.book_append_sheet(wb, ws, String(d).replace(/\//g, "-"));
       });
 
       XLSX.writeFile(wb, `CLB_Pickleball_CMTD_ThongKe.xlsx`);
@@ -990,8 +1056,8 @@
     function backupDataJSON() {
       closeAllDropdowns();
       const backupData = autoBackupMemory || {
-        players, vdvs, dates, matchesData, dateKeoMode, paymentStatus, 
-        miniGame1Content, miniGame2Content, titlesConfig, mini1TeamA, mini1TeamB, mini1KeoMode, mini1Payment, mini1Sub1TeamA, mini1Sub1TeamB, mini1Sub1KeoMode, mini1Sub1Payment, miniGame1Sub1Matches, mini1Sub2TeamA, mini1Sub2TeamB, mini1Sub2KeoMode, mini1Sub2Payment, miniGame1Sub2Matches, 
+        players, vdvs, dates, matchesData, dateKeoMode, paymentStatus,
+        miniGame1Content, miniGame2Content, titlesConfig, mini1TeamA, mini1TeamB, mini1KeoMode, mini1Payment, mini1Sub1TeamA, mini1Sub1TeamB, mini1Sub1KeoMode, mini1Sub1Payment, miniGame1Sub1Matches, mini1Sub2TeamA, mini1Sub2TeamB, mini1Sub2KeoMode, mini1Sub2Payment, miniGame1Sub2Matches,
         miniGame1Matches, mini2PairsA, mini2PairsB, mini2MatchesA, mini2MatchesB, mini2Knockout,
         mini2Tour1Content, mini2Tour2Content, mini2KeoMode, mini2Payment,
         exportAt: new Date().toISOString()
@@ -1009,11 +1075,12 @@
 
     function triggerRestoreJSON() {
       closeAllDropdowns();
-      document.getElementById('restoreFileInput').click();
+      const input = document.getElementById('restoreFileInput');
+      if (input) input.click();
     }
 
     function handleRestoreJSON(event) {
-      const file = event.target.files[0];
+      const file = event && event.target && event.target.files ? event.target.files[0] : null;
       if (!file) return;
 
       const reader = new FileReader();
@@ -1048,7 +1115,9 @@
             if (data.mini2PairsB) mini2PairsB = data.mini2PairsB;
             if (data.mini2MatchesA) mini2MatchesA = data.mini2MatchesA;
             if (data.mini2MatchesB) mini2MatchesB = data.mini2MatchesB;
-            if (data.mini2Knockout) mini2Knockout = Object.assign(mini2Knockout, data.mini2Knockout);
+            if (data.mini2Knockout) {
+              mini2Knockout = mergeKnockoutData(mini2Knockout, data.mini2Knockout);
+            }
             if (data.mini2Tour1Content) mini2Tour1Content = data.mini2Tour1Content;
             if (data.mini2Tour2Content) mini2Tour2Content = data.mini2Tour2Content;
             if (data.mini2KeoMode) mini2KeoMode = data.mini2KeoMode;
@@ -1095,7 +1164,7 @@
       let vdvDayTotals = {};
       let vdvRowKeoSum = {};
       const uniqueVdvs = Array.from(new Set(vdvs));
-      
+
       uniqueVdvs.forEach(v => {
         vdvDayTotals[v] = {};
         vdvRowKeoSum[v] = 0;
@@ -1106,13 +1175,14 @@
       activeDates.forEach(d => { dayTotalsSum[d] = 0; });
 
       activeDates.forEach(d => {
-        const matches = matchesData[d] || [];
+        const matches = Array.isArray(matchesData[d]) ? matchesData[d] : [];
         const currentMode = (!dateKeoMode[d] || dateKeoMode[d] === "free") ? "default" : dateKeoMode[d];
 
         let statsDay = {};
         uniqueVdvs.forEach(v => { statsDay[v] = { played: 0, total: 0 }; });
 
         matches.forEach(m => {
+          if (!m) return;
           const s1 = parseInt(m.score1);
           const s2 = parseInt(m.score2);
           const effectiveMode = (m.keoType === "free") ? "free" : currentMode;
@@ -1213,17 +1283,22 @@
     function openGameModal(gameId) {
       closeAllDropdowns();
       activeGameEditing = gameId;
-      document.getElementById("gameModalTitle").innerText = `Chỉnh Sửa Mini Game ${gameId}`;
-      document.getElementById("gameContentInput").value = gameId === 1 ? miniGame1Content : miniGame2Content;
-      document.getElementById("gameModal").classList.add("show");
+      const titleEl = document.getElementById("gameModalTitle");
+      const inputEl = document.getElementById("gameContentInput");
+      const modalEl = document.getElementById("gameModal");
+      if (titleEl) titleEl.innerText = `Chỉnh Sửa Mini Game ${gameId}`;
+      if (inputEl) inputEl.value = gameId === 1 ? miniGame1Content : miniGame2Content;
+      if (modalEl) modalEl.classList.add("show");
     }
 
     function closeGameModal() {
-      document.getElementById("gameModal").classList.remove("show");
+      const modalEl = document.getElementById("gameModal");
+      if (modalEl) modalEl.classList.remove("show");
     }
 
     function saveGameContent() {
-      const val = document.getElementById("gameContentInput").value;
+      const inputEl = document.getElementById("gameContentInput");
+      const val = inputEl ? inputEl.value : "";
       if (activeGameEditing === 1) miniGame1Content = val;
       else miniGame2Content = val;
       saveDataToFirestore();
@@ -1486,7 +1561,7 @@
         }
       });
 
-      let btcThuVeCalculated1 = sumAmThucTe1 + sumBringBack1; 
+      let btcThuVeCalculated1 = sumAmThucTe1 + sumBringBack1;
       let quyCon1 = sumThucThu1 - Math.abs(btcThuVeCalculated1);
 
       let html = renderComponent('minigame1.team-tab', {
@@ -1822,7 +1897,7 @@
         }
       });
 
-      let btcThuVeCalculated = sumAmThucTe + sumBringBack; 
+      let btcThuVeCalculated = sumAmThucTe + sumBringBack;
       let quyCon = sumThucThu - Math.abs(btcThuVeCalculated);
 
       let html = renderComponent('minigame1.sub1-tab', {
@@ -1948,20 +2023,20 @@
 
     function generateDynamicSub2Matches() {
       const currentRoster = window.getCurrentRoster ? window.getCurrentRoster() : {};
-      
+
       if (!miniGame1Sub2Matches || miniGame1Sub2Matches.length < 17) {
-        miniGame1Sub2Matches = minigame2010Matches.map((match, idx) => ({
-          id: match.id, 
-          code: match.code, 
-          category: match.type, 
+        miniGame1Sub2Matches = minigame2010Matches.map((match) => ({
+          id: match.id,
+          code: match.code,
+          category: match.type,
           group: match.group,
-          a1: currentRoster[match.teamAKey] || "", 
-          a2: "", 
-          scoreA: "", 
+          a1: currentRoster[match.teamAKey] || "",
+          a2: "",
+          scoreA: "",
           scoreB: "",
-          b1: currentRoster[match.teamBKey] || "", 
-          b2: "", 
-          customWin: 5, 
+          b1: currentRoster[match.teamBKey] || "",
+          b2: "",
+          customWin: 5,
           customLose: -15
         }));
       } else {
@@ -2185,7 +2260,7 @@
         }
       });
 
-      let btcThuVeCalculated2 = sumAmThucTe2 + sumBringBack2; 
+      let btcThuVeCalculated2 = sumAmThucTe2 + sumBringBack2;
       let quyCon2 = sumThucThu2 - Math.abs(btcThuVeCalculated2);
 
       let html = renderComponent('minigame1.sub2-tab', {
@@ -2260,6 +2335,31 @@
 
 /* ████████████████ MODULE MINIGAME2 · MINIGAME 2 ████████████████ */
 /* ▼▼▼ KHỐI [MINIGAME2-DATA] ▼▼▼ BẮT ĐẦU */
+    function createDefaultKnockout() {
+      return {
+        bkc1: { p1: "Nhất A", p2: "Nhì B", s1: "", s2: "" },
+        bkc2: { p1: "Nhất B", p2: "Nhì A", s1: "", s2: "" },
+        rank34: { p1: "Thua BK1", p2: "Thua BK2", s1: "", s2: "" },
+        final: { p1: "Thắng BK1", p2: "Thắng BK2", s1: "", s2: "" },
+        champion: "", runnerUp: "", thirdPlace: ""
+      };
+    }
+
+    function mergeKnockoutData(baseObj, incomingObj) {
+      const def = createDefaultKnockout();
+      const base = baseObj && typeof baseObj === 'object' ? baseObj : def;
+      const inc = incomingObj && typeof incomingObj === 'object' ? incomingObj : {};
+      return {
+        bkc1: Object.assign({}, def.bkc1, base.bkc1 || {}, inc.bkc1 || {}),
+        bkc2: Object.assign({}, def.bkc2, base.bkc2 || {}, inc.bkc2 || {}),
+        rank34: Object.assign({}, def.rank34, base.rank34 || {}, inc.rank34 || {}),
+        final: Object.assign({}, def.final, base.final || {}, inc.final || {}),
+        champion: inc.champion !== undefined ? inc.champion : (base.champion ?? ""),
+        runnerUp: inc.runnerUp !== undefined ? inc.runnerUp : (base.runnerUp ?? ""),
+        thirdPlace: inc.thirdPlace !== undefined ? inc.thirdPlace : (base.thirdPlace ?? "")
+      };
+    }
+
     let mini2PairsA = [
       { name: "Trí Đỏ - Tiến Thọ" },
       { name: "Điền Chèm - Lợi Trí" },
@@ -2276,13 +2376,7 @@
     ];
     let mini2MatchesA = [];
     let mini2MatchesB = [];
-    let mini2Knockout = {
-      bkc1: { p1: "Nhất A", p2: "Nhì B", s1: "", s2: "" },
-      bkc2: { p1: "Nhất B", p2: "Nhì A", s1: "", s2: "" },
-      rank34: { p1: "Thua BK1", p2: "Thua BK2", s1: "", s2: "" },
-      final: { p1: "Thắng BK1", p2: "Thắng BK2", s1: "", s2: "" },
-      champion: "", runnerUp: "", thirdPlace: ""
-    };
+    let mini2Knockout = createDefaultKnockout();
     let mini2Tour1Content = "Nội dung chi tiết và lịch thi đấu của Giải Đấu Bổ Sung 1.";
     let mini2Tour2Content = "Nội dung chi tiết và lịch thi đấu của Giải Đấu Bổ Sung 2.";
     let mini2KeoMode = "default";
@@ -2315,8 +2409,8 @@
     function setMini2PairCount(group, count) {
       count = parseInt(count);
       let pairs = group === 'A' ? mini2PairsA : mini2PairsB;
-      const defaultNames = group === 'A' 
-        ? ['Trí Đỏ - Tiến Thọ', 'Điền Chèm - Lợi Trí', 'Cẩm Ly - Hải Hà', 'Châu Sĩ - Long Diễn', 'Phú Mỗ - Dũng Ngạc'] 
+      const defaultNames = group === 'A'
+        ? ['Trí Đỏ - Tiến Thọ', 'Điền Chèm - Lợi Trí', 'Cẩm Ly - Hải Hà', 'Châu Sĩ - Long Diễn', 'Phú Mỗ - Dũng Ngạc']
         : ['Thành Sóc - Thành Sóc', 'Tuấn La - Hà Giấy', 'Vân Đình - Quỳnh Cool', 'Minh Hạnh - Minh Vượng', 'Tự Do'];
 
       if (pairs.length < count) {
@@ -2335,6 +2429,7 @@
 
     function editMini2PairName(group, index) {
       let pairs = group === 'A' ? mini2PairsA : mini2PairsB;
+      if (!pairs[index]) return;
       let oldName = pairs[index].name;
       let newName = prompt(`Nhập tên mới cho Cặp/Đội (${oldName}):`, oldName);
       if (newName !== null && newName.trim() !== "") {
@@ -2383,7 +2478,8 @@
     }
 
     function updateMini2Knockout(stage, field, val) {
-      if (mini2Knockout[stage] !== undefined) {
+      mini2Knockout = mergeKnockoutData(mini2Knockout, {});
+      if (mini2Knockout[stage] && typeof mini2Knockout[stage] === 'object') {
         mini2Knockout[stage][field] = val;
         saveDataToFirestore();
         renderCurrentTab();
@@ -2444,8 +2540,8 @@
     }
 
     function saveTour1Content() {
-      const val = document.getElementById("tour1Input").value;
-      mini2Tour1Content = val;
+      const inputEl = document.getElementById("tour1Input");
+      mini2Tour1Content = inputEl ? inputEl.value : "";
       saveDataToFirestore();
       alert("✅ Đã cập nhật thành công Giải Đấu Bổ Sung 1!");
       renderCurrentTab();
@@ -2458,8 +2554,8 @@
     }
 
     function saveTour2Content() {
-      const val = document.getElementById("tour2Input").value;
-      mini2Tour2Content = val;
+      const inputEl = document.getElementById("tour2Input");
+      mini2Tour2Content = inputEl ? inputEl.value : "";
       saveDataToFirestore();
       alert("✅ Đã cập nhật thành công Giải Đấu Bổ Sung 2!");
       renderCurrentTab();
@@ -2467,6 +2563,7 @@
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME2-TOUR] ▲▲▲ */
 /* ▼▼▼ KHỐI [MINIGAME2-TAB] ▼▼▼ BẮT ĐẦU */
     function renderMiniGame2Tab(container) {
+      mini2Knockout = mergeKnockoutData(mini2Knockout, {});
       let standingsA = computeGroupStandings(mini2PairsA, mini2MatchesA);
       let standingsB = computeGroupStandings(mini2PairsB, mini2MatchesB);
 
@@ -2551,7 +2648,7 @@
         }
       });
 
-      let btcThuVeCalculated2 = sumAmThucTe2 + sumBringBack2; 
+      let btcThuVeCalculated2 = sumAmThucTe2 + sumBringBack2;
       let quyCon2 = sumThucThu2 - Math.abs(btcThuVeCalculated2);
 
       let html = renderComponent('minigame2.tab', {
@@ -2666,30 +2763,37 @@
     let autoBackupMemory = null;
 /* ▲▲▲ KẾT THÚC KHỐI [AUTOBACKUP-CONFIG] ▲▲▲ */
 /* ▼▼▼ KHỐI [AUTOBACKUP-FUNCS] ▼▼▼ BẮT ĐẦU */
+    function setCloudStatus(className, text) {
+      const statusEl = document.getElementById("cloudStatus");
+      if (statusEl) {
+        statusEl.className = className;
+        statusEl.innerHTML = text;
+      }
+    }
+
     function listenToFirestore() {
       docRef.onSnapshot((doc) => {
-        const statusEl = document.getElementById("cloudStatus");
-        if (doc.exists) {
-          const data = doc.data();
-          if (data.players && data.players.length > 0) {
+        if (doc && doc.exists) {
+          const data = doc.data() || {};
+          if (Array.isArray(data.players) && data.players.length > 0) {
             players = data.players;
-          } else if (data.vdvs && data.vdvs.length > 0) {
+          } else if (Array.isArray(data.vdvs) && data.vdvs.length > 0) {
             players = data.vdvs.map((v, idx) => ({ id: idx + 1, name: v, gender: "Nam" }));
           }
           syncVdvsFromPlayers();
 
-          if (data.titlesConfig) {
+          if (data.titlesConfig && typeof data.titlesConfig === 'object') {
             titlesConfig = Object.assign(titlesConfig, data.titlesConfig);
           }
           updateNavbarTitles();
 
-          dates = data.dates || [];
-          matchesData = data.matchesData || {};
-          dateKeoMode = data.dateKeoMode || {};
-          paymentStatus = data.paymentStatus || {};
+          dates = Array.isArray(data.dates) ? data.dates : [];
+          matchesData = (data.matchesData && typeof data.matchesData === 'object') ? data.matchesData : {};
+          dateKeoMode = (data.dateKeoMode && typeof data.dateKeoMode === 'object') ? data.dateKeoMode : {};
+          paymentStatus = (data.paymentStatus && typeof data.paymentStatus === 'object') ? data.paymentStatus : {};
           miniGame1Content = data.miniGame1Content || miniGame1Content;
           miniGame2Content = data.miniGame2Content || miniGame2Content;
-          
+
           if (data.mini1TeamA) mini1TeamA = data.mini1TeamA;
           if (data.mini1TeamB) mini1TeamB = data.mini1TeamB;
           if (data.mini1KeoMode) mini1KeoMode = data.mini1KeoMode;
@@ -2700,7 +2804,7 @@
           if (data.mini1Sub1KeoMode) mini1Sub1KeoMode = data.mini1Sub1KeoMode;
           if (data.mini1Sub1Payment) mini1Sub1Payment = data.mini1Sub1Payment;
 
-          if (data.miniGame1Sub1Matches && data.miniGame1Sub1Matches.length > 0) {
+          if (Array.isArray(data.miniGame1Sub1Matches) && data.miniGame1Sub1Matches.length > 0) {
             miniGame1Sub1Matches = data.miniGame1Sub1Matches;
           } else {
             generateDynamicSub1Matches();
@@ -2711,13 +2815,13 @@
           if (data.mini1Sub2KeoMode) mini1Sub2KeoMode = data.mini1Sub2KeoMode;
           if (data.mini1Sub2Payment) mini1Sub2Payment = data.mini1Sub2Payment;
 
-          if (data.miniGame1Sub2Matches && data.miniGame1Sub2Matches.length >= 17) {
+          if (Array.isArray(data.miniGame1Sub2Matches) && data.miniGame1Sub2Matches.length >= 17) {
             miniGame1Sub2Matches = data.miniGame1Sub2Matches;
           } else {
             generateDynamicSub2Matches();
           }
 
-          if (data.miniGame1Matches && data.miniGame1Matches.length > 0) {
+          if (Array.isArray(data.miniGame1Matches) && data.miniGame1Matches.length > 0) {
             miniGame1Matches = data.miniGame1Matches;
           } else {
             miniGame1Matches = DEFAULT_MINI1_DATA;
@@ -2728,7 +2832,9 @@
           if (data.mini2MatchesA) mini2MatchesA = data.mini2MatchesA;
           if (data.mini2MatchesB) mini2MatchesB = data.mini2MatchesB;
           if (data.mini2Knockout) {
-            mini2Knockout = Object.assign(mini2Knockout, data.mini2Knockout);
+            mini2Knockout = mergeKnockoutData(mini2Knockout, data.mini2Knockout);
+          } else {
+            mini2Knockout = mergeKnockoutData(mini2Knockout, {});
           }
           if (data.mini2Tour1Content) mini2Tour1Content = data.mini2Tour1Content;
           if (data.mini2Tour2Content) mini2Tour2Content = data.mini2Tour2Content;
@@ -2738,14 +2844,15 @@
           if (!mini2MatchesA || mini2MatchesA.length === 0) generateMini2MatchesForGroup('A');
           if (!mini2MatchesB || mini2MatchesB.length === 0) generateMini2MatchesForGroup('B');
 
-          autoBackupMemory = JSON.parse(JSON.stringify(data));
+          try {
+            autoBackupMemory = JSON.parse(JSON.stringify(data));
+          } catch (e) {}
 
           const validTabs = [...dates, "tonghop", "players", "minigame1", "minigame1_sub1", "minigame1_sub2", "minigame2", "minigame2_tour1", "minigame2_tour2"];
           if (!currentTab || !validTabs.includes(currentTab)) {
             currentTab = getClosestOrCurrentDate(dates);
           }
-          statusEl.className = "cloud-status cloud-online";
-          statusEl.innerHTML = "☁️ Tự Động Lưu (Firestore Online)";
+          setCloudStatus("cloud-status cloud-online", "☁️ Tự Động Lưu (Firestore Online)");
           renderDatesMenu();
           renderCurrentTab();
         } else {
@@ -2766,6 +2873,7 @@
         { id: 1, keoType: "normal", c1_p1: "Trí Đỏ", c1_p2: "Long Diễn", c2_p1: "Tuấn La", c2_p2: "Thành Sóc", score1: "11", score2: "9", customWin: 5, customLose: -15 }
       ];
       dateKeoMode[todayStr] = "default";
+      mini2Knockout = createDefaultKnockout();
 
       miniGame1Matches = DEFAULT_MINI1_DATA;
       generateDynamicSub1Matches();
@@ -2773,7 +2881,7 @@
       generateMini2MatchesForGroup('A');
       generateMini2MatchesForGroup('B');
       currentTab = todayStr;
-      
+
       syncVdvsFromPlayers();
       renderDatesMenu();
       updateNavbarTitles();
@@ -2782,38 +2890,31 @@
     }
 
     function saveDataToFirestore() {
-      const statusEl = document.getElementById("cloudStatus");
-      if (statusEl) {
-        statusEl.className = "cloud-status cloud-syncing";
-        statusEl.innerHTML = "⏳ Đang tự động lưu...";
-      }
+      setCloudStatus("cloud-status cloud-syncing", "⏳ Đang tự động lưu...");
 
       syncVdvsFromPlayers();
+      mini2Knockout = mergeKnockoutData(mini2Knockout, {});
 
-      const payload = { 
-        players, vdvs, dates, matchesData, dateKeoMode, paymentStatus, 
+      const payload = {
+        players, vdvs, dates, matchesData, dateKeoMode, paymentStatus,
         miniGame1Content, miniGame2Content, titlesConfig,
         mini1TeamA, mini1TeamB, mini1KeoMode, mini1Payment,
-        mini1Sub1TeamA, mini1Sub1TeamB, mini1Sub1KeoMode, mini1Sub1Payment, miniGame1Sub1Matches, 
+        mini1Sub1TeamA, mini1Sub1TeamB, mini1Sub1KeoMode, mini1Sub1Payment, miniGame1Sub1Matches,
         mini1Sub2TeamA, mini1Sub2TeamB, mini1Sub2KeoMode, mini1Sub2Payment, miniGame1Sub2Matches,
         miniGame1Matches,
         mini2PairsA, mini2PairsB, mini2MatchesA, mini2MatchesB, mini2Knockout,
         mini2Tour1Content, mini2Tour2Content, mini2KeoMode, mini2Payment
       };
 
-      autoBackupMemory = JSON.parse(JSON.stringify(payload));
+      try {
+        autoBackupMemory = JSON.parse(JSON.stringify(payload));
+      } catch (e) {}
 
       docRef.set(payload, { merge: true }).then(() => {
-        if (statusEl) {
-          statusEl.className = "cloud-status cloud-online";
-          statusEl.innerHTML = "☁️ Tự Động Lưu (Firestore Online)";
-        }
+        setCloudStatus("cloud-status cloud-online", "☁️ Tự Động Lưu (Firestore Online)");
       }).catch((err) => {
         console.error("Lỗi khi tự động lưu dữ liệu:", err);
-        if (statusEl) {
-          statusEl.className = "cloud-status cloud-error";
-          statusEl.innerHTML = "⚠ Lỗi kết nối tự động lưu!";
-        }
+        setCloudStatus("cloud-status cloud-error", "⚠ Lỗi kết nối tự động lưu!");
       });
     }
 /* ▲▲▲ KẾT THÚC KHỐI [AUTOBACKUP-FUNCS] ▲▲▲ */
@@ -2830,7 +2931,7 @@
       mountShell();
 
       document.addEventListener('click', closeAllDropdowns);
-      
+
       setTimeout(() => {
         const statusEl = document.getElementById("cloudStatus");
         if (statusEl && statusEl.innerText.includes("Khởi Tạo")) {

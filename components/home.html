@@ -95,20 +95,20 @@
 <!-- [/PART] -->
 
 <!-- [PART: home.day-tab-input-1] -->
-<input type="text" value="{{displayScore1}}" class="score-input {{score1ColorClass}}" onchange="updateMatch('{{dateStr}}', {{idx}}, 'score1', this.value)" placeholder="-">
+<input type="text" value="{{displayScore1}}" class="score-input w-11 h-7 text-center text-[11px] font-extrabold rounded-md border transition-all duration-150 outline-none hover:border-sky-400 focus:ring-2 focus:ring-sky-400 focus:border-sky-500 focus:scale-105 focus:bg-sky-50/60 {{score1ColorClass}}" onchange="updateMatch('{{dateStr}}', {{idx}}, 'score1', this.value)" placeholder="-">
 <!-- [/PART] -->
 
 <!-- [PART: home.day-tab-input-2] -->
-<input type="text" value="{{displayScore2}}" class="score-input {{score2ColorClass}}" onchange="updateMatch('{{dateStr}}', {{idx}}, 'score2', this.value)" placeholder="-">
+<input type="text" value="{{displayScore2}}" class="score-input w-11 h-7 text-center text-[11px] font-extrabold rounded-md border transition-all duration-150 outline-none hover:border-sky-400 focus:ring-2 focus:ring-sky-400 focus:border-sky-500 focus:scale-105 focus:bg-sky-50/60 {{score2ColorClass}}" onchange="updateMatch('{{dateStr}}', {{idx}}, 'score2', this.value)" placeholder="-">
 <!-- [/PART] -->
 
 <!-- [PART: home.day-tab-td-1] -->
 <td class="px-2 py-1.5 align-middle text-center whitespace-nowrap">
-  <div class="inline-flex items-center justify-center gap-1 text-[11px] font-bold">
+  <div class="inline-flex flex-nowrap items-center justify-center gap-1 text-[11px] font-bold">
     <span class="text-[10px] text-emerald-700 font-extrabold">+</span>
-    <input type="number" value="{{m_customWin_or_default}}" onchange="updateMatch('{{dateStr}}', {{idx}}, 'customWin', this.value)" class="w-12 border border-emerald-300 rounded px-1 py-0.5 text-center text-emerald-700 bg-emerald-50/70" title="Mức thắng (+K)">
+    <input type="number" value="{{m_customWin_or_default}}" onchange="updateMatch('{{dateStr}}', {{idx}}, 'customWin', this.value)" class="w-11 h-6 border border-emerald-300 rounded px-1 text-center text-emerald-700 bg-emerald-50/80 focus:ring-2 focus:ring-emerald-400 outline-none" title="Mức thắng (+K)">
     <span class="text-[10px] text-rose-700 font-extrabold">/</span>
-    <input type="number" value="{{m_customLose_or_default}}" onchange="updateMatch('{{dateStr}}', {{idx}}, 'customLose', this.value)" class="w-13 border border-rose-300 rounded px-1 py-0.5 text-center text-rose-700 bg-rose-50/70" title="Mức thua (-K)">
+    <input type="number" value="{{m_customLose_or_default}}" onchange="updateMatch('{{dateStr}}', {{idx}}, 'customLose', this.value)" class="w-12 h-6 border border-rose-300 rounded px-1 text-center text-rose-700 bg-rose-50/80 focus:ring-2 focus:ring-rose-400 outline-none" title="Mức thua (-K)">
   </div>
 </td>
 <!-- [/PART] -->
@@ -117,7 +117,7 @@
 <tr class="hover:bg-slate-50/80 transition-colors border-b border-slate-200">
   <td class="px-2 py-1.5 text-center font-bold text-slate-600 text-[11px] whitespace-nowrap">{{m_id}}</td>
   <td class="px-2 py-1.5 align-middle whitespace-nowrap">
-    <div class="flex flex-row items-center gap-1 min-w-[196px]">
+    <div class="flex flex-row flex-nowrap items-center gap-1 min-w-[196px]">
       <select onchange="updateMatch('{{dateStr}}', {{idx}}, 'c1_p1', this.value)" class="vdv-select text-[11px] py-1 px-1 rounded border border-slate-200 bg-white w-[96px] shrink-0" style="color:{{c1_p1_color}}; font-weight:700;">
         <option value="">-- VĐV 1 --</option>
         {{{generateVdvOptionsHtml_m_c1_p1}}}
@@ -129,14 +129,14 @@
     </div>
   </td>
   <td class="px-2 py-1.5 text-center align-middle whitespace-nowrap">
-    <div class="inline-flex items-center justify-center gap-1">
+    <div class="inline-flex flex-nowrap items-center justify-center gap-1 bg-slate-100/90 px-1.5 py-1 rounded-lg border border-slate-200/80 shadow-2xs">
       {{{score1Inner}}}
-      <span class="text-slate-400 font-bold text-[11px]">:</span>
+      <span class="text-slate-500 font-black text-[12px] select-none px-0.5">:</span>
       {{{score2Inner}}}
     </div>
   </td>
   <td class="px-2 py-1.5 align-middle whitespace-nowrap">
-    <div class="flex flex-row items-center gap-1 min-w-[196px]">
+    <div class="flex flex-row flex-nowrap items-center gap-1 min-w-[196px]">
       <select onchange="updateMatch('{{dateStr}}', {{idx}}, 'c2_p1', this.value)" class="vdv-select text-[11px] py-1 px-1 rounded border border-slate-200 bg-white w-[96px] shrink-0" style="color:{{c2_p1_color}}; font-weight:700;">
         <option value="">-- VĐV 1 --</option>
         {{{generateVdvOptionsHtml_m_c2_p1}}}
@@ -148,12 +148,15 @@
     </div>
   </td>
   {{{customKeoInputHtml}}}
-  <td class="px-2 py-1.5 text-center align-middle font-extrabold text-[11px] leading-tight whitespace-nowrap">
-    <div class="{{winLoseClass_keo1}}">{{keo1}}</div>
-    <div class="{{winLoseClass_keo2}}">{{keo2}}</div>
+  <td class="px-2 py-1.5 text-center align-middle font-extrabold text-[11px] leading-snug whitespace-nowrap">
+    <div class="flex flex-nowrap items-center justify-center gap-1">
+      <span class="px-1.5 py-0.5 rounded bg-slate-100 {{winLoseClass_keo1}}">{{keo1}}</span>
+      <span class="text-slate-300">|</span>
+      <span class="px-1.5 py-0.5 rounded bg-slate-100 {{winLoseClass_keo2}}">{{keo2}}</span>
+    </div>
   </td>
   <td class="px-1.5 py-1.5 text-center align-middle whitespace-nowrap">
-    <button type="button" onclick="deleteSpecificMatch('{{dateStr}}', {{idx}})" class="text-rose-500 hover:text-rose-700 p-1 rounded" title="Xóa trận">
+    <button type="button" onclick="deleteSpecificMatch('{{dateStr}}', {{idx}})" class="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1 rounded transition-colors" title="Xóa trận">
       <i class="fa-solid fa-trash-can text-[11px]"></i>
     </button>
   </td>
@@ -174,6 +177,7 @@
           <option value="default" {{selected_currentMode_default}}>Kèo +5/-15</option>
           <option value="k25" {{selected_currentMode_k25}}>Kèo -25</option>
           <option value="no_keo" {{selected_currentMode_no_keo}}>Không kèo</option>
+          <option value="free" {{selected_currentMode_free}}>Kèo tùy chọn</option>
         </select>
         <button type="button" onclick="addMatch('{{dateStr}}')" class="bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold px-2.5 py-1 rounded-md flex items-center gap-1">
           <i class="fa-solid fa-plus text-[10px]"></i>
@@ -183,14 +187,15 @@
     </div>
 
     <div class="w-full overflow-x-auto">
-      <table class="min-w-[680px] w-full border-collapse text-[11px]">
+      <table class="min-w-[700px] w-full border-collapse text-[11px]">
         <thead>
           <tr class="bg-slate-100 text-slate-700 border-b border-slate-200 font-extrabold text-[10px] uppercase whitespace-nowrap">
             <th class="w-10 py-2 px-1.5 text-center">#</th>
             <th class="min-w-[204px] py-2 px-2 text-left">Cặp 1 (VĐV 1 - VĐV 2)</th>
-            <th class="w-28 py-2 px-1.5 text-center">Tỷ số</th>
+            <th class="w-32 py-2 px-1.5 text-center">Tỷ số</th>
             <th class="min-w-[204px] py-2 px-2 text-left">Cặp 2 (VĐV 1 - VĐV 2)</th>
-            <th class="w-20 py-2 px-1.5 text-center">Kèo</th>
+            {{{normalCustomKeoHeader}}}
+            <th class="w-28 py-2 px-1.5 text-center">Kèo</th>
             <th class="w-11 py-2 px-1 text-center">Xóa</th>
           </tr>
         </thead>

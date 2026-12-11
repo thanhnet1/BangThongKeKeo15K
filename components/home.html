@@ -91,128 +91,136 @@
 <!-- [/PART] -->
 
 <!-- [PART: home.vdv-option] -->
-<option value="{{v}}" {{isSelected}} style="color:{{color}}; font-weight:bold;">{{v}}</option>
+<option value="{{v}}" {{isSelected}} style="color:{{color}}; font-weight:700;">{{v}}</option>
 <!-- [/PART] -->
 
-<!-- [PART: home.day-tab-input-1] -->
-<input type="text" value="{{displayScore1}}" class="score-input w-11 h-7 text-center text-[11px] font-extrabold rounded-md border transition-all duration-150 outline-none hover:border-sky-400 focus:ring-2 focus:ring-sky-400 focus:border-sky-500 focus:scale-105 focus:bg-sky-50/60 {{score1ColorClass}}" onchange="updateMatch('{{dateStr}}', {{idx}}, 'score1', this.value)" placeholder="-">
-<!-- [/PART] -->
-
-<!-- [PART: home.day-tab-input-2] -->
-<input type="text" value="{{displayScore2}}" class="score-input w-11 h-7 text-center text-[11px] font-extrabold rounded-md border transition-all duration-150 outline-none hover:border-sky-400 focus:ring-2 focus:ring-sky-400 focus:border-sky-500 focus:scale-105 focus:bg-sky-50/60 {{score2ColorClass}}" onchange="updateMatch('{{dateStr}}', {{idx}}, 'score2', this.value)" placeholder="-">
-<!-- [/PART] -->
-
-<!-- [PART: home.day-tab-td-1] -->
-<td class="px-2 py-1.5 align-middle text-center whitespace-nowrap">
-  <div class="inline-flex flex-nowrap items-center justify-center gap-1 text-[11px] font-bold">
-    <span class="text-[10px] text-emerald-700 font-extrabold">+</span>
-    <input type="number" value="{{m_customWin_or_default}}" onchange="updateMatch('{{dateStr}}', {{idx}}, 'customWin', this.value)" class="w-11 h-6 border border-emerald-300 rounded px-1 text-center text-emerald-700 bg-emerald-50/80 focus:ring-2 focus:ring-emerald-400 outline-none" title="Mức thắng (+K)">
-    <span class="text-[10px] text-rose-700 font-extrabold">/</span>
-    <input type="number" value="{{m_customLose_or_default}}" onchange="updateMatch('{{dateStr}}', {{idx}}, 'customLose', this.value)" class="w-12 h-6 border border-rose-300 rounded px-1 text-center text-rose-700 bg-rose-50/80 focus:ring-2 focus:ring-rose-400 outline-none" title="Mức thua (-K)">
+<!-- [PART: home.day-tab] -->
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-3">
+  <div class="px-3 py-2 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2">
+      <i class="fa-solid fa-calendar-day text-amber-400 text-xs"></i>
+      <span class="font-extrabold text-xs sm:text-sm tracking-tight">BẢNG KÈO TRUYỀN THỐNG · {{dateStr}}</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <label for="keoModeSelect_{{dateStr}}" class="text-[11px] font-bold text-slate-300">Chế độ kèo:</label>
+      <select id="keoModeSelect_{{dateStr}}" onchange="changeKeoMode('{{dateStr}}', this.value)" class="text-[11px] font-bold text-slate-900 bg-amber-300 border border-amber-400 rounded-md px-2 py-1">
+        <option value="default" {{selected_currentMode_default}}>Mặc định (+5 / -15)</option>
+        <option value="k25" {{selected_currentMode_k25}}>Kèo 25 (0 / -25)</option>
+        <option value="no_keo" {{selected_currentMode_no_keo}}>Không kèo (0 / 0)</option>
+        <option value="free" {{selected_currentMode_free}}>Kèo tùy chọn</option>
+      </select>
+      <button type="button" onclick="addMatch('{{dateStr}}')" class="bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-md flex items-center gap-1">
+        <i class="fa-solid fa-plus text-[10px]"></i>
+        <span>Thêm Trận</span>
+      </button>
+    </div>
   </div>
-</td>
+  <div class="w-full overflow-x-auto">
+    <table class="min-w-[820px] w-full border-collapse text-[11px]">
+      <thead>
+        <tr class="bg-slate-100 text-slate-800 border-b border-slate-200 font-extrabold text-[10px] uppercase whitespace-nowrap">
+          <th class="w-10 py-2 px-1.5 text-center">#</th>
+          <th class="min-w-[200px] py-2 px-2 text-left">Cặp 1 (VĐV 1 - VĐV 2)</th>
+          <th class="min-w-[200px] py-2 px-2 text-left">Cặp 2 (VĐV 1 - VĐV 2)</th>
+          <th class="w-32 py-2 px-1.5 text-center">Tỷ số</th>
+          {{{normalCustomKeoHeader}}}
+          <th class="w-24 py-2 px-1.5 text-center">Kèo</th>
+          <th class="w-11 py-2 px-1 text-center">Xóa</th>
+        </tr>
+      </thead>
+      <tbody id="normalMatchesTbody_{{dateStr}}">
 <!-- [/PART] -->
 
 <!-- [PART: home.day-tab-tr-1] -->
-<tr class="hover:bg-slate-50/80 transition-colors border-b border-slate-200">
-  <td class="px-2 py-1.5 text-center font-bold text-slate-600 text-[11px] whitespace-nowrap">{{m_id}}</td>
-  <td class="px-2 py-1.5 align-middle whitespace-nowrap">
-    <div class="flex flex-row flex-nowrap items-center gap-1 min-w-[196px]">
-      <select onchange="updateMatch('{{dateStr}}', {{idx}}, 'c1_p1', this.value)" class="vdv-select text-[11px] py-1 px-1 rounded border border-slate-200 bg-white w-[96px] shrink-0" style="color:{{c1_p1_color}}; font-weight:700;">
+<tr class="border-b border-slate-100 hover:bg-slate-50/80 transition-colors">
+  <td class="py-1.5 px-1.5 text-center font-extrabold text-slate-600 whitespace-nowrap">{{m_id}}</td>
+  <td class="py-1.5 px-2 whitespace-nowrap">
+    <div class="inline-flex items-center gap-1 whitespace-nowrap">
+      <select onchange="updateMatch('{{dateStr}}', {{idx}}, 'c1_p1', this.value)" style="color:{{c1_p1_color}}; font-weight:700;" class="text-[11px] border border-slate-300 rounded px-1.5 py-1 bg-white max-w-[96px]">
         <option value="">-- VĐV 1 --</option>
         {{{generateVdvOptionsHtml_m_c1_p1}}}
       </select>
-      <select onchange="updateMatch('{{dateStr}}', {{idx}}, 'c1_p2', this.value)" class="vdv-select text-[11px] py-1 px-1 rounded border border-slate-200 bg-white w-[96px] shrink-0" style="color:{{c1_p2_color}}; font-weight:700;">
+      <span class="text-slate-400 font-bold">-</span>
+      <select onchange="updateMatch('{{dateStr}}', {{idx}}, 'c1_p2', this.value)" style="color:{{c1_p2_color}}; font-weight:700;" class="text-[11px] border border-slate-300 rounded px-1.5 py-1 bg-white max-w-[96px]">
         <option value="">-- VĐV 2 --</option>
         {{{generateVdvOptionsHtml_m_c1_p2}}}
       </select>
     </div>
   </td>
-  <td class="px-2 py-1.5 text-center align-middle whitespace-nowrap">
-    <div class="inline-flex flex-nowrap items-center justify-center gap-1 bg-slate-100/90 px-1.5 py-1 rounded-lg border border-slate-200/80 shadow-2xs">
-      {{{score1Inner}}}
-      <span class="text-slate-500 font-black text-[12px] select-none px-0.5">:</span>
-      {{{score2Inner}}}
-    </div>
-  </td>
-  <td class="px-2 py-1.5 align-middle whitespace-nowrap">
-    <div class="flex flex-row flex-nowrap items-center gap-1 min-w-[196px]">
-      <select onchange="updateMatch('{{dateStr}}', {{idx}}, 'c2_p1', this.value)" class="vdv-select text-[11px] py-1 px-1 rounded border border-slate-200 bg-white w-[96px] shrink-0" style="color:{{c2_p1_color}}; font-weight:700;">
+  <td class="py-1.5 px-2 whitespace-nowrap">
+    <div class="inline-flex items-center gap-1 whitespace-nowrap">
+      <select onchange="updateMatch('{{dateStr}}', {{idx}}, 'c2_p1', this.value)" style="color:{{c2_p1_color}}; font-weight:700;" class="text-[11px] border border-slate-300 rounded px-1.5 py-1 bg-white max-w-[96px]">
         <option value="">-- VĐV 1 --</option>
         {{{generateVdvOptionsHtml_m_c2_p1}}}
       </select>
-      <select onchange="updateMatch('{{dateStr}}', {{idx}}, 'c2_p2', this.value)" class="vdv-select text-[11px] py-1 px-1 rounded border border-slate-200 bg-white w-[96px] shrink-0" style="color:{{c2_p2_color}}; font-weight:700;">
+      <span class="text-slate-400 font-bold">-</span>
+      <select onchange="updateMatch('{{dateStr}}', {{idx}}, 'c2_p2', this.value)" style="color:{{c2_p2_color}}; font-weight:700;" class="text-[11px] border border-slate-300 rounded px-1.5 py-1 bg-white max-w-[96px]">
         <option value="">-- VĐV 2 --</option>
         {{{generateVdvOptionsHtml_m_c2_p2}}}
       </select>
     </div>
   </td>
-  {{{customKeoInputHtml}}}
-  <td class="px-2 py-1.5 text-center align-middle font-extrabold text-[11px] leading-snug whitespace-nowrap">
-    <div class="flex flex-nowrap items-center justify-center gap-1">
-      <span class="px-1.5 py-0.5 rounded bg-slate-100 {{winLoseClass_keo1}}">{{keo1}}</span>
-      <span class="text-slate-300">|</span>
-      <span class="px-1.5 py-0.5 rounded bg-slate-100 {{winLoseClass_keo2}}">{{keo2}}</span>
+  <td class="py-1.5 px-1.5 text-center whitespace-nowrap">
+    <div class="cmtd-score-box">
+      {{{score1Inner}}}
+      <span class="font-black text-slate-400">:</span>
+      {{{score2Inner}}}
     </div>
   </td>
-  <td class="px-1.5 py-1.5 text-center align-middle whitespace-nowrap">
-    <button type="button" onclick="deleteSpecificMatch('{{dateStr}}', {{idx}})" class="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1 rounded transition-colors" title="Xóa trận">
-      <i class="fa-solid fa-trash-can text-[11px]"></i>
+  {{{customKeoInputHtml}}}
+  <td class="py-1.5 px-1.5 text-center whitespace-nowrap">
+    <div class="cmtd-keo-inline">
+      <span class="{{winLoseClass_keo1}}">{{{keo1}}}</span>
+      <span class="text-slate-300 font-bold">/</span>
+      <span class="{{winLoseClass_keo2}}">{{{keo2}}}</span>
+    </div>
+  </td>
+  <td class="py-1.5 px-1 text-center whitespace-nowrap">
+    <button type="button" onclick="deleteSpecificMatch('{{dateStr}}', {{idx}})" title="Xóa trận" class="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1 rounded transition-colors">
+      <i class="fa-solid fa-trash-can text-xs"></i>
     </button>
   </td>
 </tr>
 <!-- [/PART] -->
 
-<!-- [PART: home.day-tab] -->
-<div class="space-y-3">
-  <!-- BẢNG 1: KÈO TRUYỀN THỐNG (THANH TRƯỢT NGANG - VĐV TRÊN 1 HÀNG) -->
-  <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-    <div class="px-3 py-2 bg-gradient-to-r from-slate-800 to-slate-700 text-white flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-1.5">
-        <i class="fa-solid fa-table-list text-amber-400 text-xs"></i>
-        <span class="font-extrabold text-xs sm:text-sm tracking-tight">KÈO TRUYỀN THỐNG · {{dateStr}}</span>
-      </div>
-      <div class="flex items-center gap-1.5">
-        <select onchange="changeKeoMode('{{dateStr}}', this.value)" class="text-[11px] font-bold text-slate-800 bg-amber-300 border border-amber-400 rounded-md px-2 py-1">
-          <option value="default" {{selected_currentMode_default}}>Kèo +5/-15</option>
-          <option value="k25" {{selected_currentMode_k25}}>Kèo -25</option>
-          <option value="no_keo" {{selected_currentMode_no_keo}}>Không kèo</option>
-          <option value="free" {{selected_currentMode_free}}>Kèo tùy chọn</option>
-        </select>
-        <button type="button" onclick="addMatch('{{dateStr}}')" class="bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold px-2.5 py-1 rounded-md flex items-center gap-1">
-          <i class="fa-solid fa-plus text-[10px]"></i>
-          <span>Thêm Trận</span>
-        </button>
-      </div>
-    </div>
+<!-- [PART: home.day-tab-input-1] -->
+<input type="text" value="{{displayScore1}}" placeholder="-" onchange="updateMatch('{{dateStr}}', {{idx}}, 'score1', this.value)" class="{{score1ColorClass}}" />
+<!-- [/PART] -->
 
-    <div class="w-full overflow-x-auto">
-      <table class="min-w-[700px] w-full border-collapse text-[11px]">
-        <thead>
-          <tr class="bg-slate-100 text-slate-700 border-b border-slate-200 font-extrabold text-[10px] uppercase whitespace-nowrap">
-            <th class="w-10 py-2 px-1.5 text-center">#</th>
-            <th class="min-w-[204px] py-2 px-2 text-left">Cặp 1 (VĐV 1 - VĐV 2)</th>
-            <th class="w-32 py-2 px-1.5 text-center">Tỷ số</th>
-            <th class="min-w-[204px] py-2 px-2 text-left">Cặp 2 (VĐV 1 - VĐV 2)</th>
-            {{{normalCustomKeoHeader}}}
-            <th class="w-28 py-2 px-1.5 text-center">Kèo</th>
-            <th class="w-11 py-2 px-1 text-center">Xóa</th>
-          </tr>
-        </thead>
-        <tbody id="normalMatchesTbody">
+<!-- [PART: home.day-tab-input-2] -->
+<input type="text" value="{{displayScore2}}" placeholder="-" onchange="updateMatch('{{dateStr}}', {{idx}}, 'score2', this.value)" class="{{score2ColorClass}}" />
+<!-- [/PART] -->
+
+<!-- [PART: home.day-tab-td-1] -->
+<td class="py-1.5 px-1.5 text-center whitespace-nowrap bg-amber-50/40">
+  <div class="cmtd-keo-inline">
+    <input type="number" value="{{m_customWin_or_default}}" onchange="updateMatch('{{dateStr}}', {{idx}}, 'customWin', this.value)" title="Mức thắng (+)" class="w-12 h-6 text-center text-[11px] font-extrabold text-emerald-700 bg-emerald-50/80 border border-emerald-300 rounded focus:outline-none focus:ring-2 focus:ring-emerald-300" />
+    <span class="text-slate-400 font-bold">/</span>
+    <input type="number" value="{{m_customLose_or_default}}" onchange="updateMatch('{{dateStr}}', {{idx}}, 'customLose', this.value)" title="Mức thua (-)" class="w-14 h-6 text-center text-[11px] font-extrabold text-rose-700 bg-rose-50/80 border border-rose-300 rounded focus:outline-none focus:ring-2 focus:ring-rose-300" />
+  </div>
+</td>
 <!-- [/PART] -->
 
 <!-- [PART: home.day-tab-end-tbody-1] -->
-        </tbody>
-      </table>
-    </div>
+      </tbody>
+    </table>
+  </div>
+<!-- [/PART] -->
 
-    <!-- QUẢN LÝ PICK THỦ XIN NGHỈ NẰM NGAY DƯỚI BẢNG KÈO TRUYỀN THỐNG -->
-    <div id="absentManagerBox" class="px-3 py-2 bg-amber-50/90 border-t border-amber-200">
+<!-- [PART: home.absent-select-row] -->
+<div class="px-3 py-2 bg-amber-50/70 border-t border-amber-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+  <div class="flex flex-wrap items-center gap-1.5">
+    <span class="font-extrabold text-amber-900 whitespace-nowrap">
+      <i class="fa-solid fa-user-clock mr-1"></i>VĐV xin nghỉ:
+    </span>
+    {{{countSelect}}}
+    {{{slots}}}
+  </div>
+</div>
 <!-- [/PART] -->
 
 <!-- [PART: home.absent-select-row-select-1] -->
-<select onchange="setAbsentCount('{{d}}', this.value)" class="text-[11px] font-bold text-slate-800 bg-white border border-amber-300 rounded px-2 py-0.5">
+<select onchange="setAbsentCount('{{d}}', this.value)" class="text-[10px] font-bold text-slate-800 bg-white border border-slate-300 rounded px-1.5 py-0.5">
   {{{countOpts_rows}}}
 </select>
 <!-- [/PART] -->
@@ -221,142 +229,104 @@
 <option value="{{n}}" {{selected_info_count_n}}>{{if_n_0}}</option>
 <!-- [/PART] -->
 
-<!-- [PART: home.absent-select-row-option-3] -->
-<option value="{{escAbsentAttr_nm}}" {{selected_cur_nm}} {{if_taken}} style="color:{{color}}; font-weight:bold;">{{nm}}</option>
-<!-- [/PART] -->
-
 <!-- [PART: home.absent-select-row-option-2] -->
-<div class="flex items-center gap-1 bg-white border border-amber-200 rounded px-1.5 py-1 shadow-2xs">
-  <span class="text-[10px] font-bold text-slate-500">#{{i_plus1}}</span>
-  <select onchange="setAbsentPlayerSlot('{{d}}', {{i}}, this.value)" class="text-[11px] font-bold bg-transparent outline-none max-w-[100px] truncate" style="color:{{color}};">
-    <option value="">-- VĐV nghỉ --</option>
+<span class="inline-flex items-center gap-1 bg-white border border-slate-200 rounded px-1.5 py-0.5 whitespace-nowrap">
+  <span class="text-[10px] font-bold text-slate-500">#{{i_plus1}}:</span>
+  <select onchange="setAbsentPlayerSlot('{{d}}', {{i}}, this.value)" style="color:{{color}}; font-weight:700;" class="text-[10px] bg-transparent focus:outline-none max-w-[86px]">
+    <option value="">-- Chọn --</option>
     {{{opts}}}
   </select>
-  <select onchange="setAbsentStatus('{{d}}', {{i}}, this.value)" class="text-[10px] font-extrabold border border-slate-200 rounded px-1 py-0.5 bg-slate-50" style="color:{{fine_color}};">
+  <select onchange="setAbsentStatus('{{d}}', {{i}}, this.value)" style="color:{{fine_color}}; font-weight:800;" class="text-[10px] bg-slate-50 border border-slate-200 rounded px-1 py-0.2">
     <option value="unexcused" {{selected_unexcused}}>-30k</option>
     <option value="excused" {{selected_excused}}>0k</option>
   </select>
-</div>
+</span>
 <!-- [/PART] -->
 
-<!-- [PART: home.absent-select-row] -->
-<div class="flex flex-col gap-1.5">
-  <div class="flex items-center justify-between gap-2">
-    <span class="text-[11px] font-extrabold text-amber-900 flex items-center gap-1">
-      <i class="fa-solid fa-user-slash text-rose-500"></i>
-      <span>PICK THỦ XIN NGHỈ:</span>
+<!-- [PART: home.absent-select-row-option-3] -->
+<option value="{{escAbsentAttr_nm}}" {{selected_cur_nm}} {{if_taken}} style="color:{{color}}; font-weight:700;">{{nm}}</option>
+<!-- [/PART] -->
+
+<!-- [PART: home.summary] -->
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mt-3">
+  <div class="px-3 py-2 bg-slate-800 text-white flex flex-wrap items-center justify-between gap-2">
+    <span class="font-extrabold text-xs sm:text-sm tracking-tight">
+      <i class="fa-solid fa-coins text-amber-400 mr-1.5"></i>TỔNG KẾT &amp; THU CHI TRONG NGÀY
     </span>
-    {{{countSelect}}}
+    <span class="text-[11px] font-bold text-slate-300">Ngày: {{dateStr}}</span>
   </div>
-  <div class="flex flex-wrap gap-1.5">
-    {{{slots}}}
+  <div class="w-full overflow-x-auto">
+    <table class="min-w-[680px] w-full border-collapse text-[11px]">
+      <thead>
+        <tr class="bg-slate-100 text-slate-700 border-b border-slate-200 font-extrabold text-[10px] uppercase whitespace-nowrap">
+          <th class="py-2 px-2 text-left">Pick Thủ</th>
+          <th class="py-2 px-1.5 text-center">Trận</th>
+          <th class="py-2 px-1.5 text-center">Win</th>
+          <th class="py-2 px-1.5 text-center">Lose</th>
+          <th class="py-2 px-1.5 text-center">Nhận Quỹ (&ge;4)</th>
+          <th class="py-2 px-1.5 text-center">Tổng Kèo</th>
+          <th class="py-2 px-1.5 text-center">Nghỉ</th>
+          <th class="py-2 px-1.5 text-center">Nộp/Nhận</th>
+          <th class="py-2 px-2 text-left">Trạng Thái</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{{summaryRowsHtml}}}
+      </tbody>
+    </table>
+  </div>
+  <div class="px-3 py-2.5 bg-slate-50 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]">
+    <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+      <div class="text-[10px] font-bold text-slate-500 uppercase">Chi Quỹ (&ge;4 trận)</div>
+      <div class="font-black text-emerald-700 text-xs mt-0.5">{{sumBringBack}}</div>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+      <div class="text-[10px] font-bold text-slate-500 uppercase">BTC Thu Về</div>
+      <div class="font-black text-blue-700 text-xs mt-0.5">{{btcThuVeCalculated}}</div>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+      <div class="text-[10px] font-bold text-slate-500 uppercase">Phạt Nghỉ</div>
+      <div class="font-black text-xs mt-0.5" style="color:{{sumFine_color}};">{{sumFine_value}}</div>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+      <div class="text-[10px] font-bold text-slate-500 uppercase">Quỹ Dư (&lt;4 trận)</div>
+      <div class="font-black text-xs mt-0.5" style="color:{{quyCon_color}};">{{quyCon}}</div>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 col-span-2 sm:col-span-1">
+      <div class="text-[10px] font-bold text-slate-500 uppercase">Thực Thu</div>
+      <div class="font-black text-slate-900 text-xs mt-0.5">{{sumThucThu}}</div>
+    </div>
+  </div>
+  <div class="px-3 py-2 bg-slate-100 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+    <div class="flex items-center gap-2">
+      <span class="font-extrabold text-slate-700">Chuyển tổng ngày vào Bảng Tổng Hợp:</span>
+      <select onchange="handleBtcNoteAdminChange('{{dateStr}}', this)" style="color:{{isYes_color}};" class="text-[11px] font-extrabold bg-white border border-slate-300 rounded px-2 py-1">
+        <option value="YES" {{selected_isYes}}>CÓ (Đã chuyển)</option>
+        <option value="NO" {{selected_not_isYes}}>KHÔNG</option>
+      </select>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <input id="adminPassInput" type="password" placeholder="Mật khẩu Admin..." class="text-[11px] border border-slate-300 rounded px-2 py-1 bg-white w-28" />
+      <button type="button" onclick="verifyAdminByInput()" class="bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold px-2.5 py-1 rounded">
+        Mở khóa
+      </button>
+    </div>
   </div>
 </div>
 <!-- [/PART] -->
 
 <!-- [PART: home.summary-tr-1] -->
-<tr class="border-b border-slate-200 hover:bg-sky-50/40 transition-colors">
-  <td class="py-1.5 px-1 font-bold text-[10.5px] truncate" style="color:{{vColor}};" title="{{v}}">{{v}}</td>
-  <td class="py-1.5 px-0.5 text-center font-bold text-slate-700 text-[10.5px]">{{st_played}}</td>
-  <td class="py-1.5 px-0.5 text-center font-bold text-emerald-600 text-[10.5px]">{{st_wincount}}</td>
-  <td class="py-1.5 px-0.5 text-center font-bold text-rose-600 text-[10.5px]">{{st_losecount}}</td>
-  <td class="py-1.5 px-0.5 text-center font-bold text-amber-600 text-[10.5px]">{{if_bringBack_0}}</td>
-  <td class="py-1.5 px-0.5 text-center font-extrabold text-[10.5px] {{if_st_total_0_class}}">{{st_total}}</td>
-  <td class="py-1.5 px-0.5 text-center text-[10px]">{{{xinNghiCell}}}</td>
-  <td class="py-1.5 px-0.5 text-center align-middle">
-    <div class="flex flex-col items-center justify-center gap-0.5 leading-none">
-      <input type="checkbox" class="{{checkboxClass}} w-3.5 h-3.5 cursor-pointer" {{if_isPaid}} onchange="togglePayment('{{payKey}}')" title="{{if_isAdminVerified}}">
-      <span class="text-[9px] leading-tight whitespace-nowrap" style="{{noteStyle}}">{{noteText}}</span>
-    </div>
+<tr class="border-b border-slate-100 hover:bg-slate-50/70">
+  <td class="py-1.5 px-2 font-extrabold whitespace-nowrap" style="color:{{vColor}};">{{v}}</td>
+  <td class="py-1.5 px-1.5 text-center font-bold text-slate-700 whitespace-nowrap">{{st_played}}</td>
+  <td class="py-1.5 px-1.5 text-center font-bold text-emerald-600 whitespace-nowrap">{{st_wincount}}</td>
+  <td class="py-1.5 px-1.5 text-center font-bold text-rose-600 whitespace-nowrap">{{st_losecount}}</td>
+  <td class="py-1.5 px-1.5 text-center font-bold text-emerald-700 whitespace-nowrap">{{if_bringBack_0}}</td>
+  <td class="py-1.5 px-1.5 text-center font-extrabold whitespace-nowrap {{if_st_total_0_class}}">{{st_total}}</td>
+  <td class="py-1.5 px-1.5 text-center whitespace-nowrap">{{{xinNghiCell}}}</td>
+  <td class="py-1.5 px-1.5 text-center whitespace-nowrap">
+    <input type="checkbox" {{if_isPaid}} onchange="togglePayment('{{payKey}}')" title="{{if_isAdminVerified}}" class="{{checkboxClass}} w-3.5 h-3.5 cursor-pointer align-middle" />
   </td>
+  <td class="py-1.5 px-2 whitespace-nowrap {{noteClass}}" style="{{noteStyle}}">{{noteText}}</td>
 </tr>
-<!-- [/PART] -->
-
-<!-- [PART: home.summary] -->
-<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mt-3 max-w-full overflow-x-hidden">
-  <!-- TIÊU ĐỀ BẢNG TỔNG HỢP KÈO NGÀY -->
-  <div class="px-2.5 py-2 bg-white border-b border-slate-200 flex items-center gap-1.5">
-    <i class="fa-solid fa-table-cells text-blue-600 text-xs"></i>
-    <h3 class="font-black text-[12px] sm:text-sm text-slate-800 tracking-wide uppercase">BẢNG TỔNG HỢP KÈO NGÀY</h3>
-  </div>
-
-  <!-- THANH MỞ ADMIN -->
-  <div class="px-2 py-1.5 bg-slate-50 border-b border-slate-200 flex items-center justify-center gap-1.5">
-    <span class="text-[11px] font-bold text-slate-700 flex items-center gap-1 shrink-0">
-      <i class="fa-solid fa-lock text-amber-500 text-[10px]"></i>
-      <span>Mở Admin:</span>
-    </span>
-    <input id="adminPassInput" type="password" placeholder="Pass..." class="w-24 sm:w-28 text-[11px] px-2 py-1 border border-slate-300 rounded bg-white outline-none focus:border-blue-500">
-    <button type="button" onclick="verifyAdminByInput()" class="bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold px-2.5 py-1 rounded shrink-0">
-      Xác Nhận
-    </button>
-  </div>
-
-  <!-- BẢNG TỔNG HỢP GIỮ NGUYÊN CẤU TRÚC HIỂN THỊ -->
-  <table class="w-full table-fixed border-collapse text-[10.5px]">
-    <thead>
-      <tr class="bg-[#0f294a] text-white text-[9px] sm:text-[10px] font-extrabold uppercase tracking-tight">
-        <th class="w-[21%] py-2 px-1 text-left">PICK THỦ</th>
-        <th class="w-[9%] py-2 px-0.5 text-center">TRẬN</th>
-        <th class="w-[9%] py-2 px-0.5 text-center">WIN</th>
-        <th class="w-[10%] py-2 px-0.5 text-center">LOSE</th>
-        <th class="w-[11%] py-2 px-0.5 text-center">BỎ TÚI</th>
-        <th class="w-[11%] py-2 px-0.5 text-center">TỔNG</th>
-        <th class="w-[10%] py-2 px-0.5 text-center">NGHỈ</th>
-        <th class="w-[19%] py-2 px-0.5 text-center">THỰC / NOTE</th>
-      </tr>
-    </thead>
-    <tbody>
-      {{{summaryRowsHtml}}}
-    </tbody>
-    <tfoot>
-      <!-- HÀNG PICK THỦ NGHỈ -->
-      <tr class="bg-slate-50/90 border-t border-slate-200 text-[10px] font-bold">
-        <td colspan="3" class="py-1.5 px-1.5 text-slate-700">
-          <div class="flex items-center gap-1">
-            <i class="fa-solid fa-person-walking-arrow-right text-rose-500 text-[11px] shrink-0"></i>
-            <span class="uppercase truncate">PICK THỦ NGHỈ:</span>
-          </div>
-        </td>
-        <td colspan="5" class="py-1.5 px-1.5 text-left">
-          <div class="flex flex-wrap items-center gap-1">
-            {{{countSelect}}}
-            {{{slots}}}
-          </div>
-        </td>
-      </tr>
-
-      <!-- HÀNG TỔNG BTC THU VỀ -->
-      <tr class="bg-white border-t border-slate-200 text-[10px] font-extrabold">
-        <td colspan="2" class="py-2 px-1.5 text-slate-800 uppercase leading-tight">
-          TỔNG BTC<br>THU VỀ
-        </td>
-        <td class="py-2 px-0.5 text-center text-slate-400">-</td>
-        <td class="py-2 px-0.5 text-center text-slate-400">-</td>
-        <td class="py-2 px-0.5 text-center text-amber-600">{{sumBringBack}}</td>
-        <td class="py-2 px-0.5 text-center text-slate-900 font-black">{{btcThuVeCalculated}}</td>
-        <td class="py-2 px-0.5 text-center font-bold" style="color:{{sumFine_color}};">{{sumFine_value}}</td>
-        <td class="py-2 px-0.5 text-center">
-          <div class="flex items-center justify-center gap-1">
-            <select onchange="handleBtcNoteAdminChange('{{dateStr}}', this)" class="text-[10px] font-extrabold border border-slate-300 rounded px-1 py-0.5 bg-white" style="color:{{isYes_color}};">
-              <option value="NO" {{selected_not_isYes}}>NO</option>
-              <option value="YES" {{selected_isYes}}>YES</option>
-            </select>
-            <span class="text-[9.5px] font-bold" style="color:{{quyCon_color}};">{{quyCon}}</span>
-          </div>
-        </td>
-      </tr>
-
-      <!-- HÀNG TỔNG BTC THỰC THU -->
-      <tr class="bg-slate-50 border-t-2 border-slate-300 text-[11px] font-black">
-        <td colspan="6" class="py-2 px-2 text-slate-800 uppercase">
-          TỔNG BTC THỰC THU:
-        </td>
-        <td colspan="2" class="py-2 px-2 text-right text-blue-700 text-[12px]">
-          {{sumThucThu}}
-        </td>
-      </tr>
-    </tfoot>
-  </table>
-</div>
 <!-- [/PART] -->

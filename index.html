@@ -117,6 +117,12 @@
       border-color: var(--accent-color);
       transform: translateY(-1px);
     }
+    .nav-btn.keo-free-toggle.active {
+      background-color: #4f46e5 !important;
+      border-color: #a5b4fc !important;
+      color: #fef08a !important;
+      box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.35);
+    }
     .dropdown-menu {
       display: none;
       position: absolute;
@@ -250,6 +256,12 @@
       <div class="top-nav">
         <div class="nav-item">
           <button class="nav-btn" onclick="goHome()">🏠 HOME</button>
+        </div>
+        <div class="nav-item">
+          <button id="btnToggleFreeKeoHome" type="button" class="nav-btn keo-free-toggle" onclick="toggleFreeKeoFeatureOnHome()">
+            <i class="fa-solid fa-sliders"></i>
+            <span id="labelToggleFreeKeoHome">Kèo tùy chọn: TẮT</span>
+          </button>
         </div>
         <div id="component-nav-pickthu"></div>
         <div id="component-nav-players"></div>

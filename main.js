@@ -430,8 +430,96 @@
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-NAV] ▲▲▲ */
 /* ▼▼▼ KHỐI [HOME-MATCH-OPS] · Thao tác trận trong ngày: đổi kèo, thêm/xóa/sửa trận, tích nộp ▼▼▼ BẮT ĐẦU */
+    function ensureMatchRowStyles() {
+      if (document.getElementById('cmtdMatchRowStyles')) return;
+      const style = document.createElement('style');
+      style.id = 'cmtdMatchRowStyles';
+      style.textContent = `
+        #tabContent table td,
+        #tabContent table th {
+          white-space: nowrap;
+          vertical-align: middle;
+        }
+        .cmtd-score-box {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 4px;
+          white-space: nowrap;
+        }
+        .cmtd-score-input,
+        #tabContent input[type="text"][id*="score"],
+        #tabContent input[type="number"][id*="score"],
+        #tabContent .score-input {
+          width: 42px !important;
+          min-width: 42px !important;
+          height: 28px !important;
+          padding: 0 4px !important;
+          text-align: center !important;
+          font-weight: 800 !important;
+          font-size: 12px !important;
+          line-height: 26px !important;
+          border-radius: 6px !important;
+          border: 1.5px solid #cbd5e1 !important;
+          background: #ffffff !important;
+          color: #0f172a !important;
+          transition: all 0.16s ease !important;
+          box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+        }
+        .cmtd-score-input:hover,
+        #tabContent input[type="text"][id*="score"]:hover,
+        #tabContent input[type="number"][id*="score"]:hover,
+        #tabContent .score-input:hover {
+          border-color: #3b82f6 !important;
+          background: #f8fafc !important;
+        }
+        .cmtd-score-input:focus,
+        #tabContent input[type="text"][id*="score"]:focus,
+        #tabContent input[type="number"][id*="score"]:focus,
+        #tabContent .score-input:focus {
+          outline: none !important;
+          border-color: #2563eb !important;
+          background: #eff6ff !important;
+          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2), 0 2px 6px rgba(37, 99, 235, 0.15) !important;
+          transform: translateY(-1px) scale(1.04);
+        }
+        .cmtd-score-filled {
+          border-color: #60a5fa !important;
+          background: #f0f9ff !important;
+          color: #1e3a8a !important;
+        }
+        .cmtd-score-ham,
+        .score-ham {
+          border-color: #f87171 !important;
+          background: #fef2f2 !important;
+          color: #dc2626 !important;
+          font-weight: 900 !important;
+          box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.12) !important;
+        }
+        .cmtd-keo-inline {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 4px;
+          white-space: nowrap;
+        }
+        .cmtd-keo-badge {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 52px;
+          padding: 2px 7px;
+          border-radius: 999px;
+          font-weight: 800;
+          font-size: 11px;
+          white-space: nowrap;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
     function changeKeoMode(dateStr, mode) {
-      dateKeoMode[dateStr] = mode;
+      dateKeoMode[dateStr] = mode || 'default';
       saveDataToFirestore();
       renderCurrentTab();
     }
@@ -529,6 +617,7 @@
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-KEO-HELPERS] ▲▲▲ */
 /* ▼▼▼ KHỐI [HOME-DAYTAB] · Bảng Kèo Truyền Thống + Tổng Hợp Truyền Thống + Quản Lý Nghỉ + Kèo Tùy Chọn + Thống Kê Tùy Chọn ▼▼▼ BẮT ĐẦU */
     function buildMatchRowHtml(dateStr, m, idx, mode) {
+      ensureMatchRowStyles();
       const safeMatch = m || {};
       const val1 = (safeMatch.score1 || "").toString().trim();
       const val2 = (safeMatch.score2 || "").toString().trim();
@@ -555,24 +644,20 @@
       const displayScore2 = (s2 === 0 ? "HẦM" : (isNaN(s2) ? '' : String(s2)));
 
       const score1ColorClass = (s1 === 0)
-        ? "score-ham text-rose-700 bg-rose-100 border-rose-400 shadow-xs"
-        : (!isNaN(s1)
-            ? "text-sky-900 bg-sky-50 border-sky-300 shadow-2xs"
-            : "text-slate-800 bg-white border-slate-300");
+        ? "cmtd-score-input cmtd-score-ham score-ham text-red-600 bg-red-50 font-black"
+        : (!isNaN(s1) ? "cmtd-score-input cmtd-score-filled text-slate-900 font-extrabold" : "cmtd-score-input text-slate-800 bg-white");
 
       const score2ColorClass = (s2 === 0)
-        ? "score-ham text-rose-700 bg-rose-100 border-rose-400 shadow-xs"
-        : (!isNaN(s2)
-            ? "text-sky-900 bg-sky-50 border-sky-300 shadow-2xs"
-            : "text-slate-800 bg-white border-slate-300");
+        ? "cmtd-score-input cmtd-score-ham score-ham text-red-600 bg-red-50 font-black"
+        : (!isNaN(s2) ? "cmtd-score-input cmtd-score-filled text-slate-900 font-extrabold" : "cmtd-score-input text-slate-800 bg-white");
 
-      const score1Inner = renderComponent('home.day-tab-input-1', {
+      const score1Inner = `<span class="cmtd-score-box">` + renderComponent('home.day-tab-input-1', {
         displayScore1, score1ColorClass, dateStr, idx
-      });
+      }) + `</span>`;
 
-      const score2Inner = renderComponent('home.day-tab-input-2', {
+      const score2Inner = `<span class="cmtd-score-box">` + renderComponent('home.day-tab-input-2', {
         displayScore2, score2ColorClass, dateStr, idx
-      });
+      }) + `</span>`;
 
       const c1_p1_color = safeMatch.c1_p1 ? VDV_COLORS[vdvs.indexOf(safeMatch.c1_p1) % VDV_COLORS.length] : "#334155";
       const c1_p2_color = safeMatch.c1_p2 ? VDV_COLORS[vdvs.indexOf(safeMatch.c1_p2) % VDV_COLORS.length] : "#334155";
@@ -581,11 +666,16 @@
 
       let customKeoInputHtml = "";
       if (mode === 'free') {
-        customKeoInputHtml = renderComponent('home.day-tab-td-1', {
+        customKeoInputHtml = `<span class="cmtd-keo-inline">` + renderComponent('home.day-tab-td-1', {
           m_customWin_or_default: (safeMatch.customWin !== undefined ? safeMatch.customWin : winAmt), dateStr, idx,
           m_customLose_or_default: (safeMatch.customLose !== undefined ? safeMatch.customLose : loseAmt)
-        });
+        }) + `</span>`;
       }
+
+      const keo1Str = keo1 > 0 ? `+${keo1}` : `${keo1}`;
+      const keo2Str = keo2 > 0 ? `+${keo2}` : `${keo2}`;
+      const keo1Class = keo1 > 0 ? 'number-pos' : (keo1 < 0 ? 'number-neg' : 'number-zero');
+      const keo2Class = keo2 > 0 ? 'number-pos' : (keo2 < 0 ? 'number-neg' : 'number-zero');
 
       return renderComponent('home.day-tab-tr-1', {
         dateStr, idx, m_id: safeMatch.id || (idx + 1), c1_p1_color,
@@ -593,10 +683,10 @@
         generateVdvOptionsHtml_m_c1_p2: (generateVdvOptionsHtml(safeMatch.c1_p2)), c2_p1_color,
         generateVdvOptionsHtml_m_c2_p1: (generateVdvOptionsHtml(safeMatch.c2_p1)), c2_p2_color,
         generateVdvOptionsHtml_m_c2_p2: (generateVdvOptionsHtml(safeMatch.c2_p2)), score1Inner, score2Inner, customKeoInputHtml,
-        winLoseClass_keo1: (keo1 > 0 ? 'number-pos' : (keo1 < 0 ? 'number-neg' : 'number-zero')),
-        keo1: (keo1 > 0 ? `+${keo1}` : keo1),
-        winLoseClass_keo2: (keo2 > 0 ? 'number-pos' : (keo2 < 0 ? 'number-neg' : 'number-zero')),
-        keo2: (keo2 > 0 ? `+${keo2}` : keo2)
+        winLoseClass_keo1: keo1Class,
+        keo1: `<span class="cmtd-keo-badge ${keo1Class}">${keo1Str}</span>`,
+        winLoseClass_keo2: keo2Class,
+        keo2: `<span class="cmtd-keo-badge ${keo2Class}">${keo2Str}</span>`
       });
     }
 
@@ -755,7 +845,7 @@
             </button>
           </div>
           <div class="w-full overflow-x-auto">
-            <table class="min-w-[820px] w-full border-collapse text-[11px]">
+            <table class="min-w-[780px] w-full border-collapse text-[11px]">
               <thead>
                 <tr class="bg-indigo-50 text-indigo-950 border-b border-indigo-200 font-extrabold text-[10px] uppercase whitespace-nowrap">
                   <th class="w-10 py-2 px-1.5 text-center">#</th>
@@ -763,7 +853,7 @@
                   <th class="w-32 py-2 px-1.5 text-center">Tỷ số</th>
                   <th class="min-w-[204px] py-2 px-2 text-left">Cặp 2 (VĐV 1 - VĐV 2)</th>
                   <th class="w-36 py-2 px-1.5 text-center">Mức Kèo (+ / -)</th>
-                  <th class="w-28 py-2 px-1.5 text-center">Kèo</th>
+                  <th class="w-24 py-2 px-1.5 text-center">Kèo</th>
                   <th class="w-11 py-2 px-1 text-center">Xóa</th>
                 </tr>
               </thead>
@@ -812,6 +902,7 @@
     }
 
     function renderSingleDayTab(container, dateStr) {
+      ensureMatchRowStyles();
       const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
       const normalMode = dateKeoMode[dateStr] || "default";
 
@@ -833,9 +924,15 @@
         selected_currentMode_default: (normalMode === 'default' ? 'selected' : ''),
         selected_currentMode_k25: (normalMode === 'k25' ? 'selected' : ''),
         selected_currentMode_no_keo: (normalMode === 'no_keo' ? 'selected' : ''),
-        selected_currentMode_free: (normalMode === 'free' ? 'selected' : ''),
-        normalCustomKeoHeader: (normalMode === 'free' ? '<th class="w-36 py-2 px-1.5 text-center">Mức Kèo (+ / -)</th>' : '')
+        selected_currentMode_free: (normalMode === 'free' ? 'selected' : '')
       });
+
+      if (html.indexOf('value="free"') === -1) {
+        const freeOptHtml = `<option value="free" ${normalMode === 'free' ? 'selected' : ''}>Kèo tùy chọn</option>`;
+        if (html.indexOf('</select>') !== -1) {
+          html = html.replace(/<\/select>/, freeOptHtml + '</select>');
+        }
+      }
 
       html += normalRows;
       html += renderComponent('home.day-tab-end-tbody-1');
@@ -1362,6 +1459,7 @@
 
       activeDates.forEach(d => {
         const allMatches = Array.isArray(matchesData[d]) ? matchesData[d] : [];
+        // Chỉ lấy kèo truyền thống (bỏ qua m.keoType === "free")
         const normalMatchesOnly = allMatches.filter(m => m && m.keoType !== "free");
         const normalMode = dateKeoMode[d] || "default";
 
@@ -2943,115 +3041,41 @@
     const db = firebase.firestore();
     db.settings({ experimentalAutoDetectLongPolling: true });
 
-    const docRef = db.collection("clubs").doc("pickleball_cmtd_main");
-    let isRemoteUpdating = false;
-    let isSavingToCloud = false;
-    let lastSavedTime = null;
+    const docRef = db.collection("clubs").doc("cmtd_main_data");
+
     let autoBackupMemory = null;
-    let autoBackupInterval = null;
 /* ▲▲▲ KẾT THÚC KHỐI [AUTOBACKUP-CONFIG] ▲▲▲ */
-/* ▼▼▼ KHỐI [AUTOBACKUP-UI] ▼▼▼ BẮT ĐẦU */
-    function updateCloudStatus(state, message) {
-      const el = document.getElementById("cloudStatus");
-      if (!el) return;
-      el.className = "cloud-status " + state;
-      if (state === "syncing") {
-        el.innerHTML = `<i class="fa-solid fa-sync fa-spin"></i><span>${message || "Đang đồng bộ..."}</span>`;
-      } else if (state === "synced") {
-        el.innerHTML = `<i class="fa-solid fa-cloud-check"></i><span>${message || "Đã đồng bộ"}</span>`;
-      } else if (state === "error") {
-        el.innerHTML = `<i class="fa-solid fa-exclamation-triangle"></i><span>${message || "Lỗi đồng bộ"}</span>`;
+/* ▼▼▼ KHỐI [AUTOBACKUP-FUNCS] ▼▼▼ BẮT ĐẦU */
+    function setCloudStatus(className, text) {
+      const statusEl = document.getElementById("cloudStatus");
+      if (statusEl) {
+        statusEl.className = className;
+        statusEl.innerHTML = text;
       }
     }
-/* ▲▲▲ KẾT THÚC KHỐI [AUTOBACKUP-UI] ▲▲▲ */
-/* ▼▼▼ KHỐI [AUTOBACKUP-SAVE] ▼▼▼ BẮT ĐẦU */
-    async function saveDataToFirestore() {
-      if (isRemoteUpdating) return;
-      isSavingToCloud = true;
-      updateCloudStatus("syncing", "Đang lưu...");
 
-      try {
-        const dataToSave = {
-          players: players,
-          vdvs: vdvs,
-          dates: dates,
-          matchesData: matchesData,
-          dateKeoMode: dateKeoMode,
-          paymentStatus: paymentStatus,
-          miniGame1Content: miniGame1Content,
-          miniGame2Content: miniGame2Content,
-          titlesConfig: titlesConfig,
-          mini1TeamA: mini1TeamA,
-          mini1TeamB: mini1TeamB,
-          mini1KeoMode: mini1KeoMode,
-          mini1Payment: mini1Payment,
-          mini1Sub1TeamA: mini1Sub1TeamA,
-          mini1Sub1TeamB: mini1Sub1TeamB,
-          mini1Sub1KeoMode: mini1Sub1KeoMode,
-          mini1Sub1Payment: mini1Sub1Payment,
-          miniGame1Sub1Matches: miniGame1Sub1Matches,
-          mini1Sub2TeamA: mini1Sub2TeamA,
-          mini1Sub2TeamB: mini1Sub2TeamB,
-          mini1Sub2KeoMode: mini1Sub2KeoMode,
-          mini1Sub2Payment: mini1Sub2Payment,
-          miniGame1Sub2Matches: miniGame1Sub2Matches,
-          miniGame1Matches: miniGame1Matches,
-          mini2PairsA: mini2PairsA,
-          mini2PairsB: mini2PairsB,
-          mini2MatchesA: mini2MatchesA,
-          mini2MatchesB: mini2MatchesB,
-          mini2Knockout: mini2Knockout,
-          mini2Tour1Content: mini2Tour1Content,
-          mini2Tour2Content: mini2Tour2Content,
-          mini2KeoMode: mini2KeoMode,
-          mini2Payment: mini2Payment,
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-          updatedByDevice: navigator.userAgent.slice(0, 60)
-        };
-
-        autoBackupMemory = JSON.parse(JSON.stringify(dataToSave));
-        delete autoBackupMemory.updatedAt;
-        autoBackupMemory.lastSavedAt = new Date().toISOString();
-
-        await docRef.set(dataToSave);
-
-        lastSavedTime = new Date();
-        const timeStr = `${lastSavedTime.getHours().toString().padStart(2,'0')}:${lastSavedTime.getMinutes().toString().padStart(2,'0')}`;
-        updateCloudStatus("synced", `Đã lưu (${timeStr})`);
-      } catch (err) {
-        console.error("❌ Lỗi khi lưu dữ liệu lên Firestore:", err);
-        updateCloudStatus("error", "Lỗi lưu Cloud");
-      } finally {
-        setTimeout(() => { isSavingToCloud = false; }, 500);
-      }
-    }
-/* ▲▲▲ KẾT THÚC KHỐI [AUTOBACKUP-SAVE] ▲▲▲ */
-/* ▼▼▼ KHỐI [AUTOBACKUP-SYNC] ▼▼▼ BẮT ĐẦU */
-    function initRealtimeFirestoreSync() {
-      updateCloudStatus("syncing", "Đang kết nối...");
-
-      docRef.onSnapshot((docSnap) => {
-        if (isSavingToCloud) return;
-
-        if (docSnap.exists) {
-          const data = docSnap.data();
-          isRemoteUpdating = true;
-
-          if (data.players && Array.isArray(data.players) && data.players.length > 0) {
+    function listenToFirestore() {
+      docRef.onSnapshot((doc) => {
+        if (doc && doc.exists) {
+          const data = doc.data() || {};
+          if (Array.isArray(data.players) && data.players.length > 0) {
             players = data.players;
-          }
-          if (data.vdvs && Array.isArray(data.vdvs) && data.vdvs.length > 0) {
-            vdvs = data.vdvs;
+          } else if (Array.isArray(data.vdvs) && data.vdvs.length > 0) {
+            players = data.vdvs.map((v, idx) => ({ id: idx + 1, name: v, gender: "Nam" }));
           }
           syncVdvsFromPlayers();
 
-          if (data.dates && Array.isArray(data.dates)) dates = data.dates;
-          if (data.matchesData && typeof data.matchesData === 'object') matchesData = data.matchesData;
-          if (data.dateKeoMode && typeof data.dateKeoMode === 'object') dateKeoMode = data.dateKeoMode;
-          if (data.paymentStatus && typeof data.paymentStatus === 'object') paymentStatus = data.paymentStatus;
-          if (data.miniGame1Content !== undefined) miniGame1Content = data.miniGame1Content;
-          if (data.miniGame2Content !== undefined) miniGame2Content = data.miniGame2Content;
-          if (data.titlesConfig) titlesConfig = Object.assign(titlesConfig, data.titlesConfig);
+          if (data.titlesConfig && typeof data.titlesConfig === 'object') {
+            titlesConfig = Object.assign(titlesConfig, data.titlesConfig);
+          }
+          updateNavbarTitles();
+
+          dates = Array.isArray(data.dates) ? data.dates : [];
+          matchesData = (data.matchesData && typeof data.matchesData === 'object') ? data.matchesData : {};
+          dateKeoMode = (data.dateKeoMode && typeof data.dateKeoMode === 'object') ? data.dateKeoMode : {};
+          paymentStatus = (data.paymentStatus && typeof data.paymentStatus === 'object') ? data.paymentStatus : {};
+          miniGame1Content = data.miniGame1Content || miniGame1Content;
+          miniGame2Content = data.miniGame2Content || miniGame2Content;
 
           if (data.mini1TeamA) mini1TeamA = data.mini1TeamA;
           if (data.mini1TeamB) mini1TeamB = data.mini1TeamB;
@@ -3062,18 +3086,28 @@
           if (data.mini1Sub1TeamB) mini1Sub1TeamB = data.mini1Sub1TeamB;
           if (data.mini1Sub1KeoMode) mini1Sub1KeoMode = data.mini1Sub1KeoMode;
           if (data.mini1Sub1Payment) mini1Sub1Payment = data.mini1Sub1Payment;
-          if (data.miniGame1Sub1Matches) miniGame1Sub1Matches = data.miniGame1Sub1Matches;
+
+          if (Array.isArray(data.miniGame1Sub1Matches) && data.miniGame1Sub1Matches.length > 0) {
+            miniGame1Sub1Matches = data.miniGame1Sub1Matches;
+          } else {
+            generateDynamicSub1Matches();
+          }
 
           if (data.mini1Sub2TeamA) mini1Sub2TeamA = data.mini1Sub2TeamA;
           if (data.mini1Sub2TeamB) mini1Sub2TeamB = data.mini1Sub2TeamB;
           if (data.mini1Sub2KeoMode) mini1Sub2KeoMode = data.mini1Sub2KeoMode;
           if (data.mini1Sub2Payment) mini1Sub2Payment = data.mini1Sub2Payment;
-          if (data.miniGame1Sub2Matches) miniGame1Sub2Matches = data.miniGame1Sub2Matches;
 
-          if (data.miniGame1Matches && Array.isArray(data.miniGame1Matches)) {
+          if (Array.isArray(data.miniGame1Sub2Matches) && data.miniGame1Sub2Matches.length >= 17) {
+            miniGame1Sub2Matches = data.miniGame1Sub2Matches;
+          } else {
+            generateDynamicSub2Matches();
+          }
+
+          if (Array.isArray(data.miniGame1Matches) && data.miniGame1Matches.length > 0) {
             miniGame1Matches = data.miniGame1Matches;
           } else {
-            miniGame1Matches = JSON.parse(JSON.stringify(DEFAULT_MINI1_DATA));
+            miniGame1Matches = DEFAULT_MINI1_DATA;
           }
 
           if (data.mini2PairsA) mini2PairsA = data.mini2PairsA;
@@ -3082,76 +3116,112 @@
           if (data.mini2MatchesB) mini2MatchesB = data.mini2MatchesB;
           if (data.mini2Knockout) {
             mini2Knockout = mergeKnockoutData(mini2Knockout, data.mini2Knockout);
+          } else {
+            mini2Knockout = mergeKnockoutData(mini2Knockout, {});
           }
-          if (data.mini2Tour1Content !== undefined) mini2Tour1Content = data.mini2Tour1Content;
-          if (data.mini2Tour2Content !== undefined) mini2Tour2Content = data.mini2Tour2Content;
+          if (data.mini2Tour1Content) mini2Tour1Content = data.mini2Tour1Content;
+          if (data.mini2Tour2Content) mini2Tour2Content = data.mini2Tour2Content;
           if (data.mini2KeoMode) mini2KeoMode = data.mini2KeoMode;
           if (data.mini2Payment) mini2Payment = data.mini2Payment;
 
-          autoBackupMemory = JSON.parse(JSON.stringify(data));
-          delete autoBackupMemory.updatedAt;
+          if (!mini2MatchesA || mini2MatchesA.length === 0) generateMini2MatchesForGroup('A');
+          if (!mini2MatchesB || mini2MatchesB.length === 0) generateMini2MatchesForGroup('B');
 
-          updateNavbarTitles();
-          renderDatesMenu();
+          try {
+            autoBackupMemory = JSON.parse(JSON.stringify(data));
+          } catch (e) {}
 
-          if (!currentTab) {
+          const validTabs = [...dates, "tonghop", "players", "minigame1", "minigame1_sub1", "minigame1_sub2", "minigame2", "minigame2_tour1", "minigame2_tour2"];
+          if (!currentTab || !validTabs.includes(currentTab)) {
             currentTab = getClosestOrCurrentDate(dates);
           }
-
+          setCloudStatus("cloud-status cloud-online", "☁️ Tự Động Lưu (Firestore Online)");
+          renderDatesMenu();
           renderCurrentTab();
-
-          const now = new Date();
-          const tStr = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
-          updateCloudStatus("synced", `Đồng bộ (${tStr})`);
-
-          setTimeout(() => { isRemoteUpdating = false; }, 300);
         } else {
-          miniGame1Matches = JSON.parse(JSON.stringify(DEFAULT_MINI1_DATA));
-          generateMini2MatchesForGroup('A');
-          generateMini2MatchesForGroup('B');
-          syncVdvsFromPlayers();
-          currentTab = getClosestOrCurrentDate(dates);
-          saveDataToFirestore();
+          initDefaultFirestore();
         }
       }, (error) => {
-        console.error("❌ Lỗi lắng nghe dữ liệu Firestore:", error);
-        updateCloudStatus("error", "Mất kết nối");
-        if (!currentTab) {
-          currentTab = getClosestOrCurrentDate(dates);
-        }
-        renderDatesMenu();
-        renderCurrentTab();
+        console.error("Firestore error:", error);
+        initDefaultFirestore();
       });
     }
-/* ▲▲▲ KẾT THÚC KHỐI [AUTOBACKUP-SYNC] ▲▲▲ */
-/* ▼▼▼ KHỐI [AUTOBACKUP-TIMER] ▼▼▼ BẮT ĐẦU */
-    function startAutoBackupTimer() {
-      if (autoBackupInterval) clearInterval(autoBackupInterval);
-      autoBackupInterval = setInterval(() => {
-        if (autoBackupMemory) {
-          console.debug("🔄 Tự động sao lưu snapshot bộ nhớ lúc:", new Date().toLocaleTimeString());
-        }
-      }, 300000);
-    }
-/* ▲▲▲ KẾT THÚC KHỐI [AUTOBACKUP-TIMER] ▲▲▲ */
 
-/* ████████████████ MODULE CORE · KHỞI CHẠY ỨNG DỤNG ████████████████ */
-/* ▼▼▼ KHỐI [CORE-INIT] ▼▼▼ BẮT ĐẦU */
-    window.addEventListener("DOMContentLoaded", async () => {
+    function initDefaultFirestore() {
+      const nowObj = new Date();
+      const todayStr = `${nowObj.getDate()}/${nowObj.getMonth() + 1}/${nowObj.getFullYear().toString().substr(-2)}`;
+      dates = [todayStr];
+      matchesData = {};
+      matchesData[todayStr] = [
+        { id: 1, keoType: "normal", c1_p1: "Trí Đỏ", c1_p2: "Long Diễn", c2_p1: "Tuấn La", c2_p2: "Thành Sóc", score1: "11", score2: "9", customWin: 5, customLose: -15 }
+      ];
+      dateKeoMode[todayStr] = "default";
+      mini2Knockout = createDefaultKnockout();
+
+      miniGame1Matches = DEFAULT_MINI1_DATA;
+      generateDynamicSub1Matches();
+      generateDynamicSub2Matches();
+      generateMini2MatchesForGroup('A');
+      generateMini2MatchesForGroup('B');
+      currentTab = todayStr;
+
+      syncVdvsFromPlayers();
+      renderDatesMenu();
+      updateNavbarTitles();
+      renderCurrentTab();
+      saveDataToFirestore();
+    }
+
+    function saveDataToFirestore() {
+      setCloudStatus("cloud-status cloud-syncing", "⏳ Đang tự động lưu...");
+
+      syncVdvsFromPlayers();
+      mini2Knockout = mergeKnockoutData(mini2Knockout, {});
+
+      const payload = {
+        players, vdvs, dates, matchesData, dateKeoMode, paymentStatus,
+        miniGame1Content, miniGame2Content, titlesConfig,
+        mini1TeamA, mini1TeamB, mini1KeoMode, mini1Payment,
+        mini1Sub1TeamA, mini1Sub1TeamB, mini1Sub1KeoMode, mini1Sub1Payment, miniGame1Sub1Matches,
+        mini1Sub2TeamA, mini1Sub2TeamB, mini1Sub2KeoMode, mini1Sub2Payment, miniGame1Sub2Matches,
+        miniGame1Matches,
+        mini2PairsA, mini2PairsB, mini2MatchesA, mini2MatchesB, mini2Knockout,
+        mini2Tour1Content, mini2Tour2Content, mini2KeoMode, mini2Payment
+      };
+
+      try {
+        autoBackupMemory = JSON.parse(JSON.stringify(payload));
+      } catch (e) {}
+
+      docRef.set(payload, { merge: true }).then(() => {
+        setCloudStatus("cloud-status cloud-online", "☁️ Tự Động Lưu (Firestore Online)");
+      }).catch((err) => {
+        console.error("Lỗi khi tự động lưu dữ liệu:", err);
+        setCloudStatus("cloud-status cloud-error", "⚠ Lỗi kết nối tự động lưu!");
+      });
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [AUTOBACKUP-FUNCS] ▲▲▲ */
+
+/* ████████████████ MODULE CORE · LÕI HỆ THỐNG ████████████████ */
+/* ▼▼▼ KHỐI [CORE-INIT] · Khởi động: window.onload ▼▼▼ BẮT ĐẦU */
+    window.onload = async function() {
       try {
         await loadComponents();
-        mountShell();
       } catch (err) {
-        console.error("❌ Lỗi nạp components HTML:", err);
-        const content = document.getElementById("tabContent");
-        if (content) content.innerHTML = `<div class="p-4 text-red-600 font-bold">Lỗi nạp giao diện components: ${err.message}</div>`;
+        console.error(err);
         return;
       }
+      mountShell();
 
-      document.addEventListener("click", () => {
-        closeAllDropdowns();
-      });
-      initRealtimeFirestoreSync();
-      startAutoBackupTimer();
-    });
+      document.addEventListener('click', closeAllDropdowns);
+
+      setTimeout(() => {
+        const statusEl = document.getElementById("cloudStatus");
+        if (statusEl && statusEl.innerText.includes("Khởi Tạo")) {
+          initDefaultFirestore();
+        }
+      }, 3000);
+
+      listenToFirestore();
+    };
 /* ▲▲▲ KẾT THÚC KHỐI [CORE-INIT] ▲▲▲ */

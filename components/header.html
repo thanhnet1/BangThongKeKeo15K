@@ -19,6 +19,12 @@
 
   <!-- Hàng dưới: Thanh điều hướng các nút được căn chỉnh thẳng hàng, không bị lộn xộn -->
   <div class="top-nav" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 8px; position: relative;">
+    <div class="nav-item">
+      <button id="btnToggleFreeKeoHome" type="button" class="nav-btn keo-free-toggle" onclick="toggleFreeKeoFeatureOnHome()">
+        <i class="fa-solid fa-sliders"></i>
+        <span id="labelToggleFreeKeoHome">Kèo tùy chọn: TẮT</span>
+      </button>
+    </div>
     {{nav}}
   </div>
 

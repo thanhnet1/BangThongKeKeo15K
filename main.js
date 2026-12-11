@@ -666,9 +666,9 @@
             <span class="text-[10px] font-bold text-slate-500">${dateStr}</span>
           </div>
           <div class="w-full overflow-x-auto">
-            <table class="min-w-[420px] w-full border-collapse text-[11px]">
+            <table class="min-w-[440px] w-full border-collapse text-[11px]">
               <thead>
-                <tr class="bg-slate-200/70 text-slate-700 border-b border-slate-200 font-extrabold text-[10px] uppercase">
+                <tr class="bg-slate-200/70 text-slate-700 border-b border-slate-200 font-extrabold text-[10px] uppercase whitespace-nowrap">
                   <th class="py-1.5 px-2 text-left">PICK THỦ</th>
                   <th class="w-16 py-1.5 px-1.5 text-center">TRẬN</th>
                   <th class="w-16 py-1.5 px-1.5 text-center">WIN</th>
@@ -680,7 +680,7 @@
                 ${bodyHtml}
               </tbody>
               <tfoot>
-                <tr class="bg-slate-100 border-t border-slate-300 font-black text-[11px]">
+                <tr class="bg-slate-100 border-t border-slate-300 font-black text-[11px] whitespace-nowrap">
                   <td class="py-1.5 px-2 text-slate-800 uppercase">TỔNG CỘNG</td>
                   <td class="py-1.5 px-1.5 text-center text-slate-800">${sumPlayed}</td>
                   <td class="py-1.5 px-1.5 text-center text-emerald-700">${sumWin}</td>
@@ -746,13 +746,13 @@
             </button>
           </div>
           <div class="w-full overflow-x-auto">
-            <table class="min-w-[640px] w-full border-collapse text-[11px]">
+            <table class="min-w-[780px] w-full border-collapse text-[11px]">
               <thead>
-                <tr class="bg-indigo-50 text-indigo-950 border-b border-indigo-200 font-extrabold text-[10px] uppercase">
-                  <th class="w-11 py-2 px-1.5 text-center">#</th>
-                  <th class="min-w-[135px] py-2 px-2 text-left">Cặp 1</th>
+                <tr class="bg-indigo-50 text-indigo-950 border-b border-indigo-200 font-extrabold text-[10px] uppercase whitespace-nowrap">
+                  <th class="w-10 py-2 px-1.5 text-center">#</th>
+                  <th class="min-w-[204px] py-2 px-2 text-left">Cặp 1 (VĐV 1 - VĐV 2)</th>
                   <th class="w-28 py-2 px-1.5 text-center">Tỷ số</th>
-                  <th class="min-w-[135px] py-2 px-2 text-left">Cặp 2</th>
+                  <th class="min-w-[204px] py-2 px-2 text-left">Cặp 2 (VĐV 1 - VĐV 2)</th>
                   <th class="w-36 py-2 px-1.5 text-center">Mức Kèo (+ / -)</th>
                   <th class="w-20 py-2 px-1.5 text-center">Kèo</th>
                   <th class="w-11 py-2 px-1 text-center">Xóa</th>
@@ -773,9 +773,9 @@
               <span class="text-[10px] font-bold text-indigo-700">${dateStr}</span>
             </div>
             <div class="w-full overflow-x-auto">
-              <table class="min-w-[420px] w-full border-collapse text-[11px]">
+              <table class="min-w-[440px] w-full border-collapse text-[11px]">
                 <thead>
-                  <tr class="bg-indigo-100/60 text-indigo-950 border-b border-indigo-200 font-extrabold text-[10px] uppercase">
+                  <tr class="bg-indigo-100/60 text-indigo-950 border-b border-indigo-200 font-extrabold text-[10px] uppercase whitespace-nowrap">
                     <th class="py-1.5 px-2 text-left">PICK THỦ</th>
                     <th class="w-16 py-1.5 px-1.5 text-center">TRẬN</th>
                     <th class="w-16 py-1.5 px-1.5 text-center">WIN</th>
@@ -787,7 +787,7 @@
                   ${statsBodyHtml}
                 </tbody>
                 <tfoot>
-                  <tr class="bg-indigo-100/80 border-t border-indigo-300 font-black text-[11px]">
+                  <tr class="bg-indigo-100/80 border-t border-indigo-300 font-black text-[11px] whitespace-nowrap">
                     <td class="py-1.5 px-2 text-indigo-950 uppercase">TỔNG CỘNG</td>
                     <td class="py-1.5 px-1.5 text-center text-slate-800">${freeSumPlayed}</td>
                     <td class="py-1.5 px-1.5 text-center text-emerald-700">${freeSumWin}</td>
@@ -1314,7 +1314,7 @@
     }
 /* ▲▲▲ KẾT THÚC KHỐI [SETTING-JSON-BACKUP] ▲▲▲ */
 
-/* ████████████████ MODULE TONGHOP · TỔNG HỢP CÁC NGÀY ████████████████ */
+/* ████████████████ MODULE TONGHOP · TỔNG HỢP CÁC NGÀY (CHỈ KÈO TRUYỀN THỐNG) ████████████████ */
 /* ▼▼▼ KHỐI [TONGHOP-MENU] · Danh sách ngày trong menu ▼▼▼ BẮT ĐẦU */
     function renderDatesMenu() {
       const container = document.getElementById("datesMenuList");
@@ -1324,7 +1324,7 @@
       })).join('');
     }
 /* ▲▲▲ KẾT THÚC KHỐI [TONGHOP-MENU] ▲▲▲ */
-/* ▼▼▼ KHỐI [TONGHOP-TAB] · Bảng Tổng Hợp Các Ngày ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [TONGHOP-TAB] · Bảng Tổng Hợp Các Ngày (Chỉ tính kèo truyền thống) ▼▼▼ BẮT ĐẦU */
     function renderTongHopTab(container) {
       let activeDates = dates.filter(d => {
         const pStatus = paymentStatus[d];
@@ -1350,18 +1350,18 @@
       activeDates.forEach(d => { dayTotalsSum[d] = 0; });
 
       activeDates.forEach(d => {
-        const matches = Array.isArray(matchesData[d]) ? matchesData[d] : [];
-        const currentMode = (!dateKeoMode[d] || dateKeoMode[d] === "free") ? "default" : dateKeoMode[d];
+        const allMatches = Array.isArray(matchesData[d]) ? matchesData[d] : [];
+        // Chỉ lấy kèo truyền thống (bỏ qua m.keoType === "free")
+        const normalMatchesOnly = allMatches.filter(m => m && m.keoType !== "free");
+        const normalMode = (!dateKeoMode[d] || dateKeoMode[d] === "free") ? "default" : dateKeoMode[d];
 
         let statsDay = {};
         uniqueVdvs.forEach(v => { statsDay[v] = { played: 0, total: 0 }; });
 
-        matches.forEach(m => {
-          if (!m) return;
+        normalMatchesOnly.forEach(m => {
           const s1 = parseInt(m.score1);
           const s2 = parseInt(m.score2);
-          const effectiveMode = (m.keoType === "free") ? "free" : currentMode;
-          let { winAmt, loseAmt } = getKeoValues(effectiveMode, m);
+          let { winAmt, loseAmt } = getKeoValues(normalMode, m);
 
           if (!isNaN(s1) && !isNaN(s2)) {
             const pair1 = [m.c1_p1, m.c1_p2].filter(Boolean);

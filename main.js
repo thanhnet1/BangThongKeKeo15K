@@ -228,7 +228,7 @@
       const selectedValue = selectElement ? selectElement.value : "NO";
       if (selectedValue === "YES") {
         if (!isAdminVerified) {
-          alert("🔒 Tính năng này đang bị khóa. Vui lòng bấm nút 'Đăng Nhập Admin' hoặc nhập mật khẩu ở Bảng Tổng Hợp Kèo Ngày.");
+          alert("🔒 Tính năng này đang bị khóa. Vui lòng nhập mật khẩu ở mục 'Mở Admin' hoặc bấm nút 'Đăng Nhập Admin' ở góc trên.");
           if (selectElement) selectElement.value = "NO";
           return;
         } else {
@@ -595,31 +595,31 @@
       const hasFree = freeRowsWithIdx.length > 0;
       const bodyHtml = hasFree
         ? freeRowsWithIdx.map(({ m, idx }) => buildMatchRowHtml(dateStr, m, idx, "free")).join('')
-        : `<tr><td colspan="7" class="py-2.5 px-2 text-center text-slate-400 italic text-[11px]">Chưa có trận kèo tùy chọn nào. Bấm "+ Thêm Trận" để tạo.</td></tr>`;
+        : `<tr><td colspan="7" class="py-3 px-2 text-center text-slate-400 italic text-[11px]">Chưa có trận kèo tùy chọn nào. Bấm "+ Thêm Trận" để tạo.</td></tr>`;
 
       return `
-        <div class="bg-white rounded-xl shadow-sm border border-indigo-200 overflow-hidden mt-3 max-w-full overflow-x-hidden">
-          <div class="px-2.5 py-2 bg-gradient-to-r from-indigo-900 to-blue-800 text-white flex items-center justify-between gap-1.5">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <i class="fa-solid fa-sliders text-amber-300 text-xs shrink-0"></i>
-              <span class="font-extrabold text-[12px] sm:text-sm tracking-tight truncate">KÈO TÙY CHỌN · {{dateStr}}</span>
+        <div class="bg-white rounded-xl shadow-sm border border-indigo-200 overflow-hidden mt-3">
+          <div class="px-3 py-2 bg-gradient-to-r from-indigo-900 to-blue-800 text-white flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <i class="fa-solid fa-sliders text-amber-300 text-xs"></i>
+              <span class="font-extrabold text-xs sm:text-sm tracking-tight">KÈO TÙY CHỌN · {{dateStr}}</span>
             </div>
-            <button type="button" onclick="addFreeMatch('${escAbsentJs(dateStr)}')" class="bg-amber-400 hover:bg-amber-500 text-slate-900 text-[11px] font-extrabold px-2 py-1 rounded-md flex items-center gap-1 shrink-0">
+            <button type="button" onclick="addFreeMatch('${escAbsentJs(dateStr)}')" class="bg-amber-400 hover:bg-amber-500 text-slate-900 text-[11px] font-extrabold px-2.5 py-1 rounded-md flex items-center gap-1">
               <i class="fa-solid fa-plus text-[10px]"></i>
               <span>Thêm Trận</span>
             </button>
           </div>
-          <div class="w-full overflow-x-hidden">
-            <table class="w-full table-fixed border-collapse text-[11px]">
+          <div class="w-full overflow-x-auto">
+            <table class="min-w-[590px] w-full border-collapse text-[11px]">
               <thead>
-                <tr class="bg-indigo-50 text-indigo-950 border-b border-indigo-200 font-extrabold text-[9.5px] uppercase">
-                  <th class="w-[6%] py-1.5 px-0.5 text-center">#</th>
-                  <th class="w-[27%] py-1.5 px-1 text-left">Cặp 1</th>
-                  <th class="w-[19%] py-1.5 px-0.5 text-center">Tỷ số</th>
-                  <th class="w-[27%] py-1.5 px-1 text-left">Cặp 2</th>
-                  <th class="w-[12%] py-1.5 px-0.5 text-center">Mức Kèo</th>
-                  <th class="w-[6%] py-1.5 px-0.5 text-center">Kèo</th>
-                  <th class="w-[3%] py-1.5 px-0.5 text-center"></th>
+                <tr class="bg-indigo-50 text-indigo-950 border-b border-indigo-200 font-extrabold text-[10px] uppercase">
+                  <th class="w-10 py-2 px-1.5 text-center">#</th>
+                  <th class="py-2 px-1.5 text-left">Cặp 1</th>
+                  <th class="w-24 py-2 px-1.5 text-center">Tỷ số</th>
+                  <th class="py-2 px-1.5 text-left">Cặp 2</th>
+                  <th class="w-28 py-2 px-1.5 text-center">Mức Kèo (+ / -)</th>
+                  <th class="w-16 py-2 px-1.5 text-center">Kèo</th>
+                  <th class="w-9 py-2 px-1 text-center">Xóa</th>
                 </tr>
               </thead>
               <tbody id="freeMatchesTbody">
@@ -809,7 +809,7 @@
     }
 /* ▲▲▲ KẾT THÚC XÁC THỰC ADMIN ▲▲▲ */
 
-/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Theo mẫu + vừa màn hình dọc điện thoại) ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Giữ nguyên nội dung cấu trúc hiển thị) ▼▼▼ BẮT ĐẦU */
     function renderSingleDaySummaryTable(dateStr, matchesHtml, container) {
       const targetContainer = container || document.getElementById("tabContent");
       if (!targetContainer) return;

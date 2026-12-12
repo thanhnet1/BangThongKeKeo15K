@@ -505,14 +505,14 @@
       return stMap;
     }
 
-    /* ▼▼▼ TÍNH TỔNG BTC THU VỀ TẠI CỘT TỔNG (ÂM TRỪ DƯƠNG BỎ TÚI NẾU CÓ) & CHUYỂN VỀ BẢNG TỔNG HỢP NGÀY KHI CHỌN "CÓ" ▼▼▼ */
+    /* ▼▼▼ TÍNH TỔNG BTC THU VỀ TẠI CỘT TỔNG (ÂM TRỪ DƯƠNG BỎ TÚI NẾU CÓ) & CỘT THỰC TẾ (ĐÃ TICK NỘP/NHẬN) ▼▼▼ */
     function computeBtcThuVeFromNegativeMinusBringBack(dateStr, matchesList, forceMode = null, fallbackMode = "default", includeAbsent = true, payPrefix = "") {
       const stMap = computeFilteredStats(matchesList, forceMode, fallbackMode);
       const uniqueVdvs = Array.from(new Set(vdvs));
       const fineMap = includeAbsent ? getAbsentFineMap(dateStr) : {};
 
       let sumBringBack = 0;
-      let sumThucThu = 0;
+      let sumThucThu = 0; // Ghi có tick ghi nhận những VĐV đã nộp tiền hoặc nhận tiền
       let sumFine = 0;
       let quyDuChuaDuTieuChi = 0;
       let negAfterBringBackSum = 0;
@@ -526,20 +526,22 @@
           const isPaid = !!(paymentStatus && paymentStatus[payKey]);
 
           const fine = isAbsent ? fineMap[v] : 0;
-          const netTotal = st.total + fine;
+          const netTotal = st.total + fine; // Giá trị tại cột TỔNG
           sumFine += fine;
 
           let bringBack = 0;
           if (st.played >= 4 && netTotal > 0) {
-            bringBack = netTotal;
+            bringBack = netTotal; // Giá trị dương bên cột BỎ TÚI
             sumBringBack += bringBack;
           } else if (st.played < 4 && netTotal > 0) {
             quyDuChuaDuTieuChi += netTotal;
           }
 
+          // Tổng giá trị âm trong cột TỔNG trừ đi giá trị dương bên cột BỎ TÚI nếu có
           const adjustedNegTotal = netTotal < 0 ? Math.min(0, netTotal + bringBack) : 0;
           negAfterBringBackSum += Math.abs(adjustedNegTotal);
 
+          // Cột THỰC: ghi nhận những VĐV đã tick ghi nhận đã nộp tiền hoặc nhận tiền
           if (isPaid) {
             if (netTotal < 0) {
               sumThucThu += Math.abs(adjustedNegTotal);
@@ -1096,12 +1098,8 @@
       const currentBtcAdminOption = (pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption) ? pStatus.btcNoteAdminOption : "NO";
       const isYes = currentBtcAdminOption === "YES";
 
-      // Nếu đang chọn "CÓ" thì đồng bộ giá trị về bảng tổng hợp ngày; nếu chọn "KHÔNG" thì không chuyển
-      if (isYes) {
-        applyBtcNoteTransferToDailySummary(dateStr, true, btcThuVeValue);
-      } else {
-        applyBtcNoteTransferToDailySummary(dateStr, false, btcThuVeValue);
-      }
+      // Nếu chọn "CÓ" thì chuyển giá trị về bảng tổng hợp ngày; nếu chọn "KHÔNG" thì không chuyển
+      applyBtcNoteTransferToDailySummary(dateStr, isYes, btcThuVeValue);
 
       const fineMap = getAbsentFineMap(dateStr);
       let summaryRowsHtml = "";

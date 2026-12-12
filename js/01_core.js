@@ -45,6 +45,51 @@
       }
     }
 
+    function ensureHeaderCustomKeoButton() {
+      if (document.getElementById('btnToggleCustomKeo')) {
+        if (typeof syncCustomKeoHeaderButtonUI === 'function') syncCustomKeoHeaderButtonUI();
+        return;
+      }
+
+      const btnHtml = `
+        <button id="btnToggleCustomKeo" type="button" onclick="toggleCustomKeoFeature()"
+          title="Bật/tắt Bảng Kèo Tùy Chọn & Thống Kê Kèo Tùy Chọn"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition flex items-center gap-1.5 whitespace-nowrap bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100">
+          <i class="fa-solid fa-sliders"></i>
+          <span>Kèo Tùy Chọn</span>
+          <span id="badgeCustomKeoState" class="text-[10px] px-1.5 py-0.2 rounded bg-white/90 border border-indigo-200">TẮT</span>
+        </button>
+      `;
+
+      const explicitSlot = document.getElementById('component-nav-customkeo') || document.getElementById('headerCustomKeoSlot');
+      if (explicitSlot) {
+        explicitSlot.innerHTML = btnHtml;
+        if (typeof syncCustomKeoHeaderButtonUI === 'function') syncCustomKeoHeaderButtonUI();
+        return;
+      }
+
+      const navCandidates = [
+        document.querySelector('header nav'),
+        document.querySelector('.navbar .nav-items, .navbar, header .flex, header')
+      ];
+      for (const host of navCandidates) {
+        if (host) {
+          const wrap = document.createElement('div');
+          wrap.id = 'injectedCustomKeoNavBtn';
+          wrap.className = 'inline-flex items-center';
+          wrap.innerHTML = btnHtml;
+          const adminBtn = host.querySelector('#component-admin-button, [onclick*="Admin"]');
+          if (adminBtn && adminBtn.parentElement === host) {
+            host.insertBefore(wrap, adminBtn);
+          } else {
+            host.appendChild(wrap);
+          }
+          if (typeof syncCustomKeoHeaderButtonUI === 'function') syncCustomKeoHeaderButtonUI();
+          break;
+        }
+      }
+    }
+
     function mountShell() {
       const navItems = [
         { key: 'pickthu', part: 'pickthu.nav' },
@@ -65,6 +110,8 @@
           }
         }
       });
+
+      ensureHeaderCustomKeoButton();
 
       const adminBtnContainer = document.getElementById('component-admin-button');
       if (adminBtnContainer) {
@@ -119,6 +166,7 @@
       if (document.getElementById("subLabelMini2")) document.getElementById("subLabelMini2").innerText = titlesConfig.subMini2;
       if (document.getElementById("subLabelTour1")) document.getElementById("subLabelTour1").innerText = titlesConfig.subTour1;
       if (document.getElementById("subLabelTour2")) document.getElementById("subLabelTour2").innerText = titlesConfig.subTour2;
+      ensureHeaderCustomKeoButton();
     }
 
     function editTitlePrompt(key, currentVal) {
@@ -156,6 +204,7 @@
     function renderCurrentTab() {
       const content = document.getElementById("tabContent");
       if (!content) return;
+      ensureHeaderCustomKeoButton();
       if (currentTab === "tonghop") {
         renderTongHopTab(content);
       } else if (currentTab === "players") {

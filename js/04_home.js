@@ -54,7 +54,6 @@
       if (o && typeof o === 'object' && typeof o.showFreeKeo === 'boolean') {
         return o.showFreeKeo;
       }
-      // Mặc định: ngày nào đã có sẵn trận kèo tùy chọn thì BẬT, chưa có thì TẮT
       const list = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
       return list.some(m => m && m.keoType === 'free');
     }
@@ -69,7 +68,7 @@
     }
 
     function toggleCurrentDayFreeKeo() {
-      if (!isDayTabName(currentTab)) return;
+      if (typeof isDayTabName === 'function' && !isDayTabName(currentTab)) return;
       const nextState = !isDayFreeKeoEnabled(currentTab);
       setDayFreeKeoEnabled(currentTab, nextState);
     }
@@ -80,7 +79,7 @@
       if (!btn || !label) return;
 
       const targetDate = dateStr || currentTab;
-      if (!isDayTabName(targetDate)) {
+      if (typeof isDayTabName === 'function' && !isDayTabName(targetDate)) {
         btn.style.display = 'none';
         return;
       }
@@ -506,6 +505,69 @@
       return stMap;
     }
 
+    /* ▼▼▼ HÀM TÍNH TỔNG BTC THU VỀ TẠI CỘT TỔNG (ÂM TRỪ DƯƠNG BỎ TÚI NẾU CÓ) & CHUYỂN VỀ BẢNG TỔNG HỢP CÁC NGÀY ▼▼▼ */
+    function computeBtcThuVeFromNegativeMinusBringBack(dateStr, matchesList, forceMode = null, fallbackMode = "default", includeAbsent = true, payPrefix = "") {
+      const stMap = computeFilteredStats(matchesList, forceMode, fallbackMode);
+      const uniqueVdvs = Array.from(new Set(vdvs));
+      const fineMap = includeAbsent ? getAbsentFineMap(dateStr) : {};
+
+      let sumBringBack = 0;
+      let sumThucThu = 0;
+      let sumFine = 0;
+      let quyDuChuaDuTieuChi = 0;
+      let negAfterBringBackSum = 0; // Tổng các giá trị âm tại cột TỔNG trừ đi giá trị dương tại cột BỎ TÚI nếu có
+
+      uniqueVdvs.forEach((v) => {
+        const st = stMap[v] || { played: 0, wincount: 0, losecount: 0, total: 0 };
+        const isAbsent = includeAbsent && Object.prototype.hasOwnProperty.call(fineMap, v);
+
+        if (st.played > 0 || isAbsent) {
+          const payKey = payPrefix ? `${payPrefix}_${dateStr}_${v}` : `${dateStr}_${v}`;
+          const isPaid = !!(paymentStatus && paymentStatus[payKey]);
+
+          const fine = isAbsent ? fineMap[v] : 0;
+          const netTotal = st.total + fine; // Giá trị tại cột TỔNG
+          sumFine += fine;
+
+          let bringBack = 0;
+          if (st.played >= 4 && netTotal > 0) {
+            bringBack = netTotal; // Giá trị dương bên cột BỎ TÚI
+            sumBringBack += bringBack;
+          } else if (st.played < 4 && netTotal > 0) {
+            quyDuChuaDuTieuChi += netTotal;
+          }
+
+          // Nếu có giá trị âm tại cột TỔNG, trừ đi giá trị dương bên cột BỎ TÚI nếu có
+          const adjustedNegTotal = netTotal < 0 ? Math.min(0, netTotal + bringBack) : 0;
+          negAfterBringBackSum += Math.abs(adjustedNegTotal);
+
+          if (isPaid) {
+            if (netTotal < 0) {
+              sumThucThu += Math.abs(adjustedNegTotal);
+            } else if (netTotal > 0) {
+              sumThucThu -= netTotal;
+            }
+          }
+        }
+      });
+
+      const btcThuVeValue = -negAfterBringBackSum;
+      return {
+        btcThuVeValue,
+        btcThuVeText: `${btcThuVeValue}`,
+        sumBringBack,
+        sumThucThu,
+        sumFine,
+        quyDuChuaDuTieuChi
+      };
+    }
+
+    function syncBtcThuVeToDailySummary(dateStr, btcThuVeValue) {
+      if (!dateStr) return;
+      const o = getDayStatusObj(dateStr, true);
+      o.btcThuVeTong = btcThuVeValue;
+    }
+
     /* ▼▼▼ HÀM DÙNG CHUNG DỰNG BẢNG TỔNG HỢP / THỐNG KÊ THEO ĐÚNG CẤU TRÚC BẢNG TỔNG HỢP NGÀY ▼▼▼ */
     function buildDailyStyleSummaryBlockHtml(options) {
       const {
@@ -528,9 +590,16 @@
       const infoAbsent = includeAbsent ? getAbsentInfo(dateStr) : { count: 0, players: [], status: {} };
       const dJs = escAbsentJs(dateStr);
 
-      let sumBringBack = 0, sumThucThu = 0, sumFine = 0;
-      let btcThuVeCalculated = 0;
-      let quyDuChuaDuTieuChi = 0;
+      const calc = computeBtcThuVeFromNegativeMinusBringBack(
+        dateStr,
+        matchesList,
+        forceMode,
+        fallbackMode,
+        includeAbsent,
+        payPrefix
+      );
+      const { sumThucThu, sumFine, quyDuChuaDuTieuChi, btcThuVeValue } = calc;
+
       let summaryRowsHtml = "";
 
       uniqueVdvs.forEach((v) => {
@@ -545,21 +614,10 @@
 
           const fine = isAbsent ? fineMap[v] : 0;
           const netTotal = st.total + fine;
-          sumFine += fine;
 
           let bringBack = 0;
           if (st.played >= 4 && netTotal > 0) {
             bringBack = netTotal;
-            sumBringBack += bringBack;
-          } else if (st.played < 4 && netTotal > 0) {
-            quyDuChuaDuTieuChi += netTotal;
-          }
-
-          if (isPaid) {
-            sumThucThu += netTotal;
-            if (netTotal < 0) {
-              btcThuVeCalculated += Math.abs(netTotal);
-            }
           }
 
           let noteText = "";
@@ -650,6 +708,7 @@
       const quyConColor = quyDuChuaDuTieuChi > 0 ? '#059669' : '#64748b';
       const quyConVal = quyDuChuaDuTieuChi > 0 ? `${quyDuChuaDuTieuChi}` : '0';
       const isYesColor = isYes ? '#16a34a' : '#dc2626';
+      const btcThuVeColor = btcThuVeValue < 0 ? '#dc2626' : '#0f172a';
 
       return `
         <div class="border-t ${wrapperBorderClass} sum-table-container">
@@ -700,9 +759,9 @@
             </div>
             <div class="col-span-1 text-center text-slate-400">-</div>
             <div class="col-span-1 text-center text-slate-400">-</div>
-            <div class="col-span-1 text-center text-slate-800">${btcThuVeCalculated}</div>
+            <div class="col-span-1 text-center text-slate-400">-</div>
             <div class="col-span-1 text-center" style="color:${sumFineColor};">${sumFineValue}</div>
-            <div class="col-span-1 text-center" style="color:${quyConColor};">${quyConVal}</div>
+            <div class="col-span-1 text-center" style="color:${btcThuVeColor};">${btcThuVeValue}</div>
             <div class="col-span-2 flex items-center justify-end gap-1">
               <span class="inline-block w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full shrink-0" style="background:${isYesColor};"></span>
               <select onchange="handleBtcNoteAdminChange('${dJs}', this)" style="color:${isYesColor};" class="text-[9.5px] sm:text-[11px] font-extrabold bg-white border border-slate-300 rounded px-1 py-0.5 max-w-[64px] sm:max-w-none">
@@ -853,7 +912,6 @@
       html += `</div>`;
       html = reorderNormalTableColumnsToSideBySide(html);
 
-      // Chỉ hiển thị Bảng Kèo Tùy Chọn & Thống Kê Kèo Tùy Chọn khi ngày này được BẬT
       if (showFreeForThisDay) {
         html += buildFreeMatchTableHtml(dateStr, freeRowsWithIdx);
       }
@@ -1000,37 +1058,21 @@
 
       const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
       const currentMode = dateKeoMode[dateStr] || "default";
-      let stats = {};
+      const stMap = computeFilteredStats(matches, null, currentMode);
 
-      vdvs.forEach(v => { stats[v] = { played: 0, wincount: 0, losecount: 0, winK: 0, loseK: 0, total: 0 }; });
+      const calc = computeBtcThuVeFromNegativeMinusBringBack(
+        dateStr,
+        matches,
+        null,
+        currentMode,
+        true,
+        ""
+      );
+      const { sumBringBack, sumThucThu, sumFine, quyDuChuaDuTieuChi, btcThuVeValue } = calc;
 
-      matches.forEach(m => {
-        if (!m) return;
-        const s1 = parseInt(m.score1);
-        const s2 = parseInt(m.score2);
-        const effectiveMode = (m.keoType === "free") ? "free" : currentMode;
-        let { winAmt, loseAmt } = getKeoValues(effectiveMode, m);
+      // Chuyển giá trị tổng BTC thu về sang bảng tổng hợp các ngày
+      syncBtcThuVeToDailySummary(dateStr, btcThuVeValue);
 
-        if (!isNaN(s1) && !isNaN(s2)) {
-          const pair1 = [m.c1_p1, m.c1_p2].filter(Boolean);
-          const pair2 = [m.c2_p1, m.c2_p2].filter(Boolean);
-          let isHam = (s1 === 0 || s2 === 0);
-          let effectiveWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
-          let effectiveLose = isHam ? loseAmt * 2 : loseAmt;
-
-          if (s1 > s2) {
-            pair1.forEach(v => { if (stats[v]) { stats[v].played++; stats[v].wincount++; stats[v].total += effectiveWin; } });
-            pair2.forEach(v => { if (stats[v]) { stats[v].played++; stats[v].losecount++; stats[v].total += effectiveLose; } });
-          } else if (s2 > s1) {
-            pair2.forEach(v => { if (stats[v]) { stats[v].played++; stats[v].wincount++; stats[v].total += effectiveWin; } });
-            pair1.forEach(v => { if (stats[v]) { stats[v].played++; stats[v].losecount++; stats[v].total += effectiveLose; } });
-          }
-        }
-      });
-
-      let sumBringBack = 0, sumThucThu = 0, sumFine = 0;
-      let btcThuVeCalculated = 0;
-      let quyDuChuaDuTieuChi = 0;
       const fineMap = getAbsentFineMap(dateStr);
       let summaryRowsHtml = "";
 
@@ -1039,7 +1081,7 @@
       const dJs = escAbsentJs(dateStr);
 
       uniqueVdvs.forEach((v) => {
-        const st = stats[v];
+        const st = stMap[v];
         const isAbsent = Object.prototype.hasOwnProperty.call(fineMap, v);
 
         if (st && (st.played > 0 || isAbsent)) {
@@ -1050,21 +1092,10 @@
 
           const fine = isAbsent ? fineMap[v] : 0;
           const netTotal = st.total + fine;
-          sumFine += fine;
 
           let bringBack = 0;
           if (st.played >= 4 && netTotal > 0) {
             bringBack = netTotal;
-            sumBringBack += bringBack;
-          } else if (st.played < 4 && netTotal > 0) {
-            quyDuChuaDuTieuChi += netTotal;
-          }
-
-          if (isPaid) {
-            sumThucThu += netTotal;
-            if (netTotal < 0) {
-              btcThuVeCalculated += Math.abs(netTotal);
-            }
           }
 
           let noteText = "";
@@ -1146,7 +1177,7 @@
         countSelect,
         slots,
         sumBringBack: sumBringBack > 0 ? `${sumBringBack}` : '-',
-        btcThuVeCalculated: `${btcThuVeCalculated}`,
+        btcThuVeCalculated: `${btcThuVeValue}`,
         sumFine_color: (sumFine < 0 ? '#dc2626' : '#64748b'),
         sumFine_value: sumFine !== 0 ? `${sumFine}k` : '0k',
         dateStr: dJs,
@@ -1154,7 +1185,7 @@
         selected_isYes: (isYes ? 'selected' : ''),
         selected_not_isYes: (!isYes ? 'selected' : ''),
         quyCon_color: quyDuChuaDuTieuChi > 0 ? '#059669' : '#64748b',
-        quyCon: quyDuChuaDuTieuChi > 0 ? `${quyDuChuaDuTieuChi}` : '0',
+        quyCon: `${btcThuVeValue}`,
         sumThucThu: `${sumThucThu}`
       });
 

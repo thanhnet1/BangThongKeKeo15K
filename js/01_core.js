@@ -45,46 +45,6 @@
       }
     }
 
-    function ensureHeaderCustomKeoButton() {
-      if (document.getElementById('btnToggleCustomKeo')) {
-        if (typeof syncCustomKeoHeaderButtonUI === 'function') syncCustomKeoHeaderButtonUI();
-        return;
-      }
-
-      const btnHtml = `
-        <span id="component-nav-customkeo" style="display: inline-flex; align-items: center;">
-          <button id="btnToggleCustomKeo" type="button" onclick="toggleCustomKeoFeature()"
-            title="Bật/tắt Bảng Kèo Tùy Chọn & Thống Kê Kèo Tùy Chọn"
-            style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; border: 1px solid rgba(165, 180, 252, 0.45); background: rgba(79, 70, 229, 0.25); color: #e0e7ff; transition: all 0.15s ease; white-space: nowrap;">
-            <i class="fa-solid fa-sliders" style="font-size: 11px;"></i>
-            <span>Kèo Tùy Chọn</span>
-            <span id="badgeCustomKeoState" style="font-size: 10px; font-weight: 900; padding: 1px 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.16); color: #fde047;">TẮT</span>
-          </button>
-        </span>
-      `;
-
-      const explicitSlot = document.getElementById('component-nav-customkeo') || document.getElementById('headerCustomKeoSlot');
-      if (explicitSlot) {
-        explicitSlot.outerHTML = btnHtml;
-        if (typeof syncCustomKeoHeaderButtonUI === 'function') syncCustomKeoHeaderButtonUI();
-        return;
-      }
-
-      const navCandidates = [
-        document.querySelector('.top-nav'),
-        document.querySelector('header nav'),
-        document.querySelector('.header-section .top-nav'),
-        document.querySelector('.header-section')
-      ];
-      for (const host of navCandidates) {
-        if (host) {
-          host.insertAdjacentHTML('beforeend', btnHtml);
-          if (typeof syncCustomKeoHeaderButtonUI === 'function') syncCustomKeoHeaderButtonUI();
-          break;
-        }
-      }
-    }
-
     function mountShell() {
       const navItems = [
         { key: 'pickthu', part: 'pickthu.nav' },
@@ -106,7 +66,23 @@
         }
       });
 
-      ensureHeaderCustomKeoButton();
+      const freeKeoSlot = document.getElementById('component-free-keo-button');
+      const headerTarget =
+        freeKeoSlot ||
+        document.getElementById('headerActions') ||
+        document.getElementById('topBarRight') ||
+        document.querySelector('.header-top > div:last-child') ||
+        document.querySelector('header .flex:last-child') ||
+        document.querySelector('header');
+
+      if (headerTarget && !document.getElementById('btnToggleFreeKeo')) {
+        const btn = document.createElement('button');
+        btn.id = 'btnToggleFreeKeo';
+        btn.type = 'button';
+        btn.onclick = toggleFreeKeoMode;
+        headerTarget.appendChild(btn);
+      }
+      updateFreeKeoHeaderButton();
 
       const adminBtnContainer = document.getElementById('component-admin-button');
       if (adminBtnContainer) {
@@ -137,7 +113,7 @@
 /* ▲▲▲ KẾT THÚC KHỐI [CORE-COMPONENTS] ▲▲▲ */
 
 /* ████████████████ MODULE CORE · LÕI HỆ THỐNG ████████████████ */
-/* ▼▼▼ KHỐI [CORE-DATA] · Dữ liệu lõi: tiêu đề menu, tab hiện tại ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [CORE-DATA] · Dữ liệu lõi: tiêu đề menu, tab hiện tại, bật/tắt kèo tùy chọn ▼▼▼ BẮT ĐẦU */
     let titlesConfig = {
       navMini1: "MINI GAME 1",
       subMini1: "Lịch Thi Đấu Team A & B",
@@ -150,8 +126,27 @@
     };
 
     let currentTab = "";
+    let showFreeKeoMode = false;
 /* ▲▲▲ KẾT THÚC KHỐI [CORE-DATA] ▲▲▲ */
 /* ▼▼▼ KHỐI [CORE-NAV] · Điều hướng: đổi tiêu đề menu, mở/đóng menu, chuyển tab, router vẽ tab ▼▼▼ BẮT ĐẦU */
+    function updateFreeKeoHeaderButton() {
+      const btn = document.getElementById("btnToggleFreeKeo");
+      if (!btn) return;
+      if (showFreeKeoMode) {
+        btn.className = "px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-amber-400 text-slate-900 border border-amber-500 shadow-sm flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap";
+        btn.innerHTML = `<i class="fa-solid fa-sliders"></i><span>Kèo tùy chọn: ĐANG BẬT</span>`;
+      } else {
+        btn.className = "px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-600 shadow-sm flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap";
+        btn.innerHTML = `<i class="fa-solid fa-sliders"></i><span>Kèo tùy chọn</span>`;
+      }
+    }
+
+    function toggleFreeKeoMode() {
+      showFreeKeoMode = !showFreeKeoMode;
+      updateFreeKeoHeaderButton();
+      renderCurrentTab();
+    }
+
     function updateNavbarTitles() {
       if (document.getElementById("navLabelMini1")) document.getElementById("navLabelMini1").innerText = titlesConfig.navMini1;
       if (document.getElementById("subLabelMini1")) document.getElementById("subLabelMini1").innerText = titlesConfig.subMini1;
@@ -161,7 +156,6 @@
       if (document.getElementById("subLabelMini2")) document.getElementById("subLabelMini2").innerText = titlesConfig.subMini2;
       if (document.getElementById("subLabelTour1")) document.getElementById("subLabelTour1").innerText = titlesConfig.subTour1;
       if (document.getElementById("subLabelTour2")) document.getElementById("subLabelTour2").innerText = titlesConfig.subTour2;
-      ensureHeaderCustomKeoButton();
     }
 
     function editTitlePrompt(key, currentVal) {
@@ -199,7 +193,6 @@
     function renderCurrentTab() {
       const content = document.getElementById("tabContent");
       if (!content) return;
-      ensureHeaderCustomKeoButton();
       if (currentTab === "tonghop") {
         renderTongHopTab(content);
       } else if (currentTab === "players") {
@@ -219,6 +212,7 @@
       } else {
         renderSingleDayTab(content, currentTab);
       }
+      updateFreeKeoHeaderButton();
       updateAdminUIState();
       updateNavbarTitles();
     }

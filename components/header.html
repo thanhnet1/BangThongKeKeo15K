@@ -18,11 +18,18 @@
   </div> 
 
   <!-- Hàng dưới: Thanh điều hướng các nút được căn chỉnh thẳng hàng, không bị lộn xộn -->
-  <div class="top-nav" id="mainTopNav" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 8px; position: relative;">
+  <div class="top-nav" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 8px; position: relative;">
     {{nav}}
-    <button type="button" id="btnToggleFreeKeo" onclick="toggleFreeKeoMode()" style="background: #1e293b; color: #fde047; border: 1px solid #475569; padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;">
+    <!-- Nút bật/tắt Bảng Kèo Tùy Chọn & Thống Kê Kèo Tùy Chọn theo từng ngày -->
+    <button
+      id="btnToggleDayFreeKeo"
+      type="button"
+      onclick="toggleCurrentDayFreeKeo()"
+      style="display: none; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 800; border: 1px solid rgba(251, 191, 36, 0.55); background: rgba(30, 41, 59, 0.9); color: #fcd34d; cursor: pointer; white-space: nowrap; transition: all 0.16s ease;"
+      title="Bật hoặc tắt Bảng Kèo Tùy Chọn & Thống Kê Kèo Tùy Chọn cho ngày đang xem"
+    >
       <i class="fa-solid fa-sliders"></i>
-      <span>Kèo tùy chọn: TẮT</span>
+      <span id="btnToggleDayFreeKeoLabel">Kèo tùy chọn: TẮT</span>
     </button>
   </div>
 

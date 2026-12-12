@@ -17,16 +17,22 @@
       const badge = document.getElementById('badgeCustomKeoState');
       if (!btn) return;
       if (showCustomKeoFeature) {
-        btn.className = "px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition flex items-center gap-1.5 whitespace-nowrap bg-indigo-600 text-white border-indigo-700 shadow-sm";
+        btn.style.background = "rgba(79, 70, 229, 0.9)";
+        btn.style.borderColor = "rgba(199, 210, 254, 0.9)";
+        btn.style.color = "#ffffff";
         if (badge) {
           badge.textContent = "BẬT";
-          badge.className = "text-[10px] px-1.5 py-0.2 rounded bg-amber-300 text-slate-900 font-black";
+          badge.style.background = "#fde047";
+          badge.style.color = "#0f172a";
         }
       } else {
-        btn.className = "px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition flex items-center gap-1.5 whitespace-nowrap bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100";
+        btn.style.background = "rgba(79, 70, 229, 0.25)";
+        btn.style.borderColor = "rgba(165, 180, 252, 0.45)";
+        btn.style.color = "#e0e7ff";
         if (badge) {
           badge.textContent = "TẮT";
-          badge.className = "text-[10px] px-1.5 py-0.2 rounded bg-white/90 text-indigo-700 border border-indigo-200 font-black";
+          badge.style.background = "rgba(255, 255, 255, 0.16)";
+          badge.style.color = "#fde047";
         }
       }
     }
@@ -54,7 +60,6 @@
       if (scopedVal && typeof scopedVal === 'object' && (scopedVal.btcNoteAdminOption === "YES" || scopedVal.btcNoteAdminOption === "NO")) {
         return scopedVal.btcNoteAdminOption;
       }
-      // Tương thích ngược với dữ liệu cũ của bảng ngày (scope === 'day')
       if (scope === 'day') {
         const legacy = paymentStatus && paymentStatus[dateStr];
         if (legacy && typeof legacy === 'object' && (legacy.btcNoteAdminOption === "YES" || legacy.btcNoteAdminOption === "NO")) {
@@ -72,7 +77,6 @@
       const scopeKey = getBtcScopeKey(dateStr, scope);
       paymentStatus[scopeKey] = nextVal;
 
-      // Nếu đổi ở bảng ngày thì cũng cập nhật trường cũ để đồng nhất dữ liệu ngày nếu cần
       if (scope === 'day') {
         const dayObj = getDayStatusObj(dateStr, true);
         if (dayObj) dayObj.btcNoteAdminOption = nextVal;
@@ -527,7 +531,6 @@
       return stMap;
     }
 
-    /* ▼▼▼ HÀM DÙNG CHUNG DỰNG BẢNG TỔNG HỢP / THỐNG KÊ THEO ĐÚNG CẤU TRÚC BẢNG TỔNG HỢP NGÀY ▼▼▼ */
     function buildDailyStyleSummaryBlockHtml(options) {
       const {
         dateStr,
@@ -1008,12 +1011,16 @@
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-ABSENT] ▲▲▲ */
 
-/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Giữ nguyên nội dung cấu trúc hiển thị, độc lập CÓ/KHÔNG) ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Đồng bộ lọc trận tùy chọn theo showCustomKeoFeature) ▼▼▼ BẮT ĐẦU */
     function renderSingleDaySummaryTable(dateStr, matchesHtml, container) {
       const targetContainer = container || document.getElementById("tabContent");
       if (!targetContainer) return;
 
-      const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
+      const allMatches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
+      const matches = showCustomKeoFeature
+        ? allMatches
+        : allMatches.filter(m => !(m && m.keoType === "free"));
+
       const currentMode = dateKeoMode[dateStr] || "default";
       let stats = {};
 

@@ -117,12 +117,6 @@
       border-color: var(--accent-color);
       transform: translateY(-1px);
     }
-    .nav-btn.keo-free-toggle.active {
-      background-color: #4f46e5 !important;
-      border-color: #a5b4fc !important;
-      color: #fef08a !important;
-      box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.35);
-    }
     .dropdown-menu {
       display: none;
       position: absolute;
@@ -257,12 +251,6 @@
         <div class="nav-item">
           <button class="nav-btn" onclick="goHome()">🏠 HOME</button>
         </div>
-        <div class="nav-item">
-          <button id="btnToggleFreeKeoHome" type="button" class="nav-btn keo-free-toggle" onclick="toggleFreeKeoFeatureOnHome()">
-            <i class="fa-solid fa-sliders"></i>
-            <span id="labelToggleFreeKeoHome">Kèo tùy chọn: TẮT</span>
-          </button>
-        </div>
         <div id="component-nav-pickthu"></div>
         <div id="component-nav-players"></div>
         <div id="component-nav-header"></div>
@@ -280,11 +268,22 @@
       </div>
     </main>  
 
-  <!-- Modal ẩn -->
-  <div id="component-modal-game"></div>
-  <div id="component-modal-player"></div>
+    <!-- Modal ẩn -->
+    <div id="component-modal-game"></div>
+    <div id="component-modal-player"></div>
 
-  <!-- Tệp JS xử lý chính -->
-  <script src="main.js"></script>
+  </div>
+
+  <!-- Các tệp JS đã tách từ main.js (10 module theo thứ tự phụ thuộc, 10_autobackup.js đặt cuối để chạy window.onload) -->
+  <script src="js/01_core.js"></script>
+  <script src="js/02_admin.js"></script>
+  <script src="js/03_pickthu.js"></script>
+  <script src="js/04_home.js"></script>
+  <script src="js/05_setting.js"></script>
+  <script src="js/06_tonghop.js"></script>
+  <script src="js/07_minigame_common.js"></script>
+  <script src="js/08_minigame1.js"></script>
+  <script src="js/09_minigame2.js"></script>
+  <script src="js/10_autobackup.js"></script>
 </body>
 </html>

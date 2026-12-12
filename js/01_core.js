@@ -211,6 +211,10 @@
         renderMiniGame1Sub1Tab(content);
       } else if (currentTab === "minigame1_sub2") {
         renderMiniGame1Sub2Tab(content);
+      } else if (currentTab === "minigame1_open1") {
+        renderMiniGame1Open1Tab(content);
+      } else if (currentTab === "minigame1_open2") {
+        renderMiniGame1Open2Tab(content);
       } else if (currentTab === "minigame2") {
         renderMiniGame2Tab(content);
       } else if (currentTab === "minigame2_tour1") {

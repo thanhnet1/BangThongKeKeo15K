@@ -7,8 +7,86 @@
     let matchesData = {};
     let dateKeoMode = {};
     let paymentStatus = {};
+    let showCustomKeoFeature = false;
     const ABSENT_FINE_K = 30;
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-DATA] ▲▲▲ */
+
+/* ▼▼▼ KHỐI [HOME-CUSTOM-KEO-TOGGLE] · Nút thanh tiêu đề bật/tắt Kèo Tùy Chọn & Thống Kê Tùy Chọn ▼▼▼ BẮT ĐẦU */
+    function syncCustomKeoHeaderButtonUI() {
+      const btn = document.getElementById('btnToggleCustomKeo');
+      const badge = document.getElementById('badgeCustomKeoState');
+      if (!btn) return;
+      if (showCustomKeoFeature) {
+        btn.className = "px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition flex items-center gap-1.5 whitespace-nowrap bg-indigo-600 text-white border-indigo-700 shadow-sm";
+        if (badge) {
+          badge.textContent = "BẬT";
+          badge.className = "text-[10px] px-1.5 py-0.2 rounded bg-amber-300 text-slate-900 font-black";
+        }
+      } else {
+        btn.className = "px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition flex items-center gap-1.5 whitespace-nowrap bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100";
+        if (badge) {
+          badge.textContent = "TẮT";
+          badge.className = "text-[10px] px-1.5 py-0.2 rounded bg-white/90 text-indigo-700 border border-indigo-200 font-black";
+        }
+      }
+    }
+
+    function toggleCustomKeoFeature() {
+      showCustomKeoFeature = !showCustomKeoFeature;
+      syncCustomKeoHeaderButtonUI();
+      if (typeof renderCurrentTab === 'function') {
+        renderCurrentTab();
+      }
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [HOME-CUSTOM-KEO-TOGGLE] ▲▲▲ */
+
+/* ▼▼▼ KHỐI [HOME-BTC-OPTION] · Lựa chọn CÓ / KHÔNG độc lập cho từng bảng thống kê ▼▼▼ BẮT ĐẦU */
+    function getBtcScopeKey(dateStr, scope = 'day') {
+      if (scope === 'free') return `${dateStr}__btc_free`;
+      if (scope === 'normal') return `${dateStr}__btc_normal`;
+      return `${dateStr}__btc_day`;
+    }
+
+    function getBtcOptionValue(dateStr, scope = 'day') {
+      const scopeKey = getBtcScopeKey(dateStr, scope);
+      const scopedVal = paymentStatus && paymentStatus[scopeKey];
+      if (scopedVal === "YES" || scopedVal === "NO") return scopedVal;
+      if (scopedVal && typeof scopedVal === 'object' && (scopedVal.btcNoteAdminOption === "YES" || scopedVal.btcNoteAdminOption === "NO")) {
+        return scopedVal.btcNoteAdminOption;
+      }
+      // Tương thích ngược với dữ liệu cũ của bảng ngày (scope === 'day')
+      if (scope === 'day') {
+        const legacy = paymentStatus && paymentStatus[dateStr];
+        if (legacy && typeof legacy === 'object' && (legacy.btcNoteAdminOption === "YES" || legacy.btcNoteAdminOption === "NO")) {
+          return legacy.btcNoteAdminOption;
+        }
+      }
+      return "NO";
+    }
+
+    function handleBtcNoteAdminChange(dateStr, selectEl, scope = 'day') {
+      const nextVal = (selectEl && selectEl.value === "YES") ? "YES" : "NO";
+      if (!paymentStatus || typeof paymentStatus !== 'object') {
+        paymentStatus = {};
+      }
+      const scopeKey = getBtcScopeKey(dateStr, scope);
+      paymentStatus[scopeKey] = nextVal;
+
+      // Nếu đổi ở bảng ngày thì cũng cập nhật trường cũ để đồng nhất dữ liệu ngày nếu cần
+      if (scope === 'day') {
+        const dayObj = getDayStatusObj(dateStr, true);
+        if (dayObj) dayObj.btcNoteAdminOption = nextVal;
+      }
+
+      if (typeof saveDataToFirestore === 'function') {
+        saveDataToFirestore();
+      }
+      if (typeof renderCurrentTab === 'function') {
+        renderCurrentTab();
+      }
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [HOME-BTC-OPTION] ▲▲▲ */
+
 /* ▼▼▼ KHỐI [HOME-NAV] · Trang chủ: tìm ngày gần nhất + nút HOME ▼▼▼ BẮT ĐẦU */
     function getClosestOrCurrentDate(dateArray) {
       if (!dateArray || dateArray.length === 0) return "tonghop";
@@ -458,6 +536,7 @@
         fallbackMode = "default",
         includeAbsent = false,
         payPrefix = "day_normal",
+        btcScope = "day",
         titleText = "TỔNG HỢP KÈO TRUYỀN THỐNG",
         iconClass = "fa-square-poll-vertical text-slate-700",
         headerBgClass = "bg-slate-100/90 text-slate-800 border-slate-200",
@@ -561,8 +640,7 @@
         summaryRowsHtml = `<tr><td colspan="9" class="py-2.5 px-2 text-center text-slate-400 italic text-[11px]">Chưa có dữ liệu thống kê.</td></tr>`;
       }
 
-      const pStatus = paymentStatus[dateStr];
-      const currentBtcAdminOption = (pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption) ? pStatus.btcNoteAdminOption : "NO";
+      const currentBtcAdminOption = getBtcOptionValue(dateStr, btcScope);
       const isYes = currentBtcAdminOption === "YES";
 
       const absentFooterHtml = includeAbsent ? `
@@ -648,7 +726,7 @@
             <div class="col-span-1 text-center" style="color:${quyConColor};">${quyConVal}</div>
             <div class="col-span-2 flex items-center justify-end gap-1">
               <span class="inline-block w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full shrink-0" style="background:${isYesColor};"></span>
-              <select onchange="handleBtcNoteAdminChange('${dJs}', this)" style="color:${isYesColor};" class="text-[9.5px] sm:text-[11px] font-extrabold bg-white border border-slate-300 rounded px-1 py-0.5 max-w-[64px] sm:max-w-none">
+              <select onchange="handleBtcNoteAdminChange('${dJs}', this, '${btcScope}')" style="color:${isYesColor};" class="text-[9.5px] sm:text-[11px] font-extrabold bg-white border border-slate-300 rounded px-1 py-0.5 max-w-[64px] sm:max-w-none">
                 <option value="YES" ${isYes ? 'selected' : ''}>CÓ</option>
                 <option value="NO" ${!isYes ? 'selected' : ''}>KHÔNG</option>
               </select>
@@ -671,6 +749,7 @@
         fallbackMode: normalMode,
         includeAbsent: true,
         payPrefix: "normal_stat",
+        btcScope: "normal",
         titleText: "TỔNG HỢP KÈO TRUYỀN THỐNG",
         iconClass: "fa-square-poll-vertical text-slate-700",
         headerBgClass: "bg-slate-100/90 text-slate-800 border-slate-200",
@@ -680,6 +759,8 @@
     }
 
     function buildFreeMatchTableHtml(dateStr, freeRowsWithIdx) {
+      if (!showCustomKeoFeature) return "";
+
       const hasFree = freeRowsWithIdx.length > 0;
       const freeMatchesOnly = freeRowsWithIdx.map(item => item.m);
 
@@ -694,6 +775,7 @@
         fallbackMode: "free",
         includeAbsent: false,
         payPrefix: "free_stat",
+        btcScope: "free",
         titleText: "THỐNG KÊ KÈO TÙY CHỌN",
         iconClass: "fa-chart-simple text-indigo-700",
         headerBgClass: "bg-indigo-100/80 text-indigo-950 border-indigo-200",
@@ -740,6 +822,9 @@
 
     function renderSingleDayTab(container, dateStr) {
       ensureMatchRowStyles();
+      if (typeof ensureHeaderCustomKeoButton === 'function') ensureHeaderCustomKeoButton();
+      syncCustomKeoHeaderButtonUI();
+
       const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
       const normalMode = dateKeoMode[dateStr] || "default";
 
@@ -923,7 +1008,7 @@
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-ABSENT] ▲▲▲ */
 
-/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Giữ nguyên nội dung cấu trúc hiển thị) ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Giữ nguyên nội dung cấu trúc hiển thị, độc lập CÓ/KHÔNG) ▼▼▼ BẮT ĐẦU */
     function renderSingleDaySummaryTable(dateStr, matchesHtml, container) {
       const targetContainer = container || document.getElementById("tabContent");
       if (!targetContainer) return;
@@ -1049,8 +1134,7 @@
         }
       });
 
-      const pStatus = paymentStatus[dateStr];
-      const currentBtcAdminOption = (pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption) ? pStatus.btcNoteAdminOption : "NO";
+      const currentBtcAdminOption = getBtcOptionValue(dateStr, 'day');
       const isYes = currentBtcAdminOption === "YES";
 
       let countOpts = ABSENT_COUNT_OPTIONS.slice();

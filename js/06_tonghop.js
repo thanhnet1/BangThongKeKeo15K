@@ -15,7 +15,10 @@
     function renderTongHopTab(container) {
       let activeDates = dates.filter(d => {
         const pStatus = paymentStatus[d];
-        return (pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption === "YES");
+        if (!pStatus || typeof pStatus !== 'object') return false;
+        const optNormal = pStatus.btcNoteOptions && pStatus.btcNoteOptions.normal === "YES";
+        const optDay = pStatus.btcNoteOptions && pStatus.btcNoteOptions.day === "YES";
+        return optNormal || optDay || pStatus.btcNoteAdminOption === "YES";
       });
 
       if (activeDates.length === 0) {
@@ -75,7 +78,8 @@
           }
         });
 
-        let btcThuVeCalculatedDay = 0;
+        let sumBringBackDay = 0;   // Tổng giá trị dương tại cột BỎ TÚI trong ngày
+        let rawNegTotalAbsDay = 0; // Tổng độ lớn các giá trị âm tại cột TỔNG trong ngày
 
         uniqueVdvs.forEach(v => {
           let st = statsDay[v];
@@ -83,11 +87,18 @@
             vdvDayTotals[v][d] = st.total;
             vdvRowKeoSum[v] += st.total;
 
-            btcThuVeCalculatedDay += st.total;
+            if (st.played >= 4 && st.total > 0) {
+              sumBringBackDay += st.total;
+            }
+            if (st.total < 0) {
+              rawNegTotalAbsDay += Math.abs(st.total);
+            }
           }
         });
 
-        dayTotalsSum[d] = btcThuVeCalculatedDay;
+        // Giá trị tại cột TỔNG dòng BTC thu về: chỉ tính tổng các giá trị âm sau khi trừ đi giá trị dương (nếu có) tại cột BỎ TÚI
+        const netNegativeAfterBringBack = Math.max(0, rawNegTotalAbsDay - sumBringBackDay);
+        dayTotalsSum[d] = netNegativeAfterBringBack > 0 ? -netNegativeAfterBringBack : 0;
       });
 
       let grandTotalAllDays = 0;

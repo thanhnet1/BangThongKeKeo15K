@@ -1,0 +1,1093 @@
+// ==========================================================================
+// MODULE 04: HOME (Trang chủ, Các tab ngày đấu, Kèo truyền thống/tùy chọn, Nghỉ)
+// ==========================================================================
+/* ████████████████ MODULE HOME · HOME (TRANG CHỦ & CÁC TAB NGÀY) ████████████████ */
+/* ▼▼▼ KHỐI [HOME-DATA] · Dữ liệu ngày: dates, matchesData, dateKeoMode, paymentStatus, mức phạt nghỉ ▼▼▼ BẮT ĐẦU */
+    let dates = [];
+    let matchesData = {};
+    let dateKeoMode = {};
+    let paymentStatus = {};
+    const ABSENT_FINE_K = 30;
+/* ▲▲▲ KẾT THÚC KHỐI [HOME-DATA] ▲▲▲ */
+/* ▼▼▼ KHỐI [HOME-NAV] · Trang chủ: tìm ngày gần nhất + nút HOME ▼▼▼ BẮT ĐẦU */
+    function getClosestOrCurrentDate(dateArray) {
+      if (!dateArray || dateArray.length === 0) return "tonghop";
+      const now = new Date();
+      const todayStr = `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear().toString().substr(-2)}`;
+
+      if (dateArray.includes(todayStr)) return todayStr;
+
+      let closestDate = dateArray[0];
+      let minDiff = Infinity;
+
+      const parseDateStr = (str) => {
+        const parts = String(str || '').split('/');
+        if (parts.length === 3) {
+          let day = parseInt(parts[0], 10);
+          let month = parseInt(parts[1], 10) - 1;
+          let year = parseInt(parts[2], 10);
+          if (year < 100) year += 2000;
+          return new Date(year, month, day);
+        }
+        return new Date(0);
+      };
+
+      dateArray.forEach(dStr => {
+        const dObj = parseDateStr(dStr);
+        const diff = Math.abs(now - dObj);
+        if (diff < minDiff) {
+          minDiff = diff;
+          closestDate = dStr;
+        }
+      });
+      return closestDate;
+    }
+
+    function goHome() {
+      currentTab = getClosestOrCurrentDate(dates);
+      renderCurrentTab();
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [HOME-NAV] ▲▲▲ */
+/* ▼▼▼ KHỐI [HOME-MATCH-OPS] · Thao tác trận trong ngày: đổi kèo, thêm/xóa/sửa trận, tích nộp ▼▼▼ BẮT ĐẦU */
+    function ensureMatchRowStyles() {
+      if (document.getElementById('cmtdMatchRowStyles')) return;
+      const style = document.createElement('style');
+      style.id = 'cmtdMatchRowStyles';
+      style.textContent = `
+        #tabContent table td,
+        #tabContent table th {
+          white-space: nowrap;
+          vertical-align: middle;
+        }
+        .cmtd-score-box {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+          white-space: nowrap;
+          padding: 2px 5px;
+          border-radius: 8px;
+          background: #f1f5f9;
+          border: 1px solid #e2e8f0;
+        }
+        .cmtd-score-sep {
+          font-weight: 900;
+          color: #64748b;
+          font-size: 12px;
+          user-select: none;
+        }
+        .cmtd-score-input,
+        #tabContent input[type="text"][id*="score"],
+        #tabContent input[type="number"][id*="score"],
+        #tabContent .score-input {
+          width: 44px !important;
+          min-width: 44px !important;
+          height: 28px !important;
+          padding: 0 4px !important;
+          text-align: center !important;
+          font-weight: 800 !important;
+          font-size: 12px !important;
+          line-height: 26px !important;
+          border-radius: 6px !important;
+          transition: all 0.16s ease !important;
+        }
+        .cmtd-score-c1 {
+          border: 1.5px solid #93c5fd !important;
+          background: #eff6ff !important;
+          color: #1d4ed8 !important;
+          box-shadow: inset 0 1px 2px rgba(37, 99, 235, 0.08) !important;
+        }
+        .cmtd-score-c1.cmtd-score-filled {
+          border-color: #2563eb !important;
+          background: #dbeafe !important;
+          color: #1e3a8a !important;
+        }
+        .cmtd-score-c2 {
+          border: 1.5px solid #c4b5fd !important;
+          background: #f5f3ff !important;
+          color: #6d28d9 !important;
+          box-shadow: inset 0 1px 2px rgba(124, 58, 237, 0.08) !important;
+        }
+        .cmtd-score-c2.cmtd-score-filled {
+          border-color: #7c3aed !important;
+          background: #ede9fe !important;
+          color: #4c1d95 !important;
+        }
+        .cmtd-score-input:hover,
+        #tabContent input[type="text"][id*="score"]:hover,
+        #tabContent input[type="number"][id*="score"]:hover,
+        #tabContent .score-input:hover {
+          filter: brightness(0.97);
+          transform: translateY(-1px);
+        }
+        .cmtd-score-input:focus,
+        #tabContent input[type="text"][id*="score"]:focus,
+        #tabContent input[type="number"][id*="score"]:focus,
+        #tabContent .score-input:focus {
+          outline: none !important;
+          border-color: #0284c7 !important;
+          background: #fef08a !important;
+          color: #0f172a !important;
+          box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.25), 0 2px 6px rgba(2, 132, 199, 0.2) !important;
+          transform: translateY(-1px) scale(1.05);
+        }
+        .cmtd-score-ham,
+        .cmtd-score-c1.cmtd-score-ham,
+        .cmtd-score-c2.cmtd-score-ham,
+        .score-ham {
+          border: 1.5px solid #ef4444 !important;
+          background: #fee2e2 !important;
+          color: #dc2626 !important;
+          font-weight: 900 !important;
+          box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.16) !important;
+        }
+        .cmtd-ham-label {
+          color: #dc2626 !important;
+          font-weight: 900 !important;
+        }
+        .cmtd-keo-inline {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 4px;
+          white-space: nowrap;
+        }
+        .cmtd-keo-badge {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 52px;
+          padding: 2px 7px;
+          border-radius: 999px;
+          font-weight: 800;
+          font-size: 11px;
+          white-space: nowrap;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    function changeKeoMode(dateStr, mode) {
+      dateKeoMode[dateStr] = mode || 'default';
+      saveDataToFirestore();
+      renderCurrentTab();
+    }
+
+    function reindexDayMatches(dateStr) {
+      if (!Array.isArray(matchesData[dateStr])) return;
+      matchesData[dateStr].forEach((m, idx) => { m.id = idx + 1; });
+    }
+
+    function addMatch(dateStr) {
+      if (!Array.isArray(matchesData[dateStr])) matchesData[dateStr] = [];
+      matchesData[dateStr].push({
+        id: matchesData[dateStr].length + 1, keoType: "normal",
+        c1_p1: "", c1_p2: "", c2_p1: "", c2_p2: "", score1: "", score2: "", customWin: 5, customLose: -15
+      });
+      reindexDayMatches(dateStr);
+      saveDataToFirestore();
+      renderCurrentTab();
+    }
+
+    function addFreeMatch(dateStr) {
+      if (!Array.isArray(matchesData[dateStr])) matchesData[dateStr] = [];
+      matchesData[dateStr].push({
+        id: matchesData[dateStr].length + 1, keoType: "free",
+        c1_p1: "", c1_p2: "", c2_p1: "", c2_p2: "", score1: "", score2: "", customWin: 5, customLose: -15
+      });
+      reindexDayMatches(dateStr);
+      saveDataToFirestore();
+      renderCurrentTab();
+    }
+
+    function deleteSpecificMatch(dateStr, matchIndex) {
+      if (Array.isArray(matchesData[dateStr]) && matchesData[dateStr][matchIndex]) {
+        if (confirm(`Bạn có chắc muốn xóa Trận ${matchIndex + 1}?`)) {
+          matchesData[dateStr].splice(matchIndex, 1);
+          reindexDayMatches(dateStr);
+          saveDataToFirestore();
+          renderCurrentTab();
+        }
+      }
+    }
+
+    function updateMatch(dateStr, matchIndex, field, value) {
+      if (!Array.isArray(matchesData[dateStr])) matchesData[dateStr] = [];
+      if (!matchesData[dateStr][matchIndex]) return;
+      if (field === 'score1' || field === 'score2') {
+        let t = String(value == null ? '' : value).trim();
+        const low = t.toLowerCase();
+        if (low === 'hầm' || low === 'ham' || low === 'hâm') t = '0';
+        t = t.replace(/\D/g, '');
+        value = (t === '') ? '' : String(parseInt(t, 10));
+      }
+      matchesData[dateStr][matchIndex][field] = value;
+      saveDataToFirestore();
+      renderCurrentTab();
+    }
+
+    function togglePayment(payKey) {
+      if (!isAdminVerified) {
+        alert("🔒 Tính năng này đang bị khóa. Vui lòng nhập mật khẩu ở mục 'Mở Admin' hoặc bấm nút 'Đăng Nhập Admin' ở góc trên.");
+        return;
+      }
+      paymentStatus[payKey] = !paymentStatus[payKey];
+      saveDataToFirestore();
+      renderCurrentTab();
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [HOME-MATCH-OPS] ▲▲▲ */
+/* ▼▼▼ KHỐI [HOME-KEO-HELPERS] · Hàm hỗ trợ: danh sách VĐV màu + giá trị kèo ▼▼▼ BẮT ĐẦU */
+    function generateVdvOptionsHtml(selectedValue, filterList = null) {
+      const listToRender = filterList || vdvs;
+      return listToRender.map((v) => {
+        const i = vdvs.indexOf(v);
+        const color = i !== -1 ? VDV_COLORS[i % VDV_COLORS.length] : "#1e293b";
+        const isSelected = selectedValue === v ? 'selected' : '';
+        return renderComponent('home.vdv-option', {
+          v,
+          isSelected,
+          color
+        });
+      }).join('');
+    }
+
+    function getKeoValues(mode, matchObj) {
+      let winAmt = 5, loseAmt = -15;
+      if (mode === "k25") { winAmt = 0; loseAmt = -25; }
+      else if (mode === "no_keo") { winAmt = 0; loseAmt = 0; }
+      else if (mode === "free") {
+        winAmt = matchObj && matchObj.customWin !== undefined && matchObj.customWin !== "" ? parseInt(matchObj.customWin) : 5;
+        loseAmt = matchObj && matchObj.customLose !== undefined && matchObj.customLose !== "" ? parseInt(matchObj.customLose) : -15;
+        if (isNaN(winAmt)) winAmt = 5;
+        if (isNaN(loseAmt)) loseAmt = -15;
+      }
+      return { winAmt, loseAmt };
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [HOME-KEO-HELPERS] ▲▲▲ */
+/* ▼▼▼ KHỐI [HOME-DAYTAB] · Bảng Kèo Truyền Thống + Tổng Hợp Truyền Thống + Quản Lý Nghỉ + Kèo Tùy Chọn + Thống Kê Tùy Chọn ▼▼▼ BẮT ĐẦU */
+    function colorizeHamText(htmlStr) {
+      return String(htmlStr || '').replace(
+        /(>[^<]*?)\bHẦM\b([^<]*?<)/gi,
+        '$1<span class="cmtd-ham-label" style="color:#dc2626;font-weight:900;">HẦM</span>$2'
+      );
+    }
+
+    function reorderNormalTableColumnsToSideBySide(htmlStr) {
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = htmlStr;
+
+      const tbody = wrapper.querySelector('#normalMatchesTbody');
+      if (!tbody) return htmlStr;
+
+      const table = tbody.closest('table');
+      if (!table) return htmlStr;
+
+      const rows = Array.from(table.querySelectorAll('tr'));
+      rows.forEach(tr => {
+        const cells = Array.from(tr.children);
+        if (cells.length < 6) return;
+
+        let idxC1 = -1, idxScore = -1, idxC2 = -1, idxCustomKeo = -1, idxKeo = -1, idxDelete = -1;
+
+        cells.forEach((cell, i) => {
+          if (i === 0) return;
+          const txt = (cell.textContent || '').trim().toLowerCase();
+          const hasScoreInput = !!cell.querySelector('input[id*="score"], .cmtd-score-box, .cmtd-score-input');
+          const hasC1 = !!cell.querySelector('select[id*="c1_p1"], select[id*="c1_p2"]');
+          const hasC2 = !!cell.querySelector('select[id*="c2_p1"], select[id*="c2_p2"]');
+          const hasCustomKeo = !!cell.querySelector('input[id*="customWin"], input[id*="customLose"], .cmtd-keo-inline');
+          const hasDeleteBtn = !!cell.querySelector('button[onclick*="deleteSpecificMatch"]');
+
+          if (hasC1 || txt.includes('cặp 1')) idxC1 = i;
+          else if (hasScoreInput || txt.includes('tỷ số') || txt.includes('ty so')) idxScore = i;
+          else if (hasC2 || txt.includes('cặp 2')) idxC2 = i;
+          else if (hasCustomKeo || txt.includes('mức kèo') || txt.includes('mệnh giá')) idxCustomKeo = i;
+          else if (hasDeleteBtn || txt === 'xóa' || txt === 'xoa') idxDelete = i;
+          else if (txt === 'kèo' || txt === 'keo' || cell.querySelector('.cmtd-keo-badge')) idxKeo = i;
+        });
+
+        if (idxC1 === -1 && cells.length >= 6) {
+          idxC1 = 1;
+          idxScore = 2;
+          idxC2 = 3;
+          if (cells.length === 7) {
+            idxCustomKeo = 4;
+            idxKeo = 5;
+            idxDelete = 6;
+          } else {
+            idxKeo = 4;
+            idxDelete = 5;
+          }
+        }
+
+        const ordered = [];
+        if (cells[0]) ordered.push(cells[0]);
+        if (idxC1 > -1 && cells[idxC1]) ordered.push(cells[idxC1]);
+        if (idxC2 > -1 && cells[idxC2]) ordered.push(cells[idxC2]);
+        if (idxScore > -1 && cells[idxScore]) ordered.push(cells[idxScore]);
+        if (idxCustomKeo > -1 && cells[idxCustomKeo]) ordered.push(cells[idxCustomKeo]);
+        if (idxKeo > -1 && cells[idxKeo]) ordered.push(cells[idxKeo]);
+        if (idxDelete > -1 && cells[idxDelete]) ordered.push(cells[idxDelete]);
+
+        cells.forEach((cell, i) => {
+          if (!ordered.includes(cell)) ordered.push(cell);
+        });
+
+        tr.innerHTML = '';
+        ordered.forEach(c => tr.appendChild(c));
+      });
+
+      return wrapper.innerHTML;
+    }
+
+    function buildMatchRowHtml(dateStr, m, idx, mode) {
+      ensureMatchRowStyles();
+      const safeMatch = m || {};
+      const val1 = (safeMatch.score1 || "").toString().trim();
+      const val2 = (safeMatch.score2 || "").toString().trim();
+
+      const s1 = parseInt(val1);
+      const s2 = parseInt(val2);
+
+      let keo1 = 0;
+      let keo2 = 0;
+
+      let { winAmt, loseAmt } = getKeoValues(mode, safeMatch);
+
+      if (!isNaN(s1) && !isNaN(s2)) {
+        let isHam = (s1 === 0 || s2 === 0);
+        let effectiveWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
+        let effectiveLose = isHam ? loseAmt * 2 : loseAmt;
+
+        if (s1 > s2) { keo1 = effectiveWin; keo2 = effectiveLose; }
+        else if (s2 > s1) { keo1 = effectiveLose; keo2 = effectiveWin; }
+        else { keo1 = 0; keo2 = 0; }
+      }
+
+      const displayScore1 = (s1 === 0 ? "HẦM" : (isNaN(s1) ? '' : String(s1)));
+      const displayScore2 = (s2 === 0 ? "HẦM" : (isNaN(s2) ? '' : String(s2)));
+
+      const score1ColorClass = (s1 === 0)
+        ? "cmtd-score-input cmtd-score-c1 cmtd-score-ham score-ham"
+        : (!isNaN(s1) ? "cmtd-score-input cmtd-score-c1 cmtd-score-filled" : "cmtd-score-input cmtd-score-c1");
+
+      const score2ColorClass = (s2 === 0)
+        ? "cmtd-score-input cmtd-score-c2 cmtd-score-ham score-ham"
+        : (!isNaN(s2) ? "cmtd-score-input cmtd-score-c2 cmtd-score-filled" : "cmtd-score-input cmtd-score-c2");
+
+      const rawScore1Html = renderComponent('home.day-tab-input-1', {
+        displayScore1, score1ColorClass, dateStr, idx
+      });
+      const rawScore2Html = renderComponent('home.day-tab-input-2', {
+        displayScore2, score2ColorClass, dateStr, idx
+      });
+
+      const score1Inner = `<span class="cmtd-score-box">${rawScore1Html}<span class="cmtd-score-sep">:</span>${rawScore2Html}</span>`;
+      const score2Inner = '';
+
+      const c1_p1_color = safeMatch.c1_p1 ? VDV_COLORS[vdvs.indexOf(safeMatch.c1_p1) % VDV_COLORS.length] : "#334155";
+      const c1_p2_color = safeMatch.c1_p2 ? VDV_COLORS[vdvs.indexOf(safeMatch.c1_p2) % VDV_COLORS.length] : "#334155";
+      const c2_p1_color = safeMatch.c2_p1 ? VDV_COLORS[vdvs.indexOf(safeMatch.c2_p1) % VDV_COLORS.length] : "#334155";
+      const c2_p2_color = safeMatch.c2_p2 ? VDV_COLORS[vdvs.indexOf(safeMatch.c2_p2) % VDV_COLORS.length] : "#334155";
+
+      let customKeoInputHtml = "";
+      if (mode === 'free') {
+        customKeoInputHtml = `<span class="cmtd-keo-inline">` + renderComponent('home.day-tab-td-1', {
+          m_customWin_or_default: (safeMatch.customWin !== undefined ? safeMatch.customWin : winAmt), dateStr, idx,
+          m_customLose_or_default: (safeMatch.customLose !== undefined ? safeMatch.customLose : loseAmt)
+        }) + `</span>`;
+      }
+
+      const keo1Str = keo1 > 0 ? `+${keo1}` : `${keo1}`;
+      const keo2Str = keo2 > 0 ? `+${keo2}` : `${keo2}`;
+      const keo1Class = keo1 > 0 ? 'number-pos' : (keo1 < 0 ? 'number-neg' : 'number-zero');
+      const keo2Class = keo2 > 0 ? 'number-pos' : (keo2 < 0 ? 'number-neg' : 'number-zero');
+
+      return renderComponent('home.day-tab-tr-1', {
+        dateStr, idx, m_id: safeMatch.id || (idx + 1), c1_p1_color,
+        generateVdvOptionsHtml_m_c1_p1: (generateVdvOptionsHtml(safeMatch.c1_p1)), c1_p2_color,
+        generateVdvOptionsHtml_m_c1_p2: (generateVdvOptionsHtml(safeMatch.c1_p2)), c2_p1_color,
+        generateVdvOptionsHtml_m_c2_p1: (generateVdvOptionsHtml(safeMatch.c2_p1)), c2_p2_color,
+        generateVdvOptionsHtml_m_c2_p2: (generateVdvOptionsHtml(safeMatch.c2_p2)), score1Inner, score2Inner, customKeoInputHtml,
+        winLoseClass_keo1: keo1Class,
+        keo1: `<span class="cmtd-keo-badge ${keo1Class}">${keo1Str}</span>`,
+        winLoseClass_keo2: keo2Class,
+        keo2: `<span class="cmtd-keo-badge ${keo2Class}">${keo2Str}</span>`
+      });
+    }
+
+    function computeFilteredStats(matchesList, forceMode = null, fallbackMode = "default") {
+      const stMap = {};
+      vdvs.forEach(v => {
+        stMap[v] = { played: 0, wincount: 0, losecount: 0, total: 0 };
+      });
+
+      (matchesList || []).forEach(m => {
+        if (!m) return;
+        const s1 = parseInt(m.score1);
+        const s2 = parseInt(m.score2);
+        const modeToUse = forceMode || ((m.keoType === "free") ? "free" : fallbackMode);
+        const { winAmt, loseAmt } = getKeoValues(modeToUse, m);
+
+        if (!isNaN(s1) && !isNaN(s2)) {
+          const pair1 = [m.c1_p1, m.c1_p2].filter(Boolean);
+          const pair2 = [m.c2_p1, m.c2_p2].filter(Boolean);
+          const isHam = (s1 === 0 || s2 === 0);
+          const effectiveWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
+          const effectiveLose = isHam ? loseAmt * 2 : loseAmt;
+
+          if (s1 > s2) {
+            pair1.forEach(v => { if (stMap[v]) { stMap[v].played++; stMap[v].wincount++; stMap[v].total += effectiveWin; } });
+            pair2.forEach(v => { if (stMap[v]) { stMap[v].played++; stMap[v].losecount++; stMap[v].total += effectiveLose; } });
+          } else if (s2 > s1) {
+            pair2.forEach(v => { if (stMap[v]) { stMap[v].played++; stMap[v].wincount++; stMap[v].total += effectiveWin; } });
+            pair1.forEach(v => { if (stMap[v]) { stMap[v].played++; stMap[v].losecount++; stMap[v].total += effectiveLose; } });
+          }
+        }
+      });
+
+      return stMap;
+    }
+
+    /* ▼▼▼ HÀM DÙNG CHUNG DỰNG BẢNG TỔNG HỢP / THỐNG KÊ THEO ĐÚNG CẤU TRÚC BẢNG TỔNG HỢP NGÀY ▼▼▼ */
+    function buildDailyStyleSummaryBlockHtml(options) {
+      const {
+        dateStr,
+        matchesList,
+        forceMode = null,
+        fallbackMode = "default",
+        includeAbsent = false,
+        payPrefix = "day_normal",
+        titleText = "TỔNG HỢP KÈO TRUYỀN THỐNG",
+        iconClass = "fa-square-poll-vertical text-slate-700",
+        headerBgClass = "bg-slate-100/90 text-slate-800 border-slate-200",
+        badgeTextClass = "text-slate-500",
+        wrapperBorderClass = "border-slate-200 bg-slate-50/60"
+      } = options;
+
+      const stMap = computeFilteredStats(matchesList, forceMode, fallbackMode);
+      const uniqueVdvs = Array.from(new Set(vdvs));
+      const fineMap = includeAbsent ? getAbsentFineMap(dateStr) : {};
+      const infoAbsent = includeAbsent ? getAbsentInfo(dateStr) : { count: 0, players: [], status: {} };
+      const dJs = escAbsentJs(dateStr);
+
+      let sumBringBack = 0, sumThucThu = 0, sumFine = 0;
+      let btcThuVeCalculated = 0;
+      let quyDuChuaDuTieuChi = 0;
+      let summaryRowsHtml = "";
+
+      uniqueVdvs.forEach((v) => {
+        const st = stMap[v] || { played: 0, wincount: 0, losecount: 0, total: 0 };
+        const isAbsent = includeAbsent && Object.prototype.hasOwnProperty.call(fineMap, v);
+
+        if (st.played > 0 || isAbsent) {
+          const payKey = `${payPrefix}_${dateStr}_${v}`;
+          const isPaid = !!(paymentStatus && paymentStatus[payKey]);
+          const vIndex = vdvs.indexOf(v);
+          const vColor = vIndex !== -1 ? VDV_COLORS[vIndex % VDV_COLORS.length] : "#1e293b";
+
+          const fine = isAbsent ? fineMap[v] : 0;
+          const netTotal = st.total + fine;
+          sumFine += fine;
+
+          let bringBack = 0;
+          if (st.played >= 4 && netTotal > 0) {
+            bringBack = netTotal;
+            sumBringBack += bringBack;
+          } else if (st.played < 4 && netTotal > 0) {
+            quyDuChuaDuTieuChi += netTotal;
+          }
+
+          if (isPaid) {
+            sumThucThu += netTotal;
+            if (netTotal < 0) {
+              btcThuVeCalculated += Math.abs(netTotal);
+            }
+          }
+
+          let noteText = "";
+          let noteStyle = "";
+          let noteClass = "";
+
+          if (isAbsent && st.played === 0) {
+            if (fine < 0) {
+              noteText = isPaid ? "Đã nộp phạt" : "Chưa nộp";
+              noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#dc2626; font-weight:700;";
+            } else {
+              noteText = "Nghỉ 0k";
+              noteStyle = "color:#64748b; font-weight:600;";
+            }
+          } else if (netTotal < 0) {
+            noteText = isPaid ? "Đã nộp" : "Chưa nộp";
+            noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#dc2626; font-weight:700;";
+          } else if (netTotal > 0) {
+            noteText = isPaid ? "Đã nhận" : "Chưa nhận";
+            noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#0284c7; font-weight:700;";
+          } else {
+            noteText = "-";
+            noteStyle = "color:#94a3b8;";
+          }
+
+          let xinNghiCell = "-";
+          if (isAbsent) {
+            let slotIdx = infoAbsent.players.indexOf(v);
+            let isUnexcused = (infoAbsent.status[v] !== 'excused');
+            xinNghiCell = `
+              <select onchange="setAbsentStatus('${dJs}', ${slotIdx}, this.value)" class="text-[9.5px] font-extrabold rounded border border-slate-300 px-0.5 py-0.5 bg-white text-center w-full" style="color: ${isUnexcused ? '#dc2626' : '#16a34a'};">
+                <option value="unexcused" ${isUnexcused ? 'selected' : ''}>-30k</option>
+                <option value="excused" ${!isUnexcused ? 'selected' : ''}>0k</option>
+              </select>
+            `;
+          }
+
+          const checkboxClass = isAdminVerified ? "checkbox-cell admin-active" : "checkbox-cell";
+
+          summaryRowsHtml += renderComponent('home.summary-tr-1', {
+            vColor, v,
+            st_played: st.played > 0 ? st.played : (isAbsent ? 0 : '-'),
+            st_wincount: st.wincount > 0 ? st.wincount : '',
+            st_losecount: st.losecount > 0 ? st.losecount : '',
+            if_bringBack_0: (bringBack > 0 ? `${bringBack}` : ''),
+            if_st_total_0_class: (netTotal < 0 ? 'number-neg' : (netTotal > 0 ? 'number-pos' : 'number-zero')),
+            st_total: `${netTotal}`,
+            xinNghiCell,
+            checkboxClass, if_isPaid: (isPaid ? 'checked' : ''), payKey,
+            if_isAdminVerified: (isAdminVerified ? '' : 'Cần đăng nhập Admin'), noteText, noteStyle, noteClass
+          });
+        }
+      });
+
+      if (!summaryRowsHtml) {
+        summaryRowsHtml = `<tr><td colspan="9" class="py-2.5 px-2 text-center text-slate-400 italic text-[11px]">Chưa có dữ liệu thống kê.</td></tr>`;
+      }
+
+      const pStatus = paymentStatus[dateStr];
+      const currentBtcAdminOption = (pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption) ? pStatus.btcNoteAdminOption : "NO";
+      const isYes = currentBtcAdminOption === "YES";
+
+      const absentFooterHtml = includeAbsent ? `
+        <div class="px-2.5 sm:px-3 py-2 bg-white border-t border-slate-200 flex flex-wrap items-center gap-2 text-[10.5px] sm:text-xs">
+          <span class="font-black text-rose-600 uppercase tracking-tight flex items-center gap-1 whitespace-nowrap">
+            <i class="fa-solid fa-user-slash text-xs"></i>PICK THỦ NGHỈ:
+          </span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select onchange="setAbsentCount('${dJs}', this.value)" class="text-[10px] font-bold text-slate-800 bg-white border border-slate-300 rounded px-1.5 py-0.5">
+              ${ABSENT_COUNT_OPTIONS.map(n => `<option value="${n}" ${infoAbsent.count === n ? 'selected' : ''}>${n === 0 ? 'Không' : n + ' VĐV'}</option>`).join('')}
+            </select>
+            ${infoAbsent.players.map((cur, i) => {
+              const names = Array.from(new Set(vdvs));
+              const optHtml = names.map(nm => `<option value="${escAbsentAttr(nm)}" ${cur === nm ? 'selected' : ''}>${nm}</option>`).join('');
+              return `
+                <select onchange="setAbsentPlayerSlot('${dJs}', ${i}, this.value)" class="text-[10px] font-bold border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[82px] truncate">
+                  <option value="">-- Chọn --</option>
+                  ${optHtml}
+                </select>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      const sumFineColor = sumFine < 0 ? '#dc2626' : '#64748b';
+      const sumFineValue = sumFine !== 0 ? `${sumFine}k` : '0k';
+      const quyConColor = quyDuChuaDuTieuChi > 0 ? '#059669' : '#64748b';
+      const quyConVal = quyDuChuaDuTieuChi > 0 ? `${quyDuChuaDuTieuChi}` : '0';
+      const isYesColor = isYes ? '#16a34a' : '#dc2626';
+
+      return `
+        <div class="border-t ${wrapperBorderClass} sum-table-container">
+          <div class="px-3 py-1.5 ${headerBgClass} border-b flex items-center justify-between">
+            <span class="text-[11px] font-black uppercase tracking-wide">
+              <i class="fa-solid ${iconClass} mr-1"></i>${titleText}
+            </span>
+            <span class="text-[10px] font-bold ${badgeTextClass}">${dateStr}</span>
+          </div>
+
+          <div class="w-full sum-table-container">
+            <table class="day-summary-table sum-table-responsive">
+              <colgroup>
+                <col style="width:17%;" />
+                <col style="width:7.5%;" />
+                <col style="width:7.5%;" />
+                <col style="width:8.5%;" />
+                <col style="width:10%;" />
+                <col style="width:10.5%;" />
+                <col style="width:9.5%;" />
+                <col style="width:8.5%;" />
+                <col style="width:21%;" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th class="text-left">PICK THỦ</th>
+                  <th class="text-center">TRẬN</th>
+                  <th class="text-center">WIN</th>
+                  <th class="text-center">LOSE</th>
+                  <th class="text-center">BỎ TÚI</th>
+                  <th class="text-center">TỔNG</th>
+                  <th class="text-center">NGHỈ</th>
+                  <th class="text-center">THỰC</th>
+                  <th class="text-center">NOTE</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${summaryRowsHtml}
+              </tbody>
+            </table>
+          </div>
+
+          ${absentFooterHtml}
+
+          <div class="day-summary-foot-grid bg-slate-50 border-t border-slate-200 grid grid-cols-12 items-center px-1.5 sm:px-3 py-2 text-[10px] sm:text-xs font-black">
+            <div class="col-span-5 text-slate-900 uppercase leading-tight">
+              TỔNG BTC THU VỀ
+            </div>
+            <div class="col-span-1 text-center text-slate-400">-</div>
+            <div class="col-span-1 text-center text-slate-400">-</div>
+            <div class="col-span-1 text-center text-slate-800">${btcThuVeCalculated}</div>
+            <div class="col-span-1 text-center" style="color:${sumFineColor};">${sumFineValue}</div>
+            <div class="col-span-1 text-center" style="color:${quyConColor};">${quyConVal}</div>
+            <div class="col-span-2 flex items-center justify-end gap-1">
+              <span class="inline-block w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full shrink-0" style="background:${isYesColor};"></span>
+              <select onchange="handleBtcNoteAdminChange('${dJs}', this)" style="color:${isYesColor};" class="text-[9.5px] sm:text-[11px] font-extrabold bg-white border border-slate-300 rounded px-1 py-0.5 max-w-[64px] sm:max-w-none">
+                <option value="YES" ${isYes ? 'selected' : ''}>CÓ</option>
+                <option value="NO" ${!isYes ? 'selected' : ''}>KHÔNG</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="px-2.5 sm:px-3 py-2.5 bg-white border-t border-slate-200 flex items-center justify-between text-xs sm:text-sm font-black">
+            <span class="text-slate-900 uppercase tracking-tight">TỔNG BTC THỰC THU:</span>
+            <span class="text-slate-900">${sumThucThu}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildNormalSummaryTableHtml(dateStr, normalMatches, normalMode) {
+      return buildDailyStyleSummaryBlockHtml({
+        dateStr,
+        matchesList: normalMatches,
+        forceMode: null,
+        fallbackMode: normalMode,
+        includeAbsent: true,
+        payPrefix: "normal_stat",
+        titleText: "TỔNG HỢP KÈO TRUYỀN THỐNG",
+        iconClass: "fa-square-poll-vertical text-slate-700",
+        headerBgClass: "bg-slate-100/90 text-slate-800 border-slate-200",
+        badgeTextClass: "text-slate-500",
+        wrapperBorderClass: "border-slate-200 bg-slate-50/60"
+      });
+    }
+
+    function buildFreeMatchTableHtml(dateStr, freeRowsWithIdx) {
+      const hasFree = freeRowsWithIdx.length > 0;
+      const freeMatchesOnly = freeRowsWithIdx.map(item => item.m);
+
+      const bodyHtml = hasFree
+        ? freeRowsWithIdx.map(({ m, idx }) => buildMatchRowHtml(dateStr, m, idx, "free")).join('')
+        : `<tr><td colspan="7" class="py-3 px-2 text-center text-slate-400 italic text-[11px]">Chưa có trận kèo tùy chọn nào. Bấm "+ Thêm Trận" để tạo.</td></tr>`;
+
+      const statsBlockHtml = buildDailyStyleSummaryBlockHtml({
+        dateStr,
+        matchesList: freeMatchesOnly,
+        forceMode: "free",
+        fallbackMode: "free",
+        includeAbsent: false,
+        payPrefix: "free_stat",
+        titleText: "THỐNG KÊ KÈO TÙY CHỌN",
+        iconClass: "fa-chart-simple text-indigo-700",
+        headerBgClass: "bg-indigo-100/80 text-indigo-950 border-indigo-200",
+        badgeTextClass: "text-indigo-700",
+        wrapperBorderClass: "border-indigo-200 bg-indigo-50/40"
+      });
+
+      return `
+        <div class="bg-white rounded-xl shadow-sm border border-indigo-200 overflow-hidden mt-3">
+          <div class="px-3 py-2 bg-gradient-to-r from-indigo-900 to-blue-800 text-white flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <i class="fa-solid fa-sliders text-amber-300 text-xs"></i>
+              <span class="font-extrabold text-xs sm:text-sm tracking-tight">KÈO TÙY CHỌN · {{dateStr}}</span>
+            </div>
+            <button type="button" onclick="addFreeMatch('${escAbsentJs(dateStr)}')" class="bg-amber-400 hover:bg-amber-500 text-slate-900 text-[11px] font-extrabold px-2.5 py-1 rounded-md flex items-center gap-1">
+              <i class="fa-solid fa-plus text-[10px]"></i>
+              <span>Thêm Trận</span>
+            </button>
+          </div>
+          <div class="w-full overflow-x-auto">
+            <table class="min-w-[780px] w-full border-collapse text-[11px]">
+              <thead>
+                <tr class="bg-indigo-50 text-indigo-950 border-b border-indigo-200 font-extrabold text-[10px] uppercase whitespace-nowrap">
+                  <th class="w-10 py-2 px-1.5 text-center">#</th>
+                  <th class="min-w-[204px] py-2 px-2 text-left">Cặp 1 (VĐV 1 - VĐV 2)</th>
+                  <th class="w-32 py-2 px-1.5 text-center">Tỷ số</th>
+                  <th class="min-w-[204px] py-2 px-2 text-left">Cặp 2 (VĐV 1 - VĐV 2)</th>
+                  <th class="w-36 py-2 px-1.5 text-center">Mức Kèo (+ / -)</th>
+                  <th class="w-24 py-2 px-1.5 text-center">Kèo</th>
+                  <th class="w-11 py-2 px-1 text-center">Xóa</th>
+                </tr>
+              </thead>
+              <tbody id="freeMatchesTbody">
+                ${bodyHtml}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- BẢNG THỐNG KÊ KÈO TÙY CHỌN ĐỒNG BỘ CẤU TRÚC BẢNG TỔNG HỢP NGÀY -->
+          ${statsBlockHtml}
+        </div>
+      `.replace(/\{\{\{dateStr\}\}\}/g, dateStr).replace(/\{\{dateStr\}\}/g, dateStr);
+    }
+
+    function renderSingleDayTab(container, dateStr) {
+      ensureMatchRowStyles();
+      const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
+      const normalMode = dateKeoMode[dateStr] || "default";
+
+      let normalRows = "";
+      let normalMatchesOnly = [];
+      let freeRowsWithIdx = [];
+
+      matches.forEach((m, idx) => {
+        if (m && m.keoType === "free") {
+          freeRowsWithIdx.push({ m, idx });
+        } else {
+          normalRows += buildMatchRowHtml(dateStr, m, idx, normalMode);
+          normalMatchesOnly.push(m);
+        }
+      });
+
+      const normalCustomKeoHeaderHtml = normalMode === 'free'
+        ? '<th class="w-36 py-2 px-1.5 text-center">Mức Kèo (+ / -)</th>'
+        : '';
+
+      let html = renderComponent('home.day-tab', {
+        dateStr,
+        normalCustomKeoHeader: normalCustomKeoHeaderHtml,
+        selected_currentMode_default: (normalMode === 'default' ? 'selected' : ''),
+        selected_currentMode_k25: (normalMode === 'k25' ? 'selected' : ''),
+        selected_currentMode_no_keo: (normalMode === 'no_keo' ? 'selected' : ''),
+        selected_currentMode_free: (normalMode === 'free' ? 'selected' : '')
+      });
+
+      html = html
+        .replace(/\{\{\{normalCustomKeoHeader\}\}\}/g, normalCustomKeoHeaderHtml)
+        .replace(/\{\{normalCustomKeoHeader\}\}/g, normalCustomKeoHeaderHtml);
+
+      if (html.indexOf('value="free"') === -1) {
+        const freeOptHtml = `<option value="free" ${normalMode === 'free' ? 'selected' : ''}>Kèo tùy chọn</option>`;
+        if (html.indexOf('</select>') !== -1) {
+          html = html.replace(/<\/select>/, freeOptHtml + '</select>');
+        }
+      }
+
+      html += normalRows;
+      html += renderComponent('home.day-tab-end-tbody-1');
+      html += buildAbsentSelectorRow(dateStr, 0);
+      html += `</div>`;
+      html += buildNormalSummaryTableHtml(dateStr, normalMatchesOnly, normalMode);
+      html += `</div>`;
+      html = reorderNormalTableColumnsToSideBySide(html);
+      html += buildFreeMatchTableHtml(dateStr, freeRowsWithIdx);
+      html = colorizeHamText(html);
+
+      renderSingleDaySummaryTable(dateStr, html, container);
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [HOME-DAYTAB] ▲▲▲ */
+/* ▼▼▼ KHỐI [HOME-ABSENT] · VĐV XIN NGHỈ ▼▼▼ BẮT ĐẦU */
+    const ABSENT_COUNT_OPTIONS = [0, 1, 2, 3, 4, 5];
+
+    function escAbsentAttr(str) {
+      return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function escAbsentJs(str) {
+      return String(str == null ? '' : str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    function getDayStatusObj(dateStr, create) {
+      let o = paymentStatus[dateStr];
+      if (!o || typeof o !== 'object') {
+        if (!create) return null;
+        o = (o === undefined || o === null || o === false) ? {} : { paid: o };
+        paymentStatus[dateStr] = o;
+      }
+      return o;
+    }
+
+    function getAbsentInfo(dateStr) {
+      const o = getDayStatusObj(dateStr, false) || {};
+      let playersList = Array.isArray(o.absentPlayers) ? o.absentPlayers.map(x => x || '') : [];
+      let count = parseInt(o.absentCount);
+      if (isNaN(count)) count = playersList.filter(Boolean).length;
+      while (playersList.length < count) playersList.push('');
+      if (playersList.length > count) playersList = playersList.slice(0, count);
+      return { count: count, players: playersList, status: o.absentStatusMap || {} };
+    }
+
+    function getAbsentFineMap(dateStr) {
+      const info = getAbsentInfo(dateStr);
+      const valid = new Set(vdvs);
+      const map = {};
+      info.players.forEach(name => {
+        if (!name || !valid.has(name)) return;
+        map[name] = (info.status[name] === 'excused') ? 0 : -ABSENT_FINE_K;
+      });
+      return map;
+    }
+
+    function persistAbsentChange() {
+      saveDataToFirestore();
+      renderCurrentTab();
+    }
+
+    function setAbsentCount(dateStr, val) {
+      const n = Math.max(0, parseInt(val) || 0);
+      const o = getDayStatusObj(dateStr, true);
+      const info = getAbsentInfo(dateStr);
+      let playersList = info.players.slice(0, n);
+      while (playersList.length < n) playersList.push('');
+      o.absentCount = n;
+      o.absentPlayers = playersList;
+      const status = o.absentStatusMap || {};
+      Object.keys(status).forEach(k => { if (!playersList.includes(k)) delete status[k]; });
+      o.absentStatusMap = status;
+      persistAbsentChange();
+    }
+
+    function setAbsentPlayerSlot(dateStr, slotIdx, name) {
+      const o = getDayStatusObj(dateStr, true);
+      const info = getAbsentInfo(dateStr);
+      const playersList = info.players.slice();
+      if (slotIdx < 0 || slotIdx >= playersList.length) return;
+      if (name && playersList.some((p, i) => i !== slotIdx && p === name)) {
+        alert("VĐV này đã được chọn nghỉ ở ô khác!");
+        renderCurrentTab();
+        return;
+      }
+      const oldName = playersList[slotIdx];
+      playersList[slotIdx] = name || '';
+      o.absentCount = info.count;
+      o.absentPlayers = playersList;
+      const status = o.absentStatusMap || {};
+      if (oldName && oldName !== name && !playersList.includes(oldName)) delete status[oldName];
+      if (name && !status[name]) status[name] = 'unexcused';
+      o.absentStatusMap = status;
+      persistAbsentChange();
+    }
+
+    function setAbsentStatus(dateStr, slotIdx, statusValue) {
+      const o = getDayStatusObj(dateStr, true);
+      const info = getAbsentInfo(dateStr);
+      const playerName = info.players[slotIdx];
+      if (!o.absentStatusMap) o.absentStatusMap = {};
+      if (playerName) {
+        o.absentStatusMap[playerName] = (statusValue === 'excused') ? 'excused' : 'unexcused';
+      }
+      persistAbsentChange();
+    }
+
+    function buildAbsentSelectorRow(dateStr, colspan) {
+      const info = getAbsentInfo(dateStr);
+      const d = escAbsentJs(dateStr);
+      const names = Array.from(new Set(vdvs));
+
+      const countOpts = ABSENT_COUNT_OPTIONS.slice();
+      if (!countOpts.includes(info.count)) { countOpts.push(info.count); countOpts.sort((a, b) => a - b); }
+      const countSelect = renderComponent('home.absent-select-row-select-1', {
+        d,
+        countOpts_rows: (countOpts.map(n => renderComponent('home.absent-select-row-option-1', {
+          n, selected_info_count_n: (info.count === n ? 'selected' : ''), if_n_0: (n === 0 ? 'Không' : n + ' VĐV')
+        })).join(''))
+      });
+
+      const slots = info.players.map((cur, i) => {
+        const opts = names.map(nm => {
+          const idx = vdvs.indexOf(nm);
+          const color = idx !== -1 ? VDV_COLORS[idx % VDV_COLORS.length] : "#1e293b";
+          const taken = info.players.some((p, j) => j !== i && p === nm);
+          return renderComponent('home.absent-select-row-option-3', {
+            escAbsentAttr_nm: (escAbsentAttr(nm)), selected_cur_nm: (cur === nm ? 'selected' : ''), if_taken: (taken ? 'disabled' : ''), color, nm
+          });
+        }).join('');
+
+        const isUnexcused = (info.status[cur] !== 'excused');
+        const fineColor = isUnexcused ? '#dc2626' : '#16a34a';
+
+        return renderComponent('home.absent-select-row-option-2', {
+          d, i, i_plus1: (i + 1), opts, color: cur ? VDV_COLORS[vdvs.indexOf(cur) % VDV_COLORS.length] : '#334155', fine_color: fineColor,
+          selected_unexcused: (isUnexcused ? 'selected' : ''), selected_excused: (!isUnexcused ? 'selected' : '')
+        });
+      }).join('');
+
+      return renderComponent('home.absent-select-row', { colspan, countSelect, slots });
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [HOME-ABSENT] ▲▲▲ */
+
+/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Giữ nguyên nội dung cấu trúc hiển thị) ▼▼▼ BẮT ĐẦU */
+    function renderSingleDaySummaryTable(dateStr, matchesHtml, container) {
+      const targetContainer = container || document.getElementById("tabContent");
+      if (!targetContainer) return;
+
+      const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
+      const currentMode = dateKeoMode[dateStr] || "default";
+      let stats = {};
+
+      vdvs.forEach(v => { stats[v] = { played: 0, wincount: 0, losecount: 0, winK: 0, loseK: 0, total: 0 }; });
+
+      matches.forEach(m => {
+        if (!m) return;
+        const s1 = parseInt(m.score1);
+        const s2 = parseInt(m.score2);
+        const effectiveMode = (m.keoType === "free") ? "free" : currentMode;
+        let { winAmt, loseAmt } = getKeoValues(effectiveMode, m);
+
+        if (!isNaN(s1) && !isNaN(s2)) {
+          const pair1 = [m.c1_p1, m.c1_p2].filter(Boolean);
+          const pair2 = [m.c2_p1, m.c2_p2].filter(Boolean);
+          let isHam = (s1 === 0 || s2 === 0);
+          let effectiveWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
+          let effectiveLose = isHam ? loseAmt * 2 : loseAmt;
+
+          if (s1 > s2) {
+            pair1.forEach(v => { if (stats[v]) { stats[v].played++; stats[v].wincount++; stats[v].total += effectiveWin; } });
+            pair2.forEach(v => { if (stats[v]) { stats[v].played++; stats[v].losecount++; stats[v].total += effectiveLose; } });
+          } else if (s2 > s1) {
+            pair2.forEach(v => { if (stats[v]) { stats[v].played++; stats[v].wincount++; stats[v].total += effectiveWin; } });
+            pair1.forEach(v => { if (stats[v]) { stats[v].played++; stats[v].losecount++; stats[v].total += effectiveLose; } });
+          }
+        }
+      });
+
+      let sumBringBack = 0, sumThucThu = 0, sumFine = 0;
+      let btcThuVeCalculated = 0;
+      let quyDuChuaDuTieuChi = 0;
+      const fineMap = getAbsentFineMap(dateStr);
+      let summaryRowsHtml = "";
+
+      const uniqueVdvs = Array.from(new Set(vdvs));
+      const infoAbsent = getAbsentInfo(dateStr);
+      const dJs = escAbsentJs(dateStr);
+
+      uniqueVdvs.forEach((v) => {
+        const st = stats[v];
+        const isAbsent = Object.prototype.hasOwnProperty.call(fineMap, v);
+
+        if (st && (st.played > 0 || isAbsent)) {
+          const payKey = `${dateStr}_${v}`;
+          const isPaid = !!(paymentStatus && paymentStatus[payKey]);
+          const vIndex = vdvs.indexOf(v);
+          const vColor = VDV_COLORS[vIndex % VDV_COLORS.length];
+
+          const fine = isAbsent ? fineMap[v] : 0;
+          const netTotal = st.total + fine;
+          sumFine += fine;
+
+          let bringBack = 0;
+          if (st.played >= 4 && netTotal > 0) {
+            bringBack = netTotal;
+            sumBringBack += bringBack;
+          } else if (st.played < 4 && netTotal > 0) {
+            quyDuChuaDuTieuChi += netTotal;
+          }
+
+          if (isPaid) {
+            sumThucThu += netTotal;
+            if (netTotal < 0) {
+              btcThuVeCalculated += Math.abs(netTotal);
+            }
+          }
+
+          let noteText = "";
+          let noteStyle = "";
+          let noteClass = "";
+
+          if (isAbsent && st.played === 0) {
+            if (fine < 0) {
+              noteText = isPaid ? "Đã nộp phạt" : "Chưa nộp";
+              noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#dc2626; font-weight:700;";
+            } else {
+              noteText = "Nghỉ 0k";
+              noteStyle = "color:#64748b; font-weight:600;";
+            }
+          } else if (netTotal < 0) {
+            noteText = isPaid ? "Đã nộp" : "Chưa nộp";
+            noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#dc2626; font-weight:700;";
+          } else if (netTotal > 0) {
+            noteText = isPaid ? "Đã nhận" : "Chưa nhận";
+            noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#0284c7; font-weight:700;";
+          } else {
+            noteText = "-";
+            noteStyle = "color:#94a3b8;";
+          }
+
+          let xinNghiCell = "-";
+          if (isAbsent) {
+            let slotIdx = infoAbsent.players.indexOf(v);
+            let isUnexcused = (infoAbsent.status[v] !== 'excused');
+            xinNghiCell = `
+              <select onchange="setAbsentStatus('${dJs}', ${slotIdx}, this.value)" class="text-[9.5px] font-extrabold rounded border border-slate-300 px-0.5 py-0.5 bg-white text-center w-full" style="color: ${isUnexcused ? '#dc2626' : '#16a34a'};">
+                <option value="unexcused" ${isUnexcused ? 'selected' : ''}>-30k</option>
+                <option value="excused" ${!isUnexcused ? 'selected' : ''}>0k</option>
+              </select>
+            `;
+          }
+
+          const checkboxClass = isAdminVerified ? "checkbox-cell admin-active" : "checkbox-cell";
+
+          summaryRowsHtml += renderComponent('home.summary-tr-1', {
+            vColor, v,
+            st_played: st.played > 0 ? st.played : (isAbsent ? 0 : '-'),
+            st_wincount: st.wincount > 0 ? st.wincount : '',
+            st_losecount: st.losecount > 0 ? st.losecount : '',
+            if_bringBack_0: (bringBack > 0 ? `${bringBack}` : ''),
+            if_st_total_0_class: (netTotal < 0 ? 'number-neg' : (netTotal > 0 ? 'number-pos' : 'number-zero')),
+            st_total: `${netTotal}`,
+            xinNghiCell,
+            checkboxClass, if_isPaid: (isPaid ? 'checked' : ''), payKey,
+            if_isAdminVerified: (isAdminVerified ? '' : 'Cần đăng nhập Admin'), noteText, noteStyle, noteClass
+          });
+        }
+      });
+
+      const pStatus = paymentStatus[dateStr];
+      const currentBtcAdminOption = (pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption) ? pStatus.btcNoteAdminOption : "NO";
+      const isYes = currentBtcAdminOption === "YES";
+
+      let countOpts = ABSENT_COUNT_OPTIONS.slice();
+      let countSelect = `
+        <select onchange="setAbsentCount('${dJs}', this.value)" class="text-[10px] font-bold text-slate-800 bg-white border border-slate-300 rounded px-1.5 py-0.5">
+          ${countOpts.map(n => `<option value="${n}" ${infoAbsent.count === n ? 'selected' : ''}>${n === 0 ? 'Không' : n + ' VĐV'}</option>`).join('')}
+        </select>
+      `;
+
+      let slots = infoAbsent.players.map((cur, i) => {
+        let names = Array.from(new Set(vdvs));
+        let optHtml = names.map(nm => `<option value="${escAbsentAttr(nm)}" ${cur === nm ? 'selected' : ''}>${nm}</option>`).join('');
+        return `
+          <select onchange="setAbsentPlayerSlot('${dJs}', ${i}, this.value)" class="text-[10px] font-bold border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[82px] truncate">
+            <option value="">-- Chọn --</option>
+            ${optHtml}
+          </select>
+        `;
+      }).join('');
+
+      let summaryTableHtml = renderComponent('home.summary', {
+        summaryRowsHtml,
+        countSelect,
+        slots,
+        sumBringBack: sumBringBack > 0 ? `${sumBringBack}` : '-',
+        btcThuVeCalculated: `${btcThuVeCalculated}`,
+        sumFine_color: (sumFine < 0 ? '#dc2626' : '#64748b'),
+        sumFine_value: sumFine !== 0 ? `${sumFine}k` : '0k',
+        dateStr: dJs,
+        isYes_color: (isYes ? '#16a34a' : '#dc2626'),
+        selected_isYes: (isYes ? 'selected' : ''),
+        selected_not_isYes: (!isYes ? 'selected' : ''),
+        quyCon_color: quyDuChuaDuTieuChi > 0 ? '#059669' : '#64748b',
+        quyCon: quyDuChuaDuTieuChi > 0 ? `${quyDuChuaDuTieuChi}` : '0',
+        sumThucThu: `${sumThucThu}`
+      });
+
+      targetContainer.innerHTML = colorizeHamText((matchesHtml || "") + (summaryTableHtml || ""));
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [HOME-SUMMARY] ▲▲▲ */

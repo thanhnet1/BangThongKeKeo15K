@@ -1,5 +1,5 @@
 // ==========================================================================
-// MODULE 08: MINIGAME 1 (Team A/B chính, Minigame 20/10, Minigame 20/10 - 17 Trận)
+// MODULE 08: MINIGAME 1 (Team A/B chính, Minigame 20/10, Minigame 20/10 - 17 Trận, Mini Game Open 1 & 2)
 // ==========================================================================
 /* ████████████████ MODULE MINIGAME1 · MINIGAME 1 ████████████████ */
 /* ▼▼▼ KHỐI [MINIGAME1-TEAM-DATA] ▼▼▼ BẮT ĐẦU */
@@ -1006,3 +1006,421 @@
       container.innerHTML = colorizeHamText(html);
     }
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-SUB2-TAB] ▲▲▲ */
+/* ▼▼▼ KHỐI [MINIGAME1-OPEN-DATA] · Mini Game Open 1 & 2 (Cấu trúc tương tự Mini Game Hoà Lạc) ▼▼▼ BẮT ĐẦU */
+    if (!titlesConfig.subOpen1) titlesConfig.subOpen1 = "Mini Game Open 1";
+    if (!titlesConfig.subOpen2) titlesConfig.subOpen2 = "Mini Game Open 2";
+
+    let mini1Open1TeamA = ["Tuấn La", "Phú Mỗ", "Tiến Thọ", "Châu Sĩ", "Long Diễn", "Vân Đình", "Minh Hạnh", "Cẩm Ly"];
+    let mini1Open1TeamB = ["Thành Sóc", "Trường Giang", "Trí Đỏ", "Lợi Trí", "Thanh Đàm", "Gà Tre", "Minh Vượng", "Hải Hà"];
+    let mini1Open1KeoMode = "default";
+    let mini1Open1Payment = {};
+    let miniGame1Open1Matches = [];
+
+    let mini1Open2TeamA = ["Tuấn La", "Phú Mỗ", "Tiến Thọ", "Châu Sĩ", "Long Diễn", "Vân Đình", "Minh Hạnh", "Cẩm Ly"];
+    let mini1Open2TeamB = ["Thành Sóc", "Trường Giang", "Trí Đỏ", "Lợi Trí", "Thanh Đàm", "Gà Tre", "Minh Vượng", "Hải Hà"];
+    let mini1Open2KeoMode = "default";
+    let mini1Open2Payment = {};
+    let miniGame1Open2Matches = [];
+
+    const OPEN_STATE_MAP = {
+      open1: {
+        getTeamA: () => mini1Open1TeamA,
+        setTeamA: (v) => { mini1Open1TeamA = v; },
+        getTeamB: () => mini1Open1TeamB,
+        setTeamB: (v) => { mini1Open1TeamB = v; },
+        getKeo: () => mini1Open1KeoMode,
+        setKeo: (v) => { mini1Open1KeoMode = v; },
+        getPayment: () => mini1Open1Payment,
+        getMatches: () => miniGame1Open1Matches,
+        setMatches: (v) => { miniGame1Open1Matches = v; },
+        partPrefix: "open1-tab",
+        payPrefix: "open1",
+        titleKey: "subOpen1",
+        defaultLabel: "Mini Game Open 1"
+      },
+      open2: {
+        getTeamA: () => mini1Open2TeamA,
+        setTeamA: (v) => { mini1Open2TeamA = v; },
+        getTeamB: () => mini1Open2TeamB,
+        setTeamB: (v) => { mini1Open2TeamB = v; },
+        getKeo: () => mini1Open2KeoMode,
+        setKeo: (v) => { mini1Open2KeoMode = v; },
+        getPayment: () => mini1Open2Payment,
+        getMatches: () => miniGame1Open2Matches,
+        setMatches: (v) => { miniGame1Open2Matches = v; },
+        partPrefix: "open2-tab",
+        payPrefix: "open2",
+        titleKey: "subOpen2",
+        defaultLabel: "Mini Game Open 2"
+      }
+    };
+/* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-OPEN-DATA] ▲▲▲ */
+/* ▼▼▼ KHỐI [MINIGAME1-OPEN-FUNCS] ▼▼▼ BẮT ĐẦU */
+    function ensureOpenMatches(openKey) {
+      const cfg = OPEN_STATE_MAP[openKey];
+      if (!cfg) return;
+      const roster = window.getCurrentRoster ? window.getCurrentRoster() : {};
+      let list = cfg.getMatches();
+      if (!Array.isArray(list) || list.length === 0) {
+        list = minigame2010Matches.map((match) => ({
+          id: match.id,
+          code: match.code,
+          category: match.type,
+          group: match.group,
+          a1: roster[match.teamAKey] || "",
+          a2: "",
+          scoreA: "",
+          scoreB: "",
+          b1: roster[match.teamBKey] || "",
+          b2: "",
+          customWin: 5,
+          customLose: -15
+        }));
+        cfg.setMatches(list);
+      }
+    }
+
+    function toggleOpenPayment(openKey, payKey) {
+      if (!isAdminVerified) {
+        alert("🔒 Tính năng này đang bị khóa. Vui lòng bấm nút 'Đăng Nhập Admin' ở góc trên để mở khóa.");
+        return;
+      }
+      const cfg = OPEN_STATE_MAP[openKey];
+      if (!cfg) return;
+      const paymentObj = cfg.getPayment();
+      paymentObj[payKey] = !paymentObj[payKey];
+      saveDataToFirestore();
+      renderCurrentTab();
+    }
+
+    function changeOpenKeoMode(openKey, mode) {
+      const cfg = OPEN_STATE_MAP[openKey];
+      if (!cfg) return;
+      cfg.setKeo(mode);
+      saveDataToFirestore();
+      renderCurrentTab();
+    }
+
+    function updateOpenMatchKeo(openKey, idx, field, val) {
+      const cfg = OPEN_STATE_MAP[openKey];
+      if (!cfg) return;
+      const list = cfg.getMatches();
+      if (list[idx]) {
+        list[idx][field] = val;
+        saveDataToFirestore();
+        renderCurrentTab();
+      }
+    }
+
+    function addOpenMatch(openKey) {
+      const cfg = OPEN_STATE_MAP[openKey];
+      if (!cfg) return;
+      const list = cfg.getMatches();
+      list.push({
+        id: list.length + 1,
+        category: "Đôi Nam Nữ",
+        a1: "",
+        a2: "",
+        scoreA: "",
+        scoreB: "",
+        b1: "",
+        b2: "",
+        customWin: 5,
+        customLose: -15
+      });
+      saveDataToFirestore();
+      renderCurrentTab();
+    }
+
+    function deleteOpenMatch(openKey, idx) {
+      const cfg = OPEN_STATE_MAP[openKey];
+      if (!cfg) return;
+      const list = cfg.getMatches();
+      if (list[idx] && confirm(`Bạn có chắc muốn xóa Trận ${idx + 1}?`)) {
+        list.splice(idx, 1);
+        list.forEach((m, i) => m.id = i + 1);
+        saveDataToFirestore();
+        renderCurrentTab();
+      }
+    }
+
+    function addOpenVdv(openKey, team) {
+      const cfg = OPEN_STATE_MAP[openKey];
+      if (!cfg) return;
+      const vdvName = prompt(`Nhập tên VĐV thêm vào Team ${team}:`);
+      if (vdvName && vdvName.trim() !== "") {
+        const name = vdvName.trim();
+        const teamA = cfg.getTeamA();
+        const teamB = cfg.getTeamB();
+        if (team === 'A') {
+          if (teamB.includes(name)) return alert("⚠️ VĐV này đã có trong Team B!");
+          if (!teamA.includes(name)) cfg.setTeamA([...teamA, name]);
+        } else {
+          if (teamA.includes(name)) return alert("⚠️ VĐV này đã có trong Team A!");
+          if (!teamB.includes(name)) cfg.setTeamB([...teamB, name]);
+        }
+        if (!vdvs.includes(name)) {
+          players.push({ id: players.length + 1, name: name, gender: "Nam" });
+          syncVdvsFromPlayers();
+        }
+        saveDataToFirestore();
+        renderCurrentTab();
+      }
+    }
+
+    function editOpenVdv(openKey, team, oldName) {
+      const cfg = OPEN_STATE_MAP[openKey];
+      if (!cfg) return;
+      const newName = prompt(`Sửa tên VĐV "${oldName}":`, oldName);
+      if (newName && newName.trim() !== "" && newName.trim() !== oldName) {
+        const trimmed = newName.trim();
+        if (team === 'A') {
+          const nextA = cfg.getTeamA().map(x => x === oldName ? trimmed : x);
+          cfg.setTeamA(nextA);
+        } else {
+          const nextB = cfg.getTeamB().map(x => x === oldName ? trimmed : x);
+          cfg.setTeamB(nextB);
+        }
+        cfg.getMatches().forEach(m => {
+          if (m.a1 === oldName) m.a1 = trimmed;
+          if (m.a2 === oldName) m.a2 = trimmed;
+          if (m.b1 === oldName) m.b1 = trimmed;
+          if (m.b2 === oldName) m.b2 = trimmed;
+        });
+        const pObj = players.find(p => p.name === oldName);
+        if (pObj) pObj.name = trimmed;
+        syncVdvsFromPlayers();
+        saveDataToFirestore();
+        renderCurrentTab();
+      }
+    }
+
+    function removeOpenVdv(openKey, team, name) {
+      const cfg = OPEN_STATE_MAP[openKey];
+      if (!cfg) return;
+      if (confirm(`Xóa VĐV ${name} khỏi Team ${team}?`)) {
+        if (team === 'A') cfg.setTeamA(cfg.getTeamA().filter(v => v !== name));
+        else cfg.setTeamB(cfg.getTeamB().filter(v => v !== name));
+        cfg.getMatches().forEach(m => {
+          if (m.a1 === name) m.a1 = "";
+          if (m.a2 === name) m.a2 = "";
+          if (m.b1 === name) m.b1 = "";
+          if (m.b2 === name) m.b2 = "";
+        });
+        saveDataToFirestore();
+        renderCurrentTab();
+      }
+    }
+
+    function moveOpenVdv(openKey, team, index, direction) {
+      const cfg = OPEN_STATE_MAP[openKey];
+      if (!cfg) return;
+      const list = (team === 'A' ? cfg.getTeamA() : cfg.getTeamB()).slice();
+      const targetIdx = index + direction;
+      if (targetIdx < 0 || targetIdx >= list.length) return;
+      const temp = list[index];
+      list[index] = list[targetIdx];
+      list[targetIdx] = temp;
+      if (team === 'A') cfg.setTeamA(list);
+      else cfg.setTeamB(list);
+      saveDataToFirestore();
+      renderCurrentTab();
+    }
+
+    function updateOpenField(openKey, idx, field, val) {
+      const cfg = OPEN_STATE_MAP[openKey];
+      if (!cfg) return;
+      const list = cfg.getMatches();
+      if (list[idx]) {
+        list[idx][field] = val;
+        saveDataToFirestore();
+        renderCurrentTab();
+      }
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-OPEN-FUNCS] ▲▲▲ */
+/* ▼▼▼ KHỐI [MINIGAME1-OPEN-TAB] ▼▼▼ BẮT ĐẦU */
+    function renderMiniGame1OpenTab(container, openKey) {
+      const cfg = OPEN_STATE_MAP[openKey];
+      if (!cfg) return;
+      ensureOpenMatches(openKey);
+
+      const teamA = cfg.getTeamA();
+      const teamB = cfg.getTeamB();
+      const keoMode = cfg.getKeo();
+      const paymentObj = cfg.getPayment();
+      const matchesList = cfg.getMatches();
+      const partPrefix = cfg.partPrefix;
+      const payPrefix = cfg.payPrefix;
+      const titleVal = titlesConfig[cfg.titleKey] || cfg.defaultLabel;
+
+      let winA = 0, winB = 0, scoreAAll = 0, scoreBAll = 0, playedCount = 0;
+
+      matchesList.forEach(m => {
+        let sA = parseInt(m.scoreA);
+        let sB = parseInt(m.scoreB);
+        if (!isNaN(sA) && !isNaN(sB)) {
+          playedCount++;
+          scoreAAll += sA;
+          scoreBAll += sB;
+          if (sA > sB) winA++;
+          else if (sB > sA) winB++;
+        }
+      });
+
+      const totalM = matchesList.length;
+      const isCompletedAll = (playedCount === totalM && totalM > 0);
+      let statusA = "", statusB = "";
+
+      if (winA > winB) {
+        statusA = isCompletedAll ? "🏆 THẮNG CHUNG CUỘC" : "🟢 TẠM DẪN TRƯỚC";
+        statusB = isCompletedAll ? "❌ THUA CHUNG CUỘC" : "🔴 TẠM BỊ DẪN";
+      } else if (winB > winA) {
+        statusB = isCompletedAll ? "🏆 THẮNG CHUNG CUỘC" : "🟢 TẠM DẪN TRƯỚC";
+        statusA = isCompletedAll ? "❌ THUA CHUNG CUỘC" : "🔴 TẠM BỊ DẪN";
+      } else {
+        statusA = isCompletedAll ? "🤝 HÒA CHUNG CUỘC" : "🤝 TẠM HÒA";
+        statusB = isCompletedAll ? "🤝 HÒA CHUNG CUỘC" : "🤝 TẠM HÒA";
+      }
+
+      const allOpenVdvs = Array.from(new Set([...teamA, ...teamB]));
+      const openStats = {};
+      allOpenVdvs.forEach(v => { openStats[v] = { played: 0, winK: 0, loseK: 0, total: 0 }; });
+
+      matchesList.forEach(m => {
+        let sA = parseInt(m.scoreA);
+        let sB = parseInt(m.scoreB);
+        let { winAmt, loseAmt } = getMiniKeoValues(keoMode, m);
+
+        if (!isNaN(sA) && !isNaN(sB)) {
+          let teamAPair = [m.a1, m.a2].filter(Boolean);
+          let teamBPair = [m.b1, m.b2].filter(Boolean);
+          let isHam = (sA === 0 || sB === 0);
+          let effWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
+          let effLose = isHam ? loseAmt * 2 : loseAmt;
+
+          if (sA > sB) {
+            teamAPair.forEach(v => { if (openStats[v]) { openStats[v].played++; openStats[v].winK += effWin; openStats[v].total += effWin; } });
+            teamBPair.forEach(v => { if (openStats[v]) { openStats[v].played++; openStats[v].loseK += effLose; openStats[v].total += effLose; } });
+          } else if (sB > sA) {
+            teamBPair.forEach(v => { if (openStats[v]) { openStats[v].played++; openStats[v].winK += effWin; openStats[v].total += effWin; } });
+            teamAPair.forEach(v => { if (openStats[v]) { openStats[v].played++; openStats[v].loseK += effLose; openStats[v].total += effLose; } });
+          }
+        }
+      });
+
+      let sumBringBack = 0, sumThucThu = 0, sumAmThucTe = 0;
+      let summaryRowsHtml = "";
+
+      allOpenVdvs.forEach(v => {
+        const st = openStats[v];
+        if (st && st.played > 0) {
+          const payKey = `${payPrefix}_${v}`;
+          const isPaid = paymentObj[payKey] || false;
+          const vIndex = vdvs.indexOf(v);
+          const vColor = vIndex !== -1 ? VDV_COLORS[vIndex % VDV_COLORS.length] : '#1e293b';
+
+          let bringBack = 0;
+          if (st.played >= 4 && st.total > 0) { bringBack = st.total; sumBringBack += bringBack; }
+          if (st.total < 0) { sumAmThucTe += st.total; if (isPaid) sumThucThu += Math.abs(st.total); }
+
+          let noteText = "";
+          if (st.total < 0) {
+            noteText = isPaid ? "Đã nộp" : "Chưa nộp";
+          } else if (st.total > 0) {
+            noteText = isPaid ? "Đã nhận" : "Chưa nhận quỹ";
+          }
+
+          const checkboxClass = isAdminVerified ? "checkbox-cell admin-active" : "checkbox-cell";
+
+          summaryRowsHtml += renderComponent(`minigame1.${partPrefix}-tr-1`, {
+            vColor, v, st_played: st.played,
+            if_st_winK_0: (st.winK > 0 ? `+${st.winK}` : ''),
+            if_st_loseK_0: (st.loseK < 0 ? st.loseK : ''),
+            if_bringBack_0: (bringBack > 0 ? `+${bringBack}` : ''),
+            if_st_total_0_class: (st.total < 0 ? 'number-neg' : (st.total > 0 ? 'number-pos' : 'number-zero')),
+            st_total: (st.total > 0 ? `+${st.total}` : st.total),
+            checkboxClass, if_isPaid: (isPaid ? 'checked' : ''), payKey,
+            if_isAdminVerified: (isAdminVerified ? '' : 'Cần đăng nhập Admin'), noteText
+          });
+        }
+      });
+
+      let btcThuVeCalculated = sumAmThucTe + sumBringBack;
+      let quyCon = sumThucThu - Math.abs(btcThuVeCalculated);
+
+      const changeKeoFnName = openKey === 'open1' ? 'changeOpen1KeoMode' : 'changeOpen2KeoMode';
+
+      let html = renderComponent(`minigame1.${partPrefix}`, {
+        titlesConfig_subOpen: titleVal,
+        playedCount, totalM, winA, scoreAAll,
+        diffClass_scoreAAll: ((scoreAAll - scoreBAll) > 0 ? 'number-pos' : ((scoreAAll - scoreBAll) < 0 ? 'number-neg' : 'number-zero')),
+        diffText_scoreAAll: ((scoreAAll - scoreBAll) > 0 ? `+${scoreAAll - scoreBAll}` : (scoreAAll - scoreBAll)),
+        statusA, winB, scoreBAll,
+        diffClass_scoreBAll: ((scoreBAll - scoreAAll) > 0 ? 'number-pos' : ((scoreBAll - scoreAAll) < 0 ? 'number-neg' : 'number-zero')),
+        diffText_scoreBAll: ((scoreBAll - scoreAAll) > 0 ? `+${scoreBAll - scoreAAll}` : (scoreBAll - scoreAAll)),
+        statusB,
+        teamA_length: teamA.length,
+        teamA_rows: teamA.map((v, index) => {
+          const idx = vdvs.indexOf(v);
+          const color = idx !== -1 ? VDV_COLORS[idx % VDV_COLORS.length] : '#15803d';
+          return renderComponent(`minigame1.${partPrefix}-div-1`, { color, index_plus1: (index + 1), v, index });
+        }).join(''),
+        teamB_length: teamB.length,
+        teamB_rows: teamB.map((v, index) => {
+          const idx = vdvs.indexOf(v);
+          const color = idx !== -1 ? VDV_COLORS[idx % VDV_COLORS.length] : '#0369a1';
+          return renderComponent(`minigame1.${partPrefix}-div-2`, { color, index_plus1: (index + 1), v, index });
+        }).join(''),
+        renderKeoSelectDropdown: renderKeoSelectDropdown(keoMode, changeKeoFnName),
+        freeKeoHeader: (keoMode === 'free' ? '<th style="width:100px;" class="th-money">MỆNH GIÁ</th>' : ''),
+        matches_rows: (teamA.length > 0 && teamB.length > 0 ? matchesList.map((m, idx) => {
+          let sA = parseInt(m.scoreA);
+          let sB = parseInt(m.scoreB);
+          let resText = "-";
+          let matchStatusHtml = renderComponent(`minigame1.${partPrefix}-span-5`);
+
+          if (!isNaN(sA) && !isNaN(sB)) {
+            matchStatusHtml = renderComponent(`minigame1.${partPrefix}-span-6`);
+            if (sA > sB) resText = "<span class='number-pos'>Đội A</span>";
+            else if (sB > sA) resText = "<span style='color:#0284c7; font-weight:bold;'>Đội B</span>";
+            else resText = "Hòa";
+          }
+
+          const colorA1 = m.a1 ? VDV_COLORS[vdvs.indexOf(m.a1) % VDV_COLORS.length] : "#334155";
+          const colorA2 = m.a2 ? VDV_COLORS[vdvs.indexOf(m.a2) % VDV_COLORS.length] : "#334155";
+          const colorB1 = m.b1 ? VDV_COLORS[vdvs.indexOf(m.b1) % VDV_COLORS.length] : "#334155";
+          const colorB2 = m.b2 ? VDV_COLORS[vdvs.indexOf(m.b2) % VDV_COLORS.length] : "#334155";
+
+          let customKeoCell = "";
+          if (keoMode === 'free') {
+            customKeoCell = renderComponent(`minigame1.${partPrefix}-td-1`, {
+              m_customWin_or_default: (m.customWin !== undefined ? m.customWin : 5), idx,
+              m_customLose_or_default: (m.customLose !== undefined ? m.customLose : -15)
+            });
+          }
+
+          return renderComponent(`minigame1.${partPrefix}-tr-2`, {
+            idx, m_id: m.id, m_category: m.category, colorA1,
+            generateVdvOptionsHtml_m_a1_teamA: generateVdvOptionsHtml(m.a1, teamA),
+            colorA2, generateVdvOptionsHtml_m_a2_teamA: generateVdvOptionsHtml(m.a2, teamA),
+            m_scoreA: (m.scoreA ?? ''), m_scoreB: (m.scoreB ?? ''), colorB1,
+            generateVdvOptionsHtml_m_b1_teamB: generateVdvOptionsHtml(m.b1, teamB),
+            colorB2, generateVdvOptionsHtml_m_b2_teamB: generateVdvOptionsHtml(m.b2, teamB),
+            customKeoCell, matchStatusHtml, resText
+          });
+        }).join('') : ''),
+        summaryRowsHtml,
+        sumBringBack: (sumBringBack > 0 ? `+${sumBringBack}` : sumBringBack),
+        btcThuVeCalculated: (btcThuVeCalculated > 0 ? `+${btcThuVeCalculated}` : btcThuVeCalculated),
+        sumThucThu,
+        quyCon: (quyCon > 0 ? `+${quyCon}` : quyCon)
+      });
+
+      container.innerHTML = colorizeHamText(html);
+    }
+
+    function changeOpen1KeoMode(mode) { changeOpenKeoMode('open1', mode); }
+    function changeOpen2KeoMode(mode) { changeOpenKeoMode('open2', mode); }
+    function renderMiniGame1Open1Tab(container) { renderMiniGame1OpenTab(container, 'open1'); }
+    function renderMiniGame1Open2Tab(container) { renderMiniGame1OpenTab(container, 'open2'); }
+/* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-OPEN-TAB] ▲▲▲ */

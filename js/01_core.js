@@ -52,38 +52,33 @@
       }
 
       const btnHtml = `
-        <button id="btnToggleCustomKeo" type="button" onclick="toggleCustomKeoFeature()"
-          title="Bật/tắt Bảng Kèo Tùy Chọn & Thống Kê Kèo Tùy Chọn"
-          class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition flex items-center gap-1.5 whitespace-nowrap bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100">
-          <i class="fa-solid fa-sliders"></i>
-          <span>Kèo Tùy Chọn</span>
-          <span id="badgeCustomKeoState" class="text-[10px] px-1.5 py-0.2 rounded bg-white/90 border border-indigo-200">TẮT</span>
-        </button>
+        <span id="component-nav-customkeo" style="display: inline-flex; align-items: center;">
+          <button id="btnToggleCustomKeo" type="button" onclick="toggleCustomKeoFeature()"
+            title="Bật/tắt Bảng Kèo Tùy Chọn & Thống Kê Kèo Tùy Chọn"
+            style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; border: 1px solid rgba(165, 180, 252, 0.45); background: rgba(79, 70, 229, 0.25); color: #e0e7ff; transition: all 0.15s ease; white-space: nowrap;">
+            <i class="fa-solid fa-sliders" style="font-size: 11px;"></i>
+            <span>Kèo Tùy Chọn</span>
+            <span id="badgeCustomKeoState" style="font-size: 10px; font-weight: 900; padding: 1px 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.16); color: #fde047;">TẮT</span>
+          </button>
+        </span>
       `;
 
       const explicitSlot = document.getElementById('component-nav-customkeo') || document.getElementById('headerCustomKeoSlot');
       if (explicitSlot) {
-        explicitSlot.innerHTML = btnHtml;
+        explicitSlot.outerHTML = btnHtml;
         if (typeof syncCustomKeoHeaderButtonUI === 'function') syncCustomKeoHeaderButtonUI();
         return;
       }
 
       const navCandidates = [
+        document.querySelector('.top-nav'),
         document.querySelector('header nav'),
-        document.querySelector('.navbar .nav-items, .navbar, header .flex, header')
+        document.querySelector('.header-section .top-nav'),
+        document.querySelector('.header-section')
       ];
       for (const host of navCandidates) {
         if (host) {
-          const wrap = document.createElement('div');
-          wrap.id = 'injectedCustomKeoNavBtn';
-          wrap.className = 'inline-flex items-center';
-          wrap.innerHTML = btnHtml;
-          const adminBtn = host.querySelector('#component-admin-button, [onclick*="Admin"]');
-          if (adminBtn && adminBtn.parentElement === host) {
-            host.insertBefore(wrap, adminBtn);
-          } else {
-            host.appendChild(wrap);
-          }
+          host.insertAdjacentHTML('beforeend', btnHtml);
           if (typeof syncCustomKeoHeaderButtonUI === 'function') syncCustomKeoHeaderButtonUI();
           break;
         }

@@ -505,7 +505,7 @@
       return stMap;
     }
 
-    /* ▼▼▼ HÀM TÍNH TỔNG BTC THU VỀ TẠI CỘT TỔNG (ÂM TRỪ DƯƠNG BỎ TÚI NẾU CÓ) & CHUYỂN VỀ BẢNG TỔNG HỢP CÁC NGÀY ▼▼▼ */
+    /* ▼▼▼ TÍNH TỔNG BTC THU VỀ TẠI CỘT TỔNG (ÂM TRỪ DƯƠNG BỎ TÚI NẾU CÓ) & CHUYỂN VỀ BẢNG TỔNG HỢP NGÀY KHI CHỌN "CÓ" ▼▼▼ */
     function computeBtcThuVeFromNegativeMinusBringBack(dateStr, matchesList, forceMode = null, fallbackMode = "default", includeAbsent = true, payPrefix = "") {
       const stMap = computeFilteredStats(matchesList, forceMode, fallbackMode);
       const uniqueVdvs = Array.from(new Set(vdvs));
@@ -515,7 +515,7 @@
       let sumThucThu = 0;
       let sumFine = 0;
       let quyDuChuaDuTieuChi = 0;
-      let negAfterBringBackSum = 0; // Tổng các giá trị âm tại cột TỔNG trừ đi giá trị dương tại cột BỎ TÚI nếu có
+      let negAfterBringBackSum = 0;
 
       uniqueVdvs.forEach((v) => {
         const st = stMap[v] || { played: 0, wincount: 0, losecount: 0, total: 0 };
@@ -526,18 +526,17 @@
           const isPaid = !!(paymentStatus && paymentStatus[payKey]);
 
           const fine = isAbsent ? fineMap[v] : 0;
-          const netTotal = st.total + fine; // Giá trị tại cột TỔNG
+          const netTotal = st.total + fine;
           sumFine += fine;
 
           let bringBack = 0;
           if (st.played >= 4 && netTotal > 0) {
-            bringBack = netTotal; // Giá trị dương bên cột BỎ TÚI
+            bringBack = netTotal;
             sumBringBack += bringBack;
           } else if (st.played < 4 && netTotal > 0) {
             quyDuChuaDuTieuChi += netTotal;
           }
 
-          // Nếu có giá trị âm tại cột TỔNG, trừ đi giá trị dương bên cột BỎ TÚI nếu có
           const adjustedNegTotal = netTotal < 0 ? Math.min(0, netTotal + bringBack) : 0;
           negAfterBringBackSum += Math.abs(adjustedNegTotal);
 
@@ -562,10 +561,33 @@
       };
     }
 
-    function syncBtcThuVeToDailySummary(dateStr, btcThuVeValue) {
+    function applyBtcNoteTransferToDailySummary(dateStr, isYes, btcThuVeValue) {
       if (!dateStr) return;
       const o = getDayStatusObj(dateStr, true);
-      o.btcThuVeTong = btcThuVeValue;
+      o.btcNoteAdminOption = isYes ? "YES" : "NO";
+      if (isYes) {
+        // Chỉ khi chọn "CÓ" mới chuyển giá trị này về bảng tổng hợp ngày
+        o.btcThuVeTong = btcThuVeValue;
+      } else {
+        // Nếu chọn "KHÔNG" thì không chuyển về bảng tổng hợp ngày
+        delete o.btcThuVeTong;
+      }
+    }
+
+    function handleBtcNoteAdminChange(dateStr, selectEl) {
+      if (!isAdminVerified) {
+        alert("🔒 Tính năng này đang bị khóa. Vui lòng nhập mật khẩu ở mục 'Mở Admin' hoặc bấm nút 'Đăng Nhập Admin' ở góc trên.");
+        renderCurrentTab();
+        return;
+      }
+      const isYes = selectEl && selectEl.value === "YES";
+      const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
+      const currentMode = dateKeoMode[dateStr] || "default";
+      const calc = computeBtcThuVeFromNegativeMinusBringBack(dateStr, matches, null, currentMode, true, "");
+
+      applyBtcNoteTransferToDailySummary(dateStr, isYes, calc.btcThuVeValue);
+      saveDataToFirestore();
+      renderCurrentTab();
     }
 
     /* ▼▼▼ HÀM DÙNG CHUNG DỰNG BẢNG TỔNG HỢP / THỐNG KÊ THEO ĐÚNG CẤU TRÚC BẢNG TỔNG HỢP NGÀY ▼▼▼ */
@@ -1051,7 +1073,7 @@
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-ABSENT] ▲▲▲ */
 
-/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Giữ nguyên nội dung cấu trúc hiển thị) ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày ▼▼▼ BẮT ĐẦU */
     function renderSingleDaySummaryTable(dateStr, matchesHtml, container) {
       const targetContainer = container || document.getElementById("tabContent");
       if (!targetContainer) return;
@@ -1070,8 +1092,16 @@
       );
       const { sumBringBack, sumThucThu, sumFine, quyDuChuaDuTieuChi, btcThuVeValue } = calc;
 
-      // Chuyển giá trị tổng BTC thu về sang bảng tổng hợp các ngày
-      syncBtcThuVeToDailySummary(dateStr, btcThuVeValue);
+      const pStatus = paymentStatus[dateStr];
+      const currentBtcAdminOption = (pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption) ? pStatus.btcNoteAdminOption : "NO";
+      const isYes = currentBtcAdminOption === "YES";
+
+      // Nếu đang chọn "CÓ" thì đồng bộ giá trị về bảng tổng hợp ngày; nếu chọn "KHÔNG" thì không chuyển
+      if (isYes) {
+        applyBtcNoteTransferToDailySummary(dateStr, true, btcThuVeValue);
+      } else {
+        applyBtcNoteTransferToDailySummary(dateStr, false, btcThuVeValue);
+      }
 
       const fineMap = getAbsentFineMap(dateStr);
       let summaryRowsHtml = "";
@@ -1150,10 +1180,6 @@
         }
       });
 
-      const pStatus = paymentStatus[dateStr];
-      const currentBtcAdminOption = (pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption) ? pStatus.btcNoteAdminOption : "NO";
-      const isYes = currentBtcAdminOption === "YES";
-
       let countOpts = ABSENT_COUNT_OPTIONS.slice();
       let countSelect = `
         <select onchange="setAbsentCount('${dJs}', this.value)" class="text-[10px] font-bold text-slate-800 bg-white border border-slate-300 rounded px-1.5 py-0.5">
@@ -1172,6 +1198,8 @@
         `;
       }).join('');
 
+      const transferredValue = isYes ? btcThuVeValue : 0;
+
       let summaryTableHtml = renderComponent('home.summary', {
         summaryRowsHtml,
         countSelect,
@@ -1185,7 +1213,7 @@
         selected_isYes: (isYes ? 'selected' : ''),
         selected_not_isYes: (!isYes ? 'selected' : ''),
         quyCon_color: quyDuChuaDuTieuChi > 0 ? '#059669' : '#64748b',
-        quyCon: `${btcThuVeValue}`,
+        quyCon: `${transferredValue}`,
         sumThucThu: `${sumThucThu}`
       });
 

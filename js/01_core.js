@@ -45,33 +45,6 @@
       }
     }
 
-    function ensureFreeKeoHeaderButton() {
-      let btn = document.getElementById('btnToggleFreeKeo');
-      if (!btn) {
-        const topNav = document.getElementById('mainTopNav') || document.querySelector('.top-nav');
-        if (topNav) {
-          btn = document.createElement('button');
-          btn.type = 'button';
-          btn.id = 'btnToggleFreeKeo';
-          btn.onclick = toggleFreeKeoMode;
-          topNav.appendChild(btn);
-        }
-      }
-      updateFreeKeoHeaderButton();
-    }
-
-    function updateFreeKeoHeaderButton() {
-      const btn = document.getElementById('btnToggleFreeKeo');
-      if (!btn) return;
-      if (showFreeKeoMode) {
-        btn.style.cssText = 'background:#f59e0b;color:#0f172a;border:1px solid #fbbf24;padding:6px 11px;border-radius:8px;font-size:12px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;box-shadow:0 2px 6px rgba(245,158,11,0.35);';
-        btn.innerHTML = `<i class="fa-solid fa-sliders"></i><span>Kèo tùy chọn: BẬT</span>`;
-      } else {
-        btn.style.cssText = 'background:#1e293b;color:#fde047;border:1px solid #475569;padding:6px 11px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;';
-        btn.innerHTML = `<i class="fa-solid fa-sliders"></i><span>Kèo tùy chọn: TẮT</span>`;
-      }
-    }
-
     function mountShell() {
       const navItems = [
         { key: 'pickthu', part: 'pickthu.nav' },
@@ -109,6 +82,20 @@
         } catch (e) {}
       }
 
+      // Đảm bảo nút Kèo tùy chọn luôn tồn tại trên thanh .top-nav kể cả khi shell dựng động
+      const topNavEl = document.querySelector('.top-nav');
+      if (topNavEl && !document.getElementById('btnToggleDayFreeKeo')) {
+        const btn = document.createElement('button');
+        btn.id = 'btnToggleDayFreeKeo';
+        btn.type = 'button';
+        btn.onclick = function () {
+          if (typeof toggleCurrentDayFreeKeo === 'function') toggleCurrentDayFreeKeo();
+        };
+        btn.style.cssText = 'display: none; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 800; border: 1px solid rgba(251, 191, 36, 0.55); background: rgba(30, 41, 59, 0.9); color: #fcd34d; cursor: pointer; white-space: nowrap; transition: all 0.16s ease;';
+        btn.innerHTML = '<i class="fa-solid fa-sliders"></i><span id="btnToggleDayFreeKeoLabel">Kèo tùy chọn: TẮT</span>';
+        topNavEl.appendChild(btn);
+      }
+
       try {
         const modals = (renderComponent('common.game-modal') || '') + (renderComponent('players.modal') || '');
         if (modals && !document.getElementById('injectedModals')) {
@@ -119,7 +106,9 @@
         }
       } catch (e) {}
 
-      ensureFreeKeoHeaderButton();
+      if (typeof updateFreeKeoHeaderButton === 'function') {
+        updateFreeKeoHeaderButton(currentTab);
+      }
     }
 /* ▲▲▲ KẾT THÚC KHỐI [CORE-COMPONENTS] ▲▲▲ */
 
@@ -137,23 +126,23 @@
     };
 
     let currentTab = "";
-    let showFreeKeoMode = false;
+
+    const SYSTEM_TABS = new Set([
+      "tonghop",
+      "players",
+      "minigame1",
+      "minigame1_sub1",
+      "minigame1_sub2",
+      "minigame2",
+      "minigame2_tour1",
+      "minigame2_tour2"
+    ]);
+
+    function isDayTabName(tab) {
+      return Boolean(tab) && !SYSTEM_TABS.has(tab);
+    }
 /* ▲▲▲ KẾT THÚC KHỐI [CORE-DATA] ▲▲▲ */
 /* ▼▼▼ KHỐI [CORE-NAV] · Điều hướng: đổi tiêu đề menu, mở/đóng menu, chuyển tab, router vẽ tab ▼▼▼ BẮT ĐẦU */
-    function toggleFreeKeoMode() {
-      showFreeKeoMode = !showFreeKeoMode;
-      ensureFreeKeoHeaderButton();
-      // Nếu đang ở tab khác thì chuyển về ngày hiện tại trên Home để thao tác ngay
-      if (
-        currentTab === "tonghop" ||
-        currentTab === "players" ||
-        String(currentTab || "").startsWith("minigame")
-      ) {
-        currentTab = getClosestOrCurrentDate(dates);
-      }
-      renderCurrentTab();
-    }
-
     function updateNavbarTitles() {
       if (document.getElementById("navLabelMini1")) document.getElementById("navLabelMini1").innerText = titlesConfig.navMini1;
       if (document.getElementById("subLabelMini1")) document.getElementById("subLabelMini1").innerText = titlesConfig.subMini1;
@@ -198,9 +187,13 @@
     }
 
     function renderCurrentTab() {
-      ensureFreeKeoHeaderButton();
       const content = document.getElementById("tabContent");
       if (!content) return;
+
+      if (typeof updateFreeKeoHeaderButton === 'function') {
+        updateFreeKeoHeaderButton(currentTab);
+      }
+
       if (currentTab === "tonghop") {
         renderTongHopTab(content);
       } else if (currentTab === "players") {
@@ -212,9 +205,9 @@
       } else if (currentTab === "minigame1_sub2") {
         renderMiniGame1Sub2Tab(content);
       } else if (currentTab === "minigame1_open1") {
-        renderMiniGame1Open1Tab(content);
+        renderMiniGame1Sub2Tab(content);
       } else if (currentTab === "minigame1_open2") {
-        renderMiniGame1Open2Tab(content);
+        renderMiniGame1Sub2Tab(content);
       } else if (currentTab === "minigame2") {
         renderMiniGame2Tab(content);
       } else if (currentTab === "minigame2_tour1") {

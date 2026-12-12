@@ -235,8 +235,46 @@
       saveDataToFirestore();
       renderCurrentTab();
     }
+
+    /* ▼▼▼ LỰA CHỌN "CÓ" / "KHÔNG" Ở DÒNG BTC THU VỀ ĐỘC LẬP CHO TỪNG BẢNG ▼▼▼ */
+    function getBtcTableOption(dateStr, tableKey) {
+      const pStatus = paymentStatus && paymentStatus[dateStr];
+      if (pStatus && typeof pStatus === 'object') {
+        if (pStatus.btcNoteOptions && Object.prototype.hasOwnProperty.call(pStatus.btcNoteOptions, tableKey)) {
+          return pStatus.btcNoteOptions[tableKey] === "YES" ? "YES" : "NO";
+        }
+        // Tương thích dữ liệu cũ riêng cho bảng thống kê ngày
+        if (tableKey === "day" && pStatus.btcNoteAdminOption) {
+          return pStatus.btcNoteAdminOption === "YES" ? "YES" : "NO";
+        }
+      }
+      return "NO";
+    }
+
+    function handleBtcTableOptionChange(dateStr, tableKey, selectEl) {
+      if (!isAdminVerified) {
+        alert("🔒 Tính năng này đang bị khóa. Vui lòng nhập mật khẩu ở mục 'Mở Admin' hoặc bấm nút 'Đăng Nhập Admin' ở góc trên.");
+        renderCurrentTab();
+        return;
+      }
+      const val = (selectEl && selectEl.value === "YES") ? "YES" : "NO";
+      const o = getDayStatusObj(dateStr, true);
+      if (!o.btcNoteOptions || typeof o.btcNoteOptions !== 'object') {
+        o.btcNoteOptions = {};
+      }
+      o.btcNoteOptions[tableKey] = val;
+      if (tableKey === "day") {
+        o.btcNoteAdminOption = val;
+      }
+      saveDataToFirestore();
+      renderCurrentTab();
+    }
+
+    function handleBtcNoteAdminChange(dateStr, selectEl) {
+      handleBtcTableOptionChange(dateStr, "day", selectEl);
+    }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-MATCH-OPS] ▲▲▲ */
-/* ▼▼▼ KHỐI [HOME-KEO-HELPERS] · Hàm hỗ trợ: danh sách VĐV màu + giá trị kèo + BTC thu về độc lập ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [HOME-KEO-HELPERS] · Hàm hỗ trợ: danh sách VĐV màu + giá trị kèo ▼▼▼ BẮT ĐẦU */
     function generateVdvOptionsHtml(selectedValue, filterList = null) {
       const listToRender = filterList || vdvs;
       return listToRender.map((v) => {
@@ -262,42 +300,6 @@
         if (isNaN(loseAmt)) loseAmt = -15;
       }
       return { winAmt, loseAmt };
-    }
-
-    function getBtcTableOption(dateStr, tableKey) {
-      const pStatus = paymentStatus && paymentStatus[dateStr];
-      if (pStatus && typeof pStatus === 'object') {
-        if (pStatus.btcNoteOptions && pStatus.btcNoteOptions[tableKey]) {
-          return pStatus.btcNoteOptions[tableKey] === 'YES' ? 'YES' : 'NO';
-        }
-        if (tableKey === 'day' && pStatus.btcNoteAdminOption) {
-          return pStatus.btcNoteAdminOption === 'YES' ? 'YES' : 'NO';
-        }
-      }
-      return 'NO';
-    }
-
-    function handleBtcTableOptionChange(dateStr, tableKey, selectEl) {
-      if (!isAdminVerified) {
-        alert("🔒 Tính năng này đang bị khóa. Vui lòng nhập mật khẩu ở mục 'Mở Admin' hoặc bấm nút 'Đăng Nhập Admin' ở góc trên.");
-        renderCurrentTab();
-        return;
-      }
-      const val = (selectEl && selectEl.value === 'YES') ? 'YES' : 'NO';
-      const o = getDayStatusObj(dateStr, true);
-      if (!o.btcNoteOptions || typeof o.btcNoteOptions !== 'object') {
-        o.btcNoteOptions = {};
-      }
-      o.btcNoteOptions[tableKey] = val;
-      if (tableKey === 'day') {
-        o.btcNoteAdminOption = val;
-      }
-      saveDataToFirestore();
-      renderCurrentTab();
-    }
-
-    function handleBtcNoteAdminChange(dateStr, selectEl) {
-      handleBtcTableOptionChange(dateStr, 'day', selectEl);
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-KEO-HELPERS] ▲▲▲ */
 /* ▼▼▼ KHỐI [HOME-DAYTAB] · Bảng Kèo Truyền Thống + Tổng Hợp Truyền Thống + Quản Lý Nghỉ + Kèo Tùy Chọn + Thống Kê Tùy Chọn ▼▼▼ BẮT ĐẦU */
@@ -485,17 +487,18 @@
       return stMap;
     }
 
-    function calculateSummaryMetrics(dateStr, matchesList, forceMode, fallbackMode, includeAbsent, payPrefix) {
+    /* ▼▼▼ TÍNH TOÁN CHUNG CHO MỖI BẢNG THỐNG KÊ ▼▼▼ */
+    function computeSummaryBlockMetrics(dateStr, matchesList, forceMode, fallbackMode, includeAbsent, payPrefix) {
       const stMap = computeFilteredStats(matchesList, forceMode, fallbackMode);
       const uniqueVdvs = Array.from(new Set(vdvs));
       const fineMap = includeAbsent ? getAbsentFineMap(dateStr) : {};
       const infoAbsent = includeAbsent ? getAbsentInfo(dateStr) : { count: 0, players: [], status: {} };
       const dJs = escAbsentJs(dateStr);
 
-      let sumBringBack = 0;
-      let sumThucThu = 0;
+      let sumBringBack = 0;   // Tổng giá trị dương ở cột BỎ TÚI
+      let rawNegTotalAbs = 0; // Tổng độ lớn các giá trị âm ở cột TỔNG
+      let sumThucThu = 0;     // Tổng thực thu đã tích ở cột THỰC
       let sumFine = 0;
-      let btcThuVeCalculated = 0;
       let quyDuChuaDuTieuChi = 0;
       let summaryRowsHtml = "";
 
@@ -504,7 +507,7 @@
         const isAbsent = includeAbsent && Object.prototype.hasOwnProperty.call(fineMap, v);
 
         if (st.played > 0 || isAbsent) {
-          const payKey = `${payPrefix}_${dateStr}_${v}`;
+          const payKey = payPrefix ? `${payPrefix}_${dateStr}_${v}` : `${dateStr}_${v}`;
           const isPaid = !!(paymentStatus && paymentStatus[payKey]);
           const vIndex = vdvs.indexOf(v);
           const vColor = vIndex !== -1 ? VDV_COLORS[vIndex % VDV_COLORS.length] : "#1e293b";
@@ -521,17 +524,12 @@
             quyDuChuaDuTieuChi += netTotal;
           }
 
-          // Chỉ tính tổng các giá trị âm tại cột TỔNG sau khi trừ đi giá trị dương (nếu có) tại cột BỎ TÚI
-          const netNegativeAfterBringBack = netTotal < 0 ? Math.min(0, netTotal + bringBack) : 0;
-          const absNegativeAfterBringBack = Math.abs(netNegativeAfterBringBack);
+          if (netTotal < 0) {
+            rawNegTotalAbs += Math.abs(netTotal);
+          }
 
           if (isPaid) {
-            if (netTotal < 0) {
-              btcThuVeCalculated += absNegativeAfterBringBack;
-              sumThucThu += absNegativeAfterBringBack;
-            } else if (netTotal > 0) {
-              sumThucThu -= netTotal;
-            }
+            sumThucThu += netTotal;
           }
 
           let noteText = "";
@@ -559,8 +557,8 @@
 
           let xinNghiCell = "-";
           if (isAbsent) {
-            const slotIdx = infoAbsent.players.indexOf(v);
-            const isUnexcused = (infoAbsent.status[v] !== 'excused');
+            let slotIdx = infoAbsent.players.indexOf(v);
+            let isUnexcused = (infoAbsent.status[v] !== 'excused');
             xinNghiCell = `
               <select onchange="setAbsentStatus('${dJs}', ${slotIdx}, this.value)" class="text-[9.5px] font-extrabold rounded border border-slate-300 px-0.5 py-0.5 bg-white text-center w-full" style="color: ${isUnexcused ? '#dc2626' : '#16a34a'};">
                 <option value="unexcused" ${isUnexcused ? 'selected' : ''}>-30k</option>
@@ -589,6 +587,10 @@
       if (!summaryRowsHtml) {
         summaryRowsHtml = `<tr><td colspan="9" class="py-2.5 px-2 text-center text-slate-400 italic text-[11px]">Chưa có dữ liệu thống kê.</td></tr>`;
       }
+
+      // Chỉ tính tổng các giá trị âm tại cột TỔNG sau khi trừ đi giá trị dương (nếu có) tại cột BỎ TÚI
+      const netNegativeAfterBringBack = Math.max(0, rawNegTotalAbs - sumBringBack);
+      const btcThuVeCalculated = netNegativeAfterBringBack > 0 ? -netNegativeAfterBringBack : 0;
 
       return {
         summaryRowsHtml,
@@ -627,7 +629,7 @@
         sumFine,
         btcThuVeCalculated,
         quyDuChuaDuTieuChi
-      } = calculateSummaryMetrics(dateStr, matchesList, forceMode, fallbackMode, includeAbsent, payPrefix);
+      } = computeSummaryBlockMetrics(dateStr, matchesList, forceMode, fallbackMode, includeAbsent, payPrefix);
 
       const isYes = getBtcTableOption(dateStr, btcTableKey) === "YES";
 
@@ -658,6 +660,7 @@
       const sumFineValue = sumFine !== 0 ? `${sumFine}k` : '0k';
       const quyConColor = quyDuChuaDuTieuChi > 0 ? '#059669' : '#64748b';
       const quyConVal = quyDuChuaDuTieuChi > 0 ? `${quyDuChuaDuTieuChi}` : '0';
+      const btcThuVeColor = btcThuVeCalculated < 0 ? '#dc2626' : '#1e293b';
       const isYesColor = isYes ? '#16a34a' : '#dc2626';
 
       return `
@@ -709,7 +712,7 @@
             </div>
             <div class="col-span-1 text-center text-slate-400">-</div>
             <div class="col-span-1 text-center text-slate-400">-</div>
-            <div class="col-span-1 text-center text-slate-800">${btcThuVeCalculated}</div>
+            <div class="col-span-1 text-center" style="color:${btcThuVeColor};">${btcThuVeCalculated}</div>
             <div class="col-span-1 text-center" style="color:${sumFineColor};">${sumFineValue}</div>
             <div class="col-span-1 text-center" style="color:${quyConColor};">${quyConVal}</div>
             <div class="col-span-2 flex items-center justify-end gap-1">
@@ -774,7 +777,7 @@
           <div class="px-3 py-2 bg-gradient-to-r from-indigo-900 to-blue-800 text-white flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1.5">
               <i class="fa-solid fa-sliders text-amber-300 text-xs"></i>
-              <span class="font-extrabold text-xs sm:text-sm tracking-tight">KÈO TÙY CHỌN · {{dateStr}}</span>
+              <span class="font-extrabold text-xs sm:text-sm tracking-tight">KÈO TÙY CHỌN · ${dateStr}</span>
             </div>
             <button type="button" onclick="addFreeMatch('${escAbsentJs(dateStr)}')" class="bg-amber-400 hover:bg-amber-500 text-slate-900 text-[11px] font-extrabold px-2.5 py-1 rounded-md flex items-center gap-1">
               <i class="fa-solid fa-plus text-[10px]"></i>
@@ -803,12 +806,12 @@
           <!-- BẢNG THỐNG KÊ KÈO TÙY CHỌN ĐỒNG BỘ CẤU TRÚC BẢNG TỔNG HỢP NGÀY -->
           ${statsBlockHtml}
         </div>
-      `.replace(/\{\{\{dateStr\}\}\}/g, dateStr).replace(/\{\{dateStr\}\}/g, dateStr);
+      `;
     }
 
     function renderSingleDayTab(container, dateStr) {
       ensureMatchRowStyles();
-      updateFreeKeoHeaderButton();
+      ensureFreeKeoHeaderButton();
 
       const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
       const normalMode = dateKeoMode[dateStr] || "default";
@@ -858,6 +861,7 @@
       html += `</div>`;
       html = reorderNormalTableColumnsToSideBySide(html);
 
+      // Chỉ hiển thị bảng kèo tùy chọn & thống kê kèo tùy chọn khi bật nút trên thanh tiêu đề
       if (showFreeKeoMode) {
         html += buildFreeMatchTableHtml(dateStr, freeRowsWithIdx);
       }
@@ -1014,7 +1018,7 @@
         sumFine,
         btcThuVeCalculated,
         quyDuChuaDuTieuChi
-      } = calculateSummaryMetrics(dateStr, matches, null, currentMode, true, "");
+      } = computeSummaryBlockMetrics(dateStr, matches, null, currentMode, true, "");
 
       const isYes = getBtcTableOption(dateStr, "day") === "YES";
 
@@ -1052,11 +1056,6 @@
         quyCon: quyDuChuaDuTieuChi > 0 ? `${quyDuChuaDuTieuChi}` : '0',
         sumThucThu: `${sumThucThu}`
       });
-
-      summaryTableHtml = summaryTableHtml.replace(
-        /handleBtcNoteAdminChange\(/g,
-        "handleBtcTableOptionChange('" + dJs + "', 'day', this); void("
-      );
 
       targetContainer.innerHTML = colorizeHamText((matchesHtml || "") + (summaryTableHtml || ""));
     }

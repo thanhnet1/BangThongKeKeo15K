@@ -45,6 +45,33 @@
       }
     }
 
+    function ensureFreeKeoHeaderButton() {
+      let btn = document.getElementById('btnToggleFreeKeo');
+      if (!btn) {
+        const topNav = document.getElementById('mainTopNav') || document.querySelector('.top-nav');
+        if (topNav) {
+          btn = document.createElement('button');
+          btn.type = 'button';
+          btn.id = 'btnToggleFreeKeo';
+          btn.onclick = toggleFreeKeoMode;
+          topNav.appendChild(btn);
+        }
+      }
+      updateFreeKeoHeaderButton();
+    }
+
+    function updateFreeKeoHeaderButton() {
+      const btn = document.getElementById('btnToggleFreeKeo');
+      if (!btn) return;
+      if (showFreeKeoMode) {
+        btn.style.cssText = 'background:#f59e0b;color:#0f172a;border:1px solid #fbbf24;padding:6px 11px;border-radius:8px;font-size:12px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;box-shadow:0 2px 6px rgba(245,158,11,0.35);';
+        btn.innerHTML = `<i class="fa-solid fa-sliders"></i><span>Kèo tùy chọn: BẬT</span>`;
+      } else {
+        btn.style.cssText = 'background:#1e293b;color:#fde047;border:1px solid #475569;padding:6px 11px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;';
+        btn.innerHTML = `<i class="fa-solid fa-sliders"></i><span>Kèo tùy chọn: TẮT</span>`;
+      }
+    }
+
     function mountShell() {
       const navItems = [
         { key: 'pickthu', part: 'pickthu.nav' },
@@ -65,24 +92,6 @@
           }
         }
       });
-
-      const freeKeoSlot = document.getElementById('component-free-keo-button');
-      const headerTarget =
-        freeKeoSlot ||
-        document.getElementById('headerActions') ||
-        document.getElementById('topBarRight') ||
-        document.querySelector('.header-top > div:last-child') ||
-        document.querySelector('header .flex:last-child') ||
-        document.querySelector('header');
-
-      if (headerTarget && !document.getElementById('btnToggleFreeKeo')) {
-        const btn = document.createElement('button');
-        btn.id = 'btnToggleFreeKeo';
-        btn.type = 'button';
-        btn.onclick = toggleFreeKeoMode;
-        headerTarget.appendChild(btn);
-      }
-      updateFreeKeoHeaderButton();
 
       const adminBtnContainer = document.getElementById('component-admin-button');
       if (adminBtnContainer) {
@@ -109,11 +118,13 @@
           document.body.appendChild(wrapper);
         }
       } catch (e) {}
+
+      ensureFreeKeoHeaderButton();
     }
 /* ▲▲▲ KẾT THÚC KHỐI [CORE-COMPONENTS] ▲▲▲ */
 
 /* ████████████████ MODULE CORE · LÕI HỆ THỐNG ████████████████ */
-/* ▼▼▼ KHỐI [CORE-DATA] · Dữ liệu lõi: tiêu đề menu, tab hiện tại, bật/tắt kèo tùy chọn ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [CORE-DATA] · Dữ liệu lõi: tiêu đề menu, tab hiện tại ▼▼▼ BẮT ĐẦU */
     let titlesConfig = {
       navMini1: "MINI GAME 1",
       subMini1: "Lịch Thi Đấu Team A & B",
@@ -129,21 +140,17 @@
     let showFreeKeoMode = false;
 /* ▲▲▲ KẾT THÚC KHỐI [CORE-DATA] ▲▲▲ */
 /* ▼▼▼ KHỐI [CORE-NAV] · Điều hướng: đổi tiêu đề menu, mở/đóng menu, chuyển tab, router vẽ tab ▼▼▼ BẮT ĐẦU */
-    function updateFreeKeoHeaderButton() {
-      const btn = document.getElementById("btnToggleFreeKeo");
-      if (!btn) return;
-      if (showFreeKeoMode) {
-        btn.className = "px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-amber-400 text-slate-900 border border-amber-500 shadow-sm flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap";
-        btn.innerHTML = `<i class="fa-solid fa-sliders"></i><span>Kèo tùy chọn: ĐANG BẬT</span>`;
-      } else {
-        btn.className = "px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-600 shadow-sm flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap";
-        btn.innerHTML = `<i class="fa-solid fa-sliders"></i><span>Kèo tùy chọn</span>`;
-      }
-    }
-
     function toggleFreeKeoMode() {
       showFreeKeoMode = !showFreeKeoMode;
-      updateFreeKeoHeaderButton();
+      ensureFreeKeoHeaderButton();
+      // Nếu đang ở tab khác thì chuyển về ngày hiện tại trên Home để thao tác ngay
+      if (
+        currentTab === "tonghop" ||
+        currentTab === "players" ||
+        String(currentTab || "").startsWith("minigame")
+      ) {
+        currentTab = getClosestOrCurrentDate(dates);
+      }
       renderCurrentTab();
     }
 
@@ -191,6 +198,7 @@
     }
 
     function renderCurrentTab() {
+      ensureFreeKeoHeaderButton();
       const content = document.getElementById("tabContent");
       if (!content) return;
       if (currentTab === "tonghop") {
@@ -212,7 +220,6 @@
       } else {
         renderSingleDayTab(content, currentTab);
       }
-      updateFreeKeoHeaderButton();
       updateAdminUIState();
       updateNavbarTitles();
     }

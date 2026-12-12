@@ -19,13 +19,16 @@
 
   <!-- Hàng dưới: Thanh điều hướng các nút được căn chỉnh thẳng hàng, không bị lộn xộn -->
   <div class="top-nav" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 8px; position: relative;">
-    <div class="nav-item">
-      <button id="btnToggleFreeKeoHome" type="button" class="nav-btn keo-free-toggle" onclick="toggleFreeKeoFeatureOnHome()">
-        <i class="fa-solid fa-sliders"></i>
-        <span id="labelToggleFreeKeoHome">Kèo tùy chọn: TẮT</span>
-      </button>
-    </div>
     {{nav}}
+    <span id="component-nav-customkeo" style="display: inline-flex; align-items: center;">
+      <button id="btnToggleCustomKeo" type="button" onclick="toggleCustomKeoFeature()"
+        title="Bật/tắt Bảng Kèo Tùy Chọn & Thống Kê Kèo Tùy Chọn"
+        style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; border: 1px solid rgba(165, 180, 252, 0.45); background: rgba(79, 70, 229, 0.25); color: #e0e7ff; transition: all 0.15s ease; white-space: nowrap;">
+        <i class="fa-solid fa-sliders" style="font-size: 11px;"></i>
+        <span>Kèo Tùy Chọn</span>
+        <span id="badgeCustomKeoState" style="font-size: 10px; font-weight: 900; padding: 1px 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.16); color: #fde047;">TẮT</span>
+      </button>
+    </span>
   </div>
 
 </div>

@@ -241,6 +241,7 @@
 
     function changeKeoMode(dateStr, mode) {
       dateKeoMode[dateStr] = mode || 'default';
+      recalculateAndSyncDailySummaryTransfer(dateStr);
       saveDataToFirestore();
       renderCurrentTab();
     }
@@ -257,6 +258,7 @@
         c1_p1: "", c1_p2: "", c2_p1: "", c2_p2: "", score1: "", score2: "", customWin: 5, customLose: -15
       });
       reindexDayMatches(dateStr);
+      recalculateAndSyncDailySummaryTransfer(dateStr);
       saveDataToFirestore();
       renderCurrentTab();
     }
@@ -270,6 +272,7 @@
       const o = getDayStatusObj(dateStr, true);
       o.showFreeKeo = true;
       reindexDayMatches(dateStr);
+      recalculateAndSyncDailySummaryTransfer(dateStr);
       saveDataToFirestore();
       renderCurrentTab();
     }
@@ -279,6 +282,7 @@
         if (confirm(`Bạn có chắc muốn xóa Trận ${matchIndex + 1}?`)) {
           matchesData[dateStr].splice(matchIndex, 1);
           reindexDayMatches(dateStr);
+          recalculateAndSyncDailySummaryTransfer(dateStr);
           saveDataToFirestore();
           renderCurrentTab();
         }
@@ -296,16 +300,22 @@
         value = (t === '') ? '' : String(parseInt(t, 10));
       }
       matchesData[dateStr][matchIndex][field] = value;
+      recalculateAndSyncDailySummaryTransfer(dateStr);
       saveDataToFirestore();
       renderCurrentTab();
     }
 
     function togglePayment(payKey) {
-      if (!isAdminVerified && !adminVerified) {
+      if (!isAdminVerified) {
         alert("🔒 Tính năng này đang bị khóa. Vui lòng nhập mật khẩu ở mục 'Mở Admin' hoặc bấm nút 'Đăng Nhập Admin' ở góc trên.");
         return;
       }
       paymentStatus[payKey] = !paymentStatus[payKey];
+      const parts = String(payKey || '').split('_');
+      const maybeDate = parts.length >= 2 ? parts[parts.length - 2] : '';
+      if (maybeDate && dates.includes(maybeDate)) {
+        recalculateAndSyncDailySummaryTransfer(maybeDate);
+      }
       saveDataToFirestore();
       renderCurrentTab();
     }
@@ -624,11 +634,6 @@
       };
     }
 
-    function computeBtcThuVeFromNegativeMinusBringBack(dateStr, matchesList, forceMode = null, fallbackMode = "default", includeAbsent = true, payPrefix = "") {
-      const stMap = computeFilteredStats(matchesList, forceMode, fallbackMode);
-      return computeStatsSummaryCalc(dateStr, stMap, includeAbsent, payPrefix);
-    }
-
     function recalculateAndSyncDailySummaryTransfer(dateStr) {
       if (!dateStr) return 0;
       const o = getDayStatusObj(dateStr, true);
@@ -673,7 +678,7 @@
     }
 
     function handleTableBtcYesNoChange(dateStr, tableKey, selectEl) {
-      if (!isAdminVerified && !adminVerified) {
+      if (!isAdminVerified) {
         alert("🔒 Tính năng này đang bị khóa. Vui lòng nhập mật khẩu ở mục 'Mở Admin' hoặc bấm nút 'Đăng Nhập Admin' ở góc trên.");
         renderCurrentTab();
         return;
@@ -808,7 +813,7 @@
             `;
           }
 
-          const checkboxClass = (isAdminVerified || adminVerified) ? "checkbox-cell admin-active" : "checkbox-cell";
+          const checkboxClass = isAdminVerified ? "checkbox-cell admin-active" : "checkbox-cell";
 
           summaryRowsHtml += renderComponent('home.summary-tr-1', {
             vColor, v,
@@ -820,7 +825,7 @@
             st_total: `${netTotal}`,
             xinNghiCell,
             checkboxClass, if_isPaid: (isPaid ? 'checked' : ''), payKey,
-            if_isAdminVerified: ((isAdminVerified || adminVerified) ? '' : 'Cần đăng nhập Admin'), noteText, noteStyle, noteClass
+            if_isAdminVerified: (isAdminVerified ? '' : 'Cần đăng nhập Admin'), noteText, noteStyle, noteClass
           });
         }
       });
@@ -859,7 +864,6 @@
       `;
     }
 
-    /* ▼▼▼ HÀM DÙNG CHUNG DỰNG BẢNG TỔNG HỢP / THỐNG KÊ THEO ĐÚNG CẤU TRÚC BẢNG TỔNG HỢP NGÀY ▼▼▼ */
     function buildDailyStyleSummaryBlockHtml(options) {
       const {
         dateStr,
@@ -1025,6 +1029,7 @@
     function renderSingleDayTab(container, dateStr) {
       ensureMatchRowStyles();
       updateFreeKeoHeaderButton(dateStr);
+      recalculateAndSyncDailySummaryTransfer(dateStr);
 
       const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
       const normalMode = dateKeoMode[dateStr] || "default";
@@ -1126,7 +1131,8 @@
       return map;
     }
 
-    function persistAbsentChange() {
+    function persistAbsentChange(dateStr = null) {
+      if (dateStr) recalculateAndSyncDailySummaryTransfer(dateStr);
       saveDataToFirestore();
       renderCurrentTab();
     }
@@ -1142,7 +1148,7 @@
       const status = o.absentStatusMap || {};
       Object.keys(status).forEach(k => { if (!playersList.includes(k)) delete status[k]; });
       o.absentStatusMap = status;
-      persistAbsentChange();
+      persistAbsentChange(dateStr);
     }
 
     function setAbsentPlayerSlot(dateStr, slotIdx, name) {
@@ -1163,7 +1169,7 @@
       if (oldName && oldName !== name && !playersList.includes(oldName)) delete status[oldName];
       if (name && !status[name]) status[name] = 'unexcused';
       o.absentStatusMap = status;
-      persistAbsentChange();
+      persistAbsentChange(dateStr);
     }
 
     function setAbsentStatus(dateStr, slotIdx, statusValue) {
@@ -1174,7 +1180,7 @@
       if (playerName) {
         o.absentStatusMap[playerName] = (statusValue === 'excused') ? 'excused' : 'unexcused';
       }
-      persistAbsentChange();
+      persistAbsentChange(dateStr);
     }
 
     function buildAbsentSelectorRow(dateStr, colspan) {

@@ -1,224 +1,445 @@
 // ==========================================================================
-// MODULE 01: CORE (Nạp Component HTML, Dữ liệu lõi & Điều hướng Tab)
+// MODULE 01: CORE (Biến toàn cục, Khởi tạo, Điều hướng tab, Admin, Lưu/Tải dữ liệu)
 // ==========================================================================
-/* ████████████████ MODULE CORE · NẠP COMPONENT HTML ████████████████ */
-/* ▼▼▼ KHỐI [CORE-COMPONENTS] · Nạp & ghép các component (components/*.html) ▼▼▼ BẮT ĐẦU */
-    const COMPONENT_FILES = ['header', 'admin', 'autobackup', 'home', 'players', 'pickthu', 'setting', 'tonghop', 'minigame1', 'minigame2', 'common'];
-    const COMPONENT_PARTS = {};
+/* ████████████████ MODULE CORE · CORE (HỆ THỐNG & DỮ LIỆU CHUNG) ████████████████ */
+/* ▼▼▼ KHỐI [CORE-GLOBALS] · Biến toàn cục hệ thống, pickthu, admin, tonghop, autobackup, Modal ▼▼▼ BẮT ĐẦU */
+    let currentTab = "tonghop";
+    let pickthuList = [];
+    let vdvs = pickthuList;
+    let adminVerified = false;
+    let isAdminVerified = false;
+    let pendingAdminAction = null;
 
-    async function loadComponents() {
-      await Promise.all(COMPONENT_FILES.map(async (name) => {
-        const res = await fetch('components/' + name + '.html', { cache: 'no-cache' });
-        if (!res.ok) throw new Error('Không tải được components/' + name + '.html (HTTP ' + res.status + ')');
-        const text = (await res.text()).replace(/\r\n/g, '\n');
-        const re = /<!-- \[PART: ([\w.\-]+)\] -->\n([\s\S]*?)\n<!-- \[\/PART\] -->/g;
-        let m;
-        while ((m = re.exec(text)) !== null) {
-          const partName = m[1].indexOf(name + '.') === 0 ? m[1].slice(name.length + 1) : m[1];
-          COMPONENT_PARTS[name + '.' + partName] = m[2];
-        }
-      }));
-    }
+    const PICKTHU_COLORS = [
+      "#e11d48", "#2563eb", "#059669", "#d97706", "#7c3aed",
+      "#db2777", "#0891b2", "#4f46e5", "#65a30d", "#dc2626",
+      "#0284c7", "#9333ea", "#ea580c", "#16a34a", "#c026d3", "#0d9488"
+    ];
+    const VDV_COLORS = PICKTHU_COLORS;
 
-    function renderComponent(key, slots) {
-      const tpl = COMPONENT_PARTS[key];
-      if (tpl === undefined) {
-        console.debug('Bỏ qua component chưa định nghĩa: ' + key);
-        return '';
-      }
-      return tpl.replace(/\{\{\{(\w+)\}\}\}|\{\{(\w+)\}\}/g, (match, tripleName, doubleName) => {
-        const slotName = tripleName || doubleName;
-        return (slots && Object.prototype.hasOwnProperty.call(slots, slotName)) ? String(slots[slotName]) : match;
-      });
-    }
-
-    function formatMoneyOrScore(val) {
-      const num = parseFloat(val);
-      if (isNaN(num) || val === "" || val === null || val === undefined) return val || "";
-      const formattedNum = Number(num).toLocaleString('vi-VN');
-      if (num > 0) {
-        return `<span class="number-pos">+${formattedNum}</span>`;
-      } else if (num < 0) {
-        return `<span class="number-neg">${formattedNum}</span>`;
-      } else {
-        return `<span class="number-zero">0</span>`;
-      }
-    }
-
-    function mountShell() {
-      const navItems = [
-        { key: 'pickthu', part: 'pickthu.nav' },
-        { key: 'tonghop', part: 'tonghop.nav' },
-        { key: 'minigame1', part: 'minigame1.nav' },
-        { key: 'minigame2', part: 'minigame2.nav' },
-        { key: 'setting', part: 'setting.nav' }
-      ];
-
-      navItems.forEach(item => {
-        const targetContainer = document.getElementById(`component-nav-${item.key}`);
-        if (targetContainer) {
-          try {
-            const rendered = renderComponent(item.part);
-            if (rendered) targetContainer.innerHTML = rendered;
-          } catch (e) {
-            console.debug(`Bỏ qua component nav: ${item.key}`);
-          }
-        }
-      });
-
-      const adminBtnContainer = document.getElementById('component-admin-button');
-      if (adminBtnContainer) {
-        try {
-          const adminHtml = renderComponent('admin.button');
-          if (adminHtml) adminBtnContainer.innerHTML = adminHtml;
-        } catch (e) {}
-      }
-
-      const cloudStatusContainer = document.getElementById('cloudStatus');
-      if (cloudStatusContainer && !cloudStatusContainer.innerHTML.trim()) {
-        try {
-          const cloudHtml = renderComponent('autobackup.status');
-          if (cloudHtml) cloudStatusContainer.outerHTML = cloudHtml;
-        } catch (e) {}
-      }
-
-      // Đảm bảo nút Kèo tùy chọn luôn tồn tại trên thanh .top-nav kể cả khi shell dựng động
-      const topNavEl = document.querySelector('.top-nav');
-      if (topNavEl && !document.getElementById('btnToggleDayFreeKeo')) {
-        const btn = document.createElement('button');
-        btn.id = 'btnToggleDayFreeKeo';
-        btn.type = 'button';
-        btn.onclick = function () {
-          if (typeof toggleCurrentDayFreeKeo === 'function') toggleCurrentDayFreeKeo();
-        };
-        btn.style.cssText = 'display: none; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 800; border: 1px solid rgba(251, 191, 36, 0.55); background: rgba(30, 41, 59, 0.9); color: #fcd34d; cursor: pointer; white-space: nowrap; transition: all 0.16s ease;';
-        btn.innerHTML = '<i class="fa-solid fa-sliders"></i><span id="btnToggleDayFreeKeoLabel">Kèo tùy chọn: TẮT</span>';
-        topNavEl.appendChild(btn);
-      }
-
-      try {
-        const modals = (renderComponent('common.game-modal') || '') + (renderComponent('players.modal') || '');
-        if (modals && !document.getElementById('injectedModals')) {
-          const wrapper = document.createElement('div');
-          wrapper.id = 'injectedModals';
-          wrapper.innerHTML = modals;
-          document.body.appendChild(wrapper);
-        }
-      } catch (e) {}
-
-      if (typeof updateFreeKeoHeaderButton === 'function') {
-        updateFreeKeoHeaderButton(currentTab);
-      }
-    }
-/* ▲▲▲ KẾT THÚC KHỐI [CORE-COMPONENTS] ▲▲▲ */
-
-/* ████████████████ MODULE CORE · LÕI HỆ THỐNG ████████████████ */
-/* ▼▼▼ KHỐI [CORE-DATA] · Dữ liệu lõi: tiêu đề menu, tab hiện tại ▼▼▼ BẮT ĐẦU */
-    let titlesConfig = {
-      navMini1: "MINI GAME 1",
-      subMini1: "Lịch Thi Đấu Team A & B",
-      subSub1: "Minigame 20/10",
-      subSub2: "Minigame 20/10 - 17 Trận",
-      navMini2: "GIẢI ĐẤU MINI GAME 2",
-      subMini2: "Giải Đấu Mini Game 2 (Chia Bảng A & B)",
-      subTour1: "Giải Đấu Bổ Sung 1 (Nội Dung Khác)",
-      subTour2: "Giải Đấu Bổ Sung 2 (Nội Dung Khác)"
+    let allMinigames = {
+      minigame1: null,
+      minigame2: null,
+      minigame2010: null
     };
 
-    let currentTab = "";
+    let miniGameState = {
+      currentPage: 'intro',
+      selectedGroupKey: null,
+      selectedMatchId: null,
+      scoreFilter: 'all',
+      bracketFilter: 'all',
+      knockoutFilter: 'all',
+      isAdmin: false,
+      adminCode: '',
+      players: [],
+      knockoutStage: []
+    };
 
-    const SYSTEM_TABS = new Set([
-      "tonghop",
-      "players",
-      "minigame1",
-      "minigame1_sub1",
-      "minigame1_sub2",
-      "minigame2",
-      "minigame2_tour1",
-      "minigame2_tour2"
-    ]);
+    let miniGameState2 = {
+      currentPage: 'intro',
+      selectedGroupKey: null,
+      selectedMatchId: null,
+      scoreFilter: 'all',
+      bracketFilter: 'all',
+      knockoutFilter: 'all',
+      isAdmin: false,
+      adminCode: '',
+      players: [],
+      knockoutStage: []
+    };
 
-    function isDayTabName(tab) {
-      return Boolean(tab) && !SYSTEM_TABS.has(tab);
+    let miniGameState2010 = {
+      currentPage: 'intro',
+      selectedGroupKey: null,
+      selectedMatchId: null,
+      scoreFilter: 'all',
+      bracketFilter: 'all',
+      knockoutFilter: 'all',
+      isAdmin: false,
+      adminCode: '',
+      players: [],
+      knockoutStage: []
+    };
+
+    let isAddingNewMiniGame = false;
+    let currentViewMiniGameId = 'minigame1';
+    let lastSelectedMiniGame = 'minigame1';
+
+    const CORE_LOCAL_STORAGE_KEY = "CMTD_PICKLEBALL_STATE_V1";
+    const CORE_AUTOBACKUP_STORAGE_KEY = "CMTD_PICKLEBALL_AUTOBACKUP_V1";
+    const CORE_AUTOBACKUP_INTERVAL_MS = 5 * 60 * 1000;
+    let autobackupTimerId = null;
+/* ▲▲▲ KẾT THÚC KHỐI [CORE-GLOBALS] ▲▲▲ */
+/* ▼▼▼ KHỐI [CORE-TONGHOP-BTC] · Đọc giá trị BTC thu về chuyển sang bảng tonghop theo trạng thái CÓ/KHÔNG ▼▼▼ BẮT ĐẦU */
+    function readYesNoForTongHop(dateStr, tableKey) {
+      if (!dateStr || typeof paymentStatus !== 'object' || !paymentStatus) return "NO";
+      const flatKey = `btc_yesno_${dateStr}_${tableKey}`;
+      if (Object.prototype.hasOwnProperty.call(paymentStatus, flatKey)) {
+        return paymentStatus[flatKey] === "YES" ? "YES" : "NO";
+      }
+      const o = paymentStatus[dateStr];
+      if (o && typeof o === 'object' && o.btcYesNoByTable && typeof o.btcYesNoByTable[tableKey] === 'string') {
+        return o.btcYesNoByTable[tableKey] === "YES" ? "YES" : "NO";
+      }
+      if (tableKey === "day_main" && o && typeof o === 'object' && typeof o.btcNoteAdminOption === 'string') {
+        return o.btcNoteAdminOption === "YES" ? "YES" : "NO";
+      }
+      return "NO";
     }
-/* ▲▲▲ KẾT THÚC KHỐI [CORE-DATA] ▲▲▲ */
-/* ▼▼▼ KHỐI [CORE-NAV] · Điều hướng: đổi tiêu đề menu, mở/đóng menu, chuyển tab, router vẽ tab ▼▼▼ BẮT ĐẦU */
-    function updateNavbarTitles() {
-      if (document.getElementById("navLabelMini1")) document.getElementById("navLabelMini1").innerText = titlesConfig.navMini1;
-      if (document.getElementById("subLabelMini1")) document.getElementById("subLabelMini1").innerText = titlesConfig.subMini1;
-      if (document.getElementById("subLabelSub1")) document.getElementById("subLabelSub1").innerText = titlesConfig.subSub1;
-      if (document.getElementById("subLabelSub2")) document.getElementById("subLabelSub2").innerText = titlesConfig.subSub2;
-      if (document.getElementById("navLabelMini2")) document.getElementById("navLabelMini2").innerText = titlesConfig.navMini2;
-      if (document.getElementById("subLabelMini2")) document.getElementById("subLabelMini2").innerText = titlesConfig.subMini2;
-      if (document.getElementById("subLabelTour1")) document.getElementById("subLabelTour1").innerText = titlesConfig.subTour1;
-      if (document.getElementById("subLabelTour2")) document.getElementById("subLabelTour2").innerText = titlesConfig.subTour2;
+
+    function getTransferredBtcBreakdownForDate(dateStr) {
+      const empty = { normal_stat: 0, free_stat: 0, day_main: 0, total: 0 };
+      if (!dateStr || typeof paymentStatus !== 'object' || !paymentStatus) return empty;
+
+      const o = paymentStatus[dateStr];
+      const breakdown = (o && typeof o === 'object' && o.btcThuVeBreakdown && typeof o.btcThuVeBreakdown === 'object')
+        ? o.btcThuVeBreakdown
+        : {};
+
+      const normalVal = readYesNoForTongHop(dateStr, "normal_stat") === "YES"
+        ? (Number(breakdown.normal_stat) || 0)
+        : 0;
+      const freeVal = readYesNoForTongHop(dateStr, "free_stat") === "YES"
+        ? (Number(breakdown.free_stat) || 0)
+        : 0;
+      const dayMainVal = readYesNoForTongHop(dateStr, "day_main") === "YES"
+        ? (Number(breakdown.day_main) || 0)
+        : 0;
+
+      return {
+        normal_stat: normalVal,
+        free_stat: freeVal,
+        day_main: dayMainVal,
+        total: normalVal + freeVal + dayMainVal
+      };
     }
 
-    function editTitlePrompt(key, currentVal) {
-      let newVal = prompt(`Sửa tên tiêu đề:`, currentVal);
-      if (newVal !== null && newVal.trim() !== "") {
-        titlesConfig[key] = newVal.trim();
-        updateNavbarTitles();
-        saveDataToFirestore();
-        renderCurrentTab();
+    function getTransferredBtcForDate(dateStr) {
+      return getTransferredBtcBreakdownForDate(dateStr).total;
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [CORE-TONGHOP-BTC] ▲▲▲ */
+/* ▼▼▼ KHỐI [CORE-ADMIN] · Xác thực & điều khiển chế độ admin ▼▼▼ BẮT ĐẦU */
+    function syncAdminFlags(verified) {
+      const flag = !!verified;
+      adminVerified = flag;
+      isAdminVerified = flag;
+      miniGameState.isAdmin = flag;
+      miniGameState2.isAdmin = flag;
+      miniGameState2010.isAdmin = flag;
+    }
+
+    function openAdminModal(actionCallback = null) {
+      if (adminVerified || isAdminVerified) {
+        syncAdminFlags(true);
+        if (actionCallback) actionCallback();
+        return;
+      }
+      pendingAdminAction = actionCallback;
+      const modal = document.getElementById("adminModal");
+      const input = document.getElementById("adminPasswordInput");
+      const errEl = document.getElementById("adminErrorMsg");
+      if (modal) {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+      if (errEl) errEl.classList.add("hidden");
+      if (input) {
+        input.value = "";
+        setTimeout(() => input.focus(), 100);
       }
     }
 
-    function toggleMenu(menuId, e) {
-      if (e && e.stopPropagation) e.stopPropagation();
-      const targetMenu = document.getElementById(menuId);
-      if (!targetMenu) return;
-      const isAlreadyShow = targetMenu.classList.contains("show");
-      closeAllDropdowns();
-      if (!isAlreadyShow) {
-        targetMenu.classList.add("show");
+    function closeAdminModal() {
+      const modal = document.getElementById("adminModal");
+      if (modal) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+      pendingAdminAction = null;
+    }
+
+    function verifyAdminPassword() {
+      const input = document.getElementById("adminPasswordInput");
+      const errEl = document.getElementById("adminErrorMsg");
+      if (!input) return;
+
+      const pwd = input.value.trim();
+      if (pwd === "1234" || pwd === "admin" || pwd === "cmtd" || pwd === "9999") {
+        syncAdminFlags(true);
+        updateAdminUI();
+        closeAdminModal();
+        if (typeof pendingAdminAction === "function") {
+          const cb = pendingAdminAction;
+          pendingAdminAction = null;
+          cb();
+        } else {
+          renderCurrentTab();
+        }
+      } else {
+        if (errEl) {
+          errEl.textContent = "Mật khẩu chưa đúng! Vui lòng thử lại.";
+          errEl.classList.remove("hidden");
+        }
+        input.focus();
       }
     }
 
-    function closeAllDropdowns() {
-      document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('show'));
-    }
-
-    function switchTab(tab) {
-      currentTab = tab;
-      closeAllDropdowns();
-      renderDatesMenu();
+    function logoutAdmin() {
+      syncAdminFlags(false);
+      updateAdminUI();
       renderCurrentTab();
     }
 
-    function renderCurrentTab() {
-      const content = document.getElementById("tabContent");
-      if (!content) return;
+    function updateAdminUI() {
+      const active = !!(adminVerified || isAdminVerified);
+      syncAdminFlags(active);
+      const badge = document.getElementById("adminStatusBadge");
+      const btnLogin = document.getElementById("btnAdminLogin");
+      const btnLogout = document.getElementById("btnAdminLogout");
 
-      if (typeof updateFreeKeoHeaderButton === 'function') {
+      if (active) {
+        if (badge) {
+          badge.textContent = "ADMIN: ĐÃ MỞ";
+          badge.className = "px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500 text-slate-950";
+        }
+        if (btnLogin) btnLogin.classList.add("hidden");
+        if (btnLogout) btnLogout.classList.remove("hidden");
+      } else {
+        if (badge) {
+          badge.textContent = "KHÁCH";
+          badge.className = "px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-700 text-slate-200";
+        }
+        if (btnLogin) btnLogin.classList.remove("hidden");
+        if (btnLogout) btnLogout.classList.add("hidden");
+      }
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [CORE-ADMIN] ▲▲▲ */
+/* ▼▼▼ KHỐI [CORE-TABS] · Quản lý danh sách tab, chuyển tab, render tonghop / pickthu / admin ▼▼▼ BẮT ĐẦU */
+    function isDayTabName(tabName) {
+      return typeof tabName === "string" && Array.isArray(dates) && dates.includes(tabName);
+    }
+
+    function switchTab(tabName) {
+      currentTab = tabName;
+      renderTabs();
+      renderCurrentTab();
+    }
+
+    function renderTabs() {
+      const tabBar = document.getElementById("tabBar");
+      if (!tabBar) return;
+
+      const fixedTabs = [
+        { id: "tonghop", label: "Tổng hợp", icon: "fa-layer-group" },
+        { id: "minigame", label: "MiniGame", icon: "fa-trophy" },
+        { id: "pickthu", label: "Pick thủ", icon: "fa-users" },
+        { id: "ql_ngay", label: "QL Ngày", icon: "fa-calendar-days" },
+        { id: "admin", label: "Mở Admin", icon: "fa-key" }
+      ];
+
+      const dateTabs = (Array.isArray(dates) ? dates : []).map(d => ({
+        id: d,
+        label: d,
+        icon: "fa-calendar-check"
+      }));
+
+      const allTabs = [...dateTabs, ...fixedTabs];
+
+      tabBar.innerHTML = allTabs.map(t => {
+        const active = currentTab === t.id;
+        return `
+          <button type="button" onclick="switchTab('${String(t.id).replace(/'/g, "\\'")}')"
+            class="px-3 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap transition ${
+              active
+                ? "bg-amber-400 text-slate-950 shadow-sm"
+                : "bg-slate-800/80 text-slate-200 hover:bg-slate-700"
+            }">
+            <i class="fa-solid ${t.icon} text-[11px]"></i>
+            <span>${t.label}</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function renderCurrentTab() {
+      const container = document.getElementById("tabContent");
+      if (!container) return;
+
+      renderTabs();
+
+      if (typeof updateFreeKeoHeaderButton === "function") {
         updateFreeKeoHeaderButton(currentTab);
       }
 
-      if (currentTab === "tonghop") {
-        renderTongHopTab(content);
-      } else if (currentTab === "players") {
-        renderPlayersTab(content);
-      } else if (currentTab === "minigame1") {
-        renderMiniGame1Tab(content);
-      } else if (currentTab === "minigame1_sub1") {
-        renderMiniGame1Sub1Tab(content);
-      } else if (currentTab === "minigame1_sub2") {
-        renderMiniGame1Sub2Tab(content);
-      } else if (currentTab === "minigame1_open1") {
-        renderMiniGame1Sub2Tab(content);
-      } else if (currentTab === "minigame1_open2") {
-        renderMiniGame1Sub2Tab(content);
-      } else if (currentTab === "minigame2") {
-        renderMiniGame2Tab(content);
-      } else if (currentTab === "minigame2_tour1") {
-        renderMiniGame2Tour1Tab(content);
-      } else if (currentTab === "minigame2_tour2") {
-        renderMiniGame2Tour2Tab(content);
-      } else {
-        renderSingleDayTab(content, currentTab);
+      if (isDayTabName(currentTab)) {
+        if (typeof renderSingleDayTab === "function") {
+          renderSingleDayTab(container, currentTab);
+        }
+        return;
       }
-      updateAdminUIState();
-      updateNavbarTitles();
-    }
-/* ▲▲▲ KẾT THÚC KHỐI [CORE-NAV] ▲▲▲ */
 
+      if (currentTab === "tonghop") {
+        if (typeof renderTongHopTab === "function") renderTongHopTab(container);
+      } else if (currentTab === "minigame") {
+        if (typeof renderMiniGameTab === "function") renderMiniGameTab(container);
+      } else if (currentTab === "pickthu" || currentTab === "ql_vdv") {
+        if (typeof renderPickThuTab === "function") renderPickThuTab(container);
+        else if (typeof renderQlVdvTab === "function") renderQlVdvTab(container);
+      } else if (currentTab === "ql_ngay") {
+        if (typeof renderQlNgayTab === "function") renderQlNgayTab(container);
+      } else if (currentTab === "admin") {
+        if (typeof renderAdminTab === "function") renderAdminTab(container);
+      } else if (Array.isArray(dates) && dates.length > 0) {
+        currentTab = getClosestOrCurrentDate(dates);
+        renderTabs();
+        if (isDayTabName(currentTab) && typeof renderSingleDayTab === "function") {
+          renderSingleDayTab(container, currentTab);
+        } else if (typeof renderTongHopTab === "function") {
+          renderTongHopTab(container);
+        }
+      } else if (typeof renderTongHopTab === "function") {
+        renderTongHopTab(container);
+      }
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [CORE-TABS] ▲▲▲ */
+/* ▼▼▼ KHỐI [CORE-STORAGE-AUTOBACKUP] · Đồng bộ LocalStorage, Firestore & autobackup ▼▼▼ BẮT ĐẦU */
+    function buildSerializableState() {
+      const activePickthu = Array.isArray(pickthuList) && pickthuList.length > 0
+        ? pickthuList.slice()
+        : (Array.isArray(vdvs) ? vdvs.slice() : []);
+
+      return {
+        dates: Array.isArray(dates) ? dates.slice() : [],
+        matchesData: matchesData && typeof matchesData === "object" ? matchesData : {},
+        dateKeoMode: dateKeoMode && typeof dateKeoMode === "object" ? dateKeoMode : {},
+        paymentStatus: paymentStatus && typeof paymentStatus === "object" ? paymentStatus : {},
+        pickthuList: activePickthu,
+        vdvs: activePickthu,
+        allMinigames: allMinigames || { minigame1: null, minigame2: null, minigame2010: null },
+        currentViewMiniGameId: currentViewMiniGameId || "minigame1",
+        lastSelectedMiniGame: lastSelectedMiniGame || "minigame1",
+        autobackupSavedAt: Date.now(),
+        updatedAt: Date.now()
+      };
+    }
+
+    function applyLoadedState(raw) {
+      if (!raw || typeof raw !== "object") return;
+      if (Array.isArray(raw.dates)) dates = raw.dates.slice();
+      if (raw.matchesData && typeof raw.matchesData === "object") matchesData = Object.assign({}, raw.matchesData);
+      if (raw.dateKeoMode && typeof raw.dateKeoMode === "object") dateKeoMode = Object.assign({}, raw.dateKeoMode);
+      if (raw.paymentStatus && typeof raw.paymentStatus === "object") paymentStatus = Object.assign({}, raw.paymentStatus);
+
+      const loadedPickthu = Array.isArray(raw.pickthuList) && raw.pickthuList.length > 0
+        ? raw.pickthuList.slice()
+        : (Array.isArray(raw.vdvs) && raw.vdvs.length > 0 ? raw.vdvs.slice() : null);
+
+      if (loadedPickthu) {
+        pickthuList = loadedPickthu;
+        vdvs = pickthuList;
+      }
+
+      if (raw.allMinigames && typeof raw.allMinigames === "object") {
+        allMinigames = Object.assign({ minigame1: null, minigame2: null, minigame2010: null }, raw.allMinigames);
+      }
+      if (raw.currentViewMiniGameId) currentViewMiniGameId = raw.currentViewMiniGameId;
+      if (raw.lastSelectedMiniGame) lastSelectedMiniGame = raw.lastSelectedMiniGame;
+    }
+
+    function runAutoBackupNow() {
+      const payload = buildSerializableState();
+      payload.autobackupSavedAt = Date.now();
+      try {
+        localStorage.setItem(CORE_AUTOBACKUP_STORAGE_KEY, JSON.stringify(payload));
+      } catch (e) {}
+
+      try {
+        if (typeof db !== "undefined" && db && typeof db.collection === "function") {
+          db.collection("cmtd_pickleball").doc("autobackup_state").set(payload, { merge: true }).catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function startAutoBackup() {
+      if (autobackupTimerId !== null) {
+        clearInterval(autobackupTimerId);
+        autobackupTimerId = null;
+      }
+      autobackupTimerId = setInterval(() => {
+        runAutoBackupNow();
+      }, CORE_AUTOBACKUP_INTERVAL_MS);
+    }
+
+    function stopAutoBackup() {
+      if (autobackupTimerId !== null) {
+        clearInterval(autobackupTimerId);
+        autobackupTimerId = null;
+      }
+    }
+
+    function saveDataToFirestore() {
+      const payload = buildSerializableState();
+      try {
+        localStorage.setItem(CORE_LOCAL_STORAGE_KEY, JSON.stringify(payload));
+        localStorage.setItem(CORE_AUTOBACKUP_STORAGE_KEY, JSON.stringify(payload));
+      } catch (e) {}
+
+      try {
+        if (typeof db !== "undefined" && db && typeof db.collection === "function") {
+          db.collection("cmtd_pickleball").doc("main_state").set(payload, { merge: true }).catch(() => {});
+          db.collection("cmtd_pickleball").doc("autobackup_state").set(payload, { merge: true }).catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    async function loadInitialData() {
+      let loadedFromCloud = false;
+      try {
+        if (typeof db !== "undefined" && db && typeof db.collection === "function") {
+          const snap = await db.collection("cmtd_pickleball").doc("main_state").get();
+          if (snap && snap.exists && snap.data()) {
+            applyLoadedState(snap.data());
+            loadedFromCloud = true;
+          }
+        }
+      } catch (e) {}
+
+      if (!loadedFromCloud) {
+        try {
+          const localRaw = localStorage.getItem(CORE_LOCAL_STORAGE_KEY) || localStorage.getItem(CORE_AUTOBACKUP_STORAGE_KEY);
+          if (localRaw) {
+            applyLoadedState(JSON.parse(localRaw));
+          }
+        } catch (e) {}
+      }
+
+      if (!Array.isArray(pickthuList) || pickthuList.length === 0) {
+        pickthuList = [
+          "VĐV 1", "VĐV 2", "VĐV 3", "VĐV 4",
+          "VĐV 5", "VĐV 6", "VĐV 7", "VĐV 8"
+        ];
+      }
+      vdvs = pickthuList;
+
+      if (!Array.isArray(dates)) dates = [];
+      if (!matchesData || typeof matchesData !== "object") matchesData = {};
+      if (!dateKeoMode || typeof dateKeoMode !== "object") dateKeoMode = {};
+      if (!paymentStatus || typeof paymentStatus !== "object") paymentStatus = {};
+
+      currentTab = typeof getClosestOrCurrentDate === "function"
+        ? getClosestOrCurrentDate(dates)
+        : "tonghop";
+
+      updateAdminUI();
+      renderTabs();
+      renderCurrentTab();
+      startAutoBackup();
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      if (document.getElementById("tabContent")) {
+        loadInitialData();
+      }
+    });
+/* ▲▲▲ KẾT THÚC KHỐI [CORE-STORAGE-AUTOBACKUP] ▲▲▲ */

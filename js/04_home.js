@@ -301,7 +301,7 @@
     }
 
     function togglePayment(payKey) {
-      if (!isAdminVerified) {
+      if (!isAdminVerified && !adminVerified) {
         alert("🔒 Tính năng này đang bị khóa. Vui lòng nhập mật khẩu ở mục 'Mở Admin' hoặc bấm nút 'Đăng Nhập Admin' ở góc trên.");
         return;
       }
@@ -338,7 +338,7 @@
       return { winAmt, loseAmt };
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-KEO-HELPERS] ▲▲▲ */
-/* ▼▼▼ KHỐI [HOME-DAYTAB] · Bảng Kèo Truyền Thống + Tổng Hợp Truyền Thống + Quản Lý Nghỉ + Kèo Tùy Chọn + Thống Kê Tùy Chọn ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [HOME-DAYTAB] · Bảng Kèo Truyền Thống + Tổng Hợp Truyền Thống + Kèo Tùy Chọn + Thống Kê Tùy Chọn + Bảng Tổng Hợp Kèo Ngày ▼▼▼ BẮT ĐẦU */
     function colorizeHamText(htmlStr) {
       return String(htmlStr || '').replace(
         /(>[^<]*?)\bHẦM\b([^<]*?<)/gi,
@@ -523,6 +523,21 @@
       return stMap;
     }
 
+    function mergeCombinedDayStats(normalStMap, freeStMap) {
+      const merged = {};
+      Array.from(new Set(vdvs)).forEach(v => {
+        const n = normalStMap[v] || { played: 0, wincount: 0, losecount: 0, total: 0 };
+        const f = freeStMap[v] || { played: 0, wincount: 0, losecount: 0, total: 0 };
+        merged[v] = {
+          played: n.played + f.played,
+          wincount: n.wincount + f.wincount,
+          losecount: n.losecount + f.losecount,
+          total: n.total + f.total
+        };
+      });
+      return merged;
+    }
+
     function getTableYesNoKey(dateStr, tableKey) {
       return `btc_yesno_${dateStr}_${tableKey || "default"}`;
     }
@@ -555,9 +570,7 @@
       }
     }
 
-    /* ▼▼▼ TÍNH TỔNG BTC THU VỀ TẠI CỘT TỔNG (ÂM TRỪ DƯƠNG BỎ TÚI NẾU CÓ) & CỘT THỰC TẾ (ĐÃ TICK NỘP/NHẬN) ▼▼▼ */
-    function computeBtcThuVeFromNegativeMinusBringBack(dateStr, matchesList, forceMode = null, fallbackMode = "default", includeAbsent = true, payPrefix = "") {
-      const stMap = computeFilteredStats(matchesList, forceMode, fallbackMode);
+    function computeStatsSummaryCalc(dateStr, stMap, includeAbsent = true, payPrefix = "") {
       const uniqueVdvs = Array.from(new Set(vdvs));
       const fineMap = includeAbsent ? getAbsentFineMap(dateStr) : {};
 
@@ -576,22 +589,20 @@
           const isPaid = !!(paymentStatus && paymentStatus[payKey]);
 
           const fine = isAbsent ? fineMap[v] : 0;
-          const netTotal = st.total + fine; // Giá trị tại cột TỔNG
+          const netTotal = st.total + fine;
           sumFine += fine;
 
           let bringBack = 0;
           if (st.played >= 4 && netTotal > 0) {
-            bringBack = netTotal; // Giá trị dương bên cột BỎ TÚI
+            bringBack = netTotal;
             sumBringBack += bringBack;
           } else if (st.played < 4 && netTotal > 0) {
             quyDuChuaDuTieuChi += netTotal;
           }
 
-          // Tổng giá trị âm trong cột TỔNG trừ đi giá trị dương bên cột BỎ TÚI nếu có
           const adjustedNegTotal = netTotal < 0 ? Math.min(0, netTotal + bringBack) : 0;
           negAfterBringBackSum += Math.abs(adjustedNegTotal);
 
-          // Cột THỰC: ghi nhận những VĐV đã tick ghi nhận đã nộp tiền hoặc nhận tiền
           if (isPaid) {
             if (netTotal < 0) {
               sumThucThu += Math.abs(adjustedNegTotal);
@@ -613,6 +624,11 @@
       };
     }
 
+    function computeBtcThuVeFromNegativeMinusBringBack(dateStr, matchesList, forceMode = null, fallbackMode = "default", includeAbsent = true, payPrefix = "") {
+      const stMap = computeFilteredStats(matchesList, forceMode, fallbackMode);
+      return computeStatsSummaryCalc(dateStr, stMap, includeAbsent, payPrefix);
+    }
+
     function recalculateAndSyncDailySummaryTransfer(dateStr) {
       if (!dateStr) return 0;
       const o = getDayStatusObj(dateStr, true);
@@ -626,34 +642,38 @@
         else normalMatchesOnly.push(m);
       });
 
-      const normalCalc = computeBtcThuVeFromNegativeMinusBringBack(dateStr, normalMatchesOnly, null, normalMode, true, "normal_stat");
-      const freeCalc = computeBtcThuVeFromNegativeMinusBringBack(dateStr, freeMatchesOnly, "free", "free", false, "free_stat");
-      const dayMainCalc = computeBtcThuVeFromNegativeMinusBringBack(dateStr, matches, null, normalMode, true, "");
+      const normalStMap = computeFilteredStats(normalMatchesOnly, null, normalMode);
+      const freeStMap = computeFilteredStats(freeMatchesOnly, "free", "free");
+      const combinedStMap = mergeCombinedDayStats(normalStMap, freeStMap);
+
+      const normalCalc = computeStatsSummaryCalc(dateStr, normalStMap, true, "normal_stat");
+      const freeCalc = computeStatsSummaryCalc(dateStr, freeStMap, false, "free_stat");
+      const dayMainCalc = computeStatsSummaryCalc(dateStr, combinedStMap, true, "day_main");
 
       const isNormalYes = getTableYesNoOption(dateStr, "normal_stat") === "YES";
       const isFreeYes = getTableYesNoOption(dateStr, "free_stat") === "YES";
       const isDayMainYes = getTableYesNoOption(dateStr, "day_main") === "YES";
 
-      const normalTransfer = isNormalYes ? normalCalc.btcThuVeValue : 0;
-      const freeTransfer = isFreeYes ? freeCalc.btcThuVeValue : 0;
-      const dayMainTransfer = isDayMainYes ? dayMainCalc.btcThuVeValue : 0;
-
-      const totalTransferredToDaily = normalTransfer + freeTransfer + dayMainTransfer;
-
       o.btcThuVeBreakdown = {
-        normal_stat: normalTransfer,
-        free_stat: freeTransfer,
-        day_main: dayMainTransfer
+        normal_stat: normalCalc.btcThuVeValue,
+        free_stat: freeCalc.btcThuVeValue,
+        day_main: dayMainCalc.btcThuVeValue
       };
-      o.btcThuVeTong = totalTransferredToDaily;
-      o.btcNoteAdminOption = isDayMainYes ? "YES" : "NO";
-      paymentStatus[`btc_tonghop_${dateStr}`] = totalTransferredToDaily;
 
-      return totalTransferredToDaily;
+      const activeTransferred =
+        (isNormalYes ? normalCalc.btcThuVeValue : 0) +
+        (isFreeYes ? freeCalc.btcThuVeValue : 0) +
+        (isDayMainYes ? dayMainCalc.btcThuVeValue : 0);
+
+      o.btcThuVeTong = activeTransferred;
+      o.btcNoteAdminOption = isDayMainYes ? "YES" : "NO";
+      paymentStatus[`btc_tonghop_${dateStr}`] = activeTransferred;
+
+      return activeTransferred;
     }
 
     function handleTableBtcYesNoChange(dateStr, tableKey, selectEl) {
-      if (!isAdminVerified) {
+      if (!isAdminVerified && !adminVerified) {
         alert("🔒 Tính năng này đang bị khóa. Vui lòng nhập mật khẩu ở mục 'Mở Admin' hoặc bấm nút 'Đăng Nhập Admin' ở góc trên.");
         renderCurrentTab();
         return;
@@ -728,38 +748,11 @@
       `;
     }
 
-    /* ▼▼▼ HÀM DÙNG CHUNG DỰNG BẢNG TỔNG HỢP / THỐNG KÊ THEO ĐÚNG CẤU TRÚC BẢNG TỔNG HỢP NGÀY ▼▼▼ */
-    function buildDailyStyleSummaryBlockHtml(options) {
-      const {
-        dateStr,
-        matchesList,
-        forceMode = null,
-        fallbackMode = "default",
-        includeAbsent = false,
-        payPrefix = "day_normal",
-        titleText = "TỔNG HỢP KÈO TRUYỀN THỐNG",
-        iconClass = "fa-square-poll-vertical text-slate-700",
-        headerBgClass = "bg-slate-100/90 text-slate-800 border-slate-200",
-        badgeTextClass = "text-slate-500",
-        wrapperBorderClass = "border-slate-200 bg-slate-50/60"
-      } = options;
-
-      const stMap = computeFilteredStats(matchesList, forceMode, fallbackMode);
+    function buildSummaryRowsFromStMap(dateStr, stMap, includeAbsent, payPrefix) {
       const uniqueVdvs = Array.from(new Set(vdvs));
       const fineMap = includeAbsent ? getAbsentFineMap(dateStr) : {};
       const infoAbsent = includeAbsent ? getAbsentInfo(dateStr) : { count: 0, players: [], status: {} };
       const dJs = escAbsentJs(dateStr);
-
-      const calc = computeBtcThuVeFromNegativeMinusBringBack(
-        dateStr,
-        matchesList,
-        forceMode,
-        fallbackMode,
-        includeAbsent,
-        payPrefix
-      );
-      const { sumBringBack, sumThucThu, sumFine, btcThuVeValue } = calc;
-
       let summaryRowsHtml = "";
 
       uniqueVdvs.forEach((v) => {
@@ -767,7 +760,7 @@
         const isAbsent = includeAbsent && Object.prototype.hasOwnProperty.call(fineMap, v);
 
         if (st.played > 0 || isAbsent) {
-          const payKey = `${payPrefix}_${dateStr}_${v}`;
+          const payKey = payPrefix ? `${payPrefix}_${dateStr}_${v}` : `${dateStr}_${v}`;
           const isPaid = !!(paymentStatus && paymentStatus[payKey]);
           const vIndex = vdvs.indexOf(v);
           const vColor = vIndex !== -1 ? VDV_COLORS[vIndex % VDV_COLORS.length] : "#1e293b";
@@ -815,7 +808,7 @@
             `;
           }
 
-          const checkboxClass = isAdminVerified ? "checkbox-cell admin-active" : "checkbox-cell";
+          const checkboxClass = (isAdminVerified || adminVerified) ? "checkbox-cell admin-active" : "checkbox-cell";
 
           summaryRowsHtml += renderComponent('home.summary-tr-1', {
             vColor, v,
@@ -827,7 +820,7 @@
             st_total: `${netTotal}`,
             xinNghiCell,
             checkboxClass, if_isPaid: (isPaid ? 'checked' : ''), payKey,
-            if_isAdminVerified: (isAdminVerified ? '' : 'Cần đăng nhập Admin'), noteText, noteStyle, noteClass
+            if_isAdminVerified: ((isAdminVerified || adminVerified) ? '' : 'Cần đăng nhập Admin'), noteText, noteStyle, noteClass
           });
         }
       });
@@ -836,9 +829,13 @@
         summaryRowsHtml = `<tr><td colspan="9" class="py-2.5 px-2 text-center text-slate-400 italic text-[11px]">Chưa có dữ liệu thống kê.</td></tr>`;
       }
 
-      const isYes = getTableYesNoOption(dateStr, payPrefix) === "YES";
+      return summaryRowsHtml;
+    }
 
-      const absentFooterHtml = includeAbsent ? `
+    function buildAbsentFooterHtml(dateStr) {
+      const infoAbsent = getAbsentInfo(dateStr);
+      const dJs = escAbsentJs(dateStr);
+      return `
         <div class="px-2.5 sm:px-3 py-2 bg-white border-t border-slate-200 flex flex-wrap items-center gap-2 text-[10.5px] sm:text-xs">
           <span class="font-black text-rose-600 uppercase tracking-tight flex items-center gap-1 whitespace-nowrap">
             <i class="fa-solid fa-user-slash text-xs"></i>PICK THỦ NGHỈ:
@@ -859,8 +856,31 @@
             }).join('')}
           </div>
         </div>
-      ` : '';
+      `;
+    }
 
+    /* ▼▼▼ HÀM DÙNG CHUNG DỰNG BẢNG TỔNG HỢP / THỐNG KÊ THEO ĐÚNG CẤU TRÚC BẢNG TỔNG HỢP NGÀY ▼▼▼ */
+    function buildDailyStyleSummaryBlockHtml(options) {
+      const {
+        dateStr,
+        matchesList,
+        forceMode = null,
+        fallbackMode = "default",
+        includeAbsent = false,
+        payPrefix = "day_normal",
+        titleText = "TỔNG HỢP KÈO TRUYỀN THỐNG",
+        iconClass = "fa-square-poll-vertical text-slate-700",
+        headerBgClass = "bg-slate-100/90 text-slate-800 border-slate-200",
+        badgeTextClass = "text-slate-500",
+        wrapperBorderClass = "border-slate-200 bg-slate-50/60"
+      } = options;
+
+      const stMap = computeFilteredStats(matchesList, forceMode, fallbackMode);
+      const calc = computeStatsSummaryCalc(dateStr, stMap, includeAbsent, payPrefix);
+      const { sumBringBack, sumThucThu, sumFine, btcThuVeValue } = calc;
+      const summaryRowsHtml = buildSummaryRowsFromStMap(dateStr, stMap, includeAbsent, payPrefix);
+      const isYes = getTableYesNoOption(dateStr, payPrefix) === "YES";
+      const absentFooterHtml = includeAbsent ? buildAbsentFooterHtml(dateStr) : '';
       const btcThuVeRowHtml = buildBalancedBtcThuVeRowHtml({
         dateStr,
         tableKey: payPrefix,
@@ -966,7 +986,7 @@
           <div class="px-3 py-2 bg-gradient-to-r from-indigo-900 to-blue-800 text-white flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1.5">
               <i class="fa-solid fa-sliders text-amber-300 text-xs"></i>
-              <span class="font-extrabold text-xs sm:text-sm tracking-tight">KÈO TÙY CHỌN · {{dateStr}}</span>
+              <span class="font-extrabold text-xs sm:text-sm tracking-tight">KÈO TÙY CHỌN · ${dateStr}</span>
             </div>
             <div class="flex items-center gap-1.5">
               <button type="button" onclick="addFreeMatch('${escAbsentJs(dateStr)}')" class="bg-amber-400 hover:bg-amber-500 text-slate-900 text-[11px] font-extrabold px-2.5 py-1 rounded-md flex items-center gap-1">
@@ -997,10 +1017,9 @@
             </table>
           </div>
 
-          <!-- BẢNG THỐNG KÊ KÈO TÙY CHỌN ĐỒNG BỘ CẤU TRÚC BẢNG TỔNG HỢP NGÀY -->
           ${statsBlockHtml}
         </div>
-      `.replace(/\{\{\{dateStr\}\}\}/g, dateStr).replace(/\{\{dateStr\}\}/g, dateStr);
+      `;
     }
 
     function renderSingleDayTab(container, dateStr) {
@@ -1195,115 +1214,44 @@
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-ABSENT] ▲▲▲ */
 
-/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Gộp Kèo Truyền Thống + Kèo Tùy Chọn) ▼▼▼ BẮT ĐẦU */
     function renderSingleDaySummaryTable(dateStr, matchesHtml, container) {
       const targetContainer = container || document.getElementById("tabContent");
       if (!targetContainer) return;
 
       const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
       const currentMode = dateKeoMode[dateStr] || "default";
-      const stMap = computeFilteredStats(matches, null, currentMode);
 
-      const calc = computeBtcThuVeFromNegativeMinusBringBack(
-        dateStr,
-        matches,
-        null,
-        currentMode,
-        true,
-        ""
-      );
-      const { sumBringBack, sumThucThu, sumFine, quyDuChuaDuTieuChi, btcThuVeValue } = calc;
+      let normalMatchesOnly = [];
+      let freeMatchesOnly = [];
+      matches.forEach(m => {
+        if (m && m.keoType === "free") freeMatchesOnly.push(m);
+        else normalMatchesOnly.push(m);
+      });
+
+      const normalStMap = computeFilteredStats(normalMatchesOnly, null, currentMode);
+      const freeStMap = computeFilteredStats(freeMatchesOnly, "free", "free");
+      const combinedStMap = mergeCombinedDayStats(normalStMap, freeStMap);
+
+      const calc = computeStatsSummaryCalc(dateStr, combinedStMap, true, "day_main");
+      const { sumBringBack, sumThucThu, sumFine, btcThuVeValue } = calc;
 
       const isYes = getTableYesNoOption(dateStr, "day_main") === "YES";
       const totalTransferredToDaily = recalculateAndSyncDailySummaryTransfer(dateStr);
 
-      const fineMap = getAbsentFineMap(dateStr);
-      let summaryRowsHtml = "";
-
-      const uniqueVdvs = Array.from(new Set(vdvs));
+      const summaryRowsHtml = buildSummaryRowsFromStMap(dateStr, combinedStMap, true, "day_main");
       const infoAbsent = getAbsentInfo(dateStr);
       const dJs = escAbsentJs(dateStr);
 
-      uniqueVdvs.forEach((v) => {
-        const st = stMap[v];
-        const isAbsent = Object.prototype.hasOwnProperty.call(fineMap, v);
-
-        if (st && (st.played > 0 || isAbsent)) {
-          const payKey = `${dateStr}_${v}`;
-          const isPaid = !!(paymentStatus && paymentStatus[payKey]);
-          const vIndex = vdvs.indexOf(v);
-          const vColor = vIndex !== -1 ? VDV_COLORS[vIndex % VDV_COLORS.length] : "#1e293b";
-
-          const fine = isAbsent ? fineMap[v] : 0;
-          const netTotal = st.total + fine;
-
-          let bringBack = 0;
-          if (st.played >= 4 && netTotal > 0) {
-            bringBack = netTotal;
-          }
-
-          let noteText = "";
-          let noteStyle = "";
-          let noteClass = "";
-
-          if (isAbsent && st.played === 0) {
-            if (fine < 0) {
-              noteText = isPaid ? "Đã nộp phạt" : "Chưa nộp";
-              noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#dc2626; font-weight:700;";
-            } else {
-              noteText = "Nghỉ 0k";
-              noteStyle = "color:#64748b; font-weight:600;";
-            }
-          } else if (netTotal < 0) {
-            noteText = isPaid ? "Đã nộp" : "Chưa nộp";
-            noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#dc2626; font-weight:700;";
-          } else if (netTotal > 0) {
-            noteText = isPaid ? "Đã nhận" : "Chưa nhận";
-            noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#0284c7; font-weight:700;";
-          } else {
-            noteText = "-";
-            noteStyle = "color:#94a3b8;";
-          }
-
-          let xinNghiCell = "-";
-          if (isAbsent) {
-            let slotIdx = infoAbsent.players.indexOf(v);
-            let isUnexcused = (infoAbsent.status[v] !== 'excused');
-            xinNghiCell = `
-              <select onchange="setAbsentStatus('${dJs}', ${slotIdx}, this.value)" class="text-[9.5px] font-extrabold rounded border border-slate-300 px-0.5 py-0.5 bg-white text-center w-full" style="color: ${isUnexcused ? '#dc2626' : '#16a34a'};">
-                <option value="unexcused" ${isUnexcused ? 'selected' : ''}>-30k</option>
-                <option value="excused" ${!isUnexcused ? 'selected' : ''}>0k</option>
-              </select>
-            `;
-          }
-
-          const checkboxClass = isAdminVerified ? "checkbox-cell admin-active" : "checkbox-cell";
-
-          summaryRowsHtml += renderComponent('home.summary-tr-1', {
-            vColor, v,
-            st_played: st.played > 0 ? st.played : (isAbsent ? 0 : '-'),
-            st_wincount: st.wincount > 0 ? st.wincount : '',
-            st_losecount: st.losecount > 0 ? st.losecount : '',
-            if_bringBack_0: (bringBack > 0 ? `${bringBack}` : ''),
-            if_st_total_0_class: (netTotal < 0 ? 'number-neg' : (netTotal > 0 ? 'number-pos' : 'number-zero')),
-            st_total: `${netTotal}`,
-            xinNghiCell,
-            checkboxClass, if_isPaid: (isPaid ? 'checked' : ''), payKey,
-            if_isAdminVerified: (isAdminVerified ? '' : 'Cần đăng nhập Admin'), noteText, noteStyle, noteClass
-          });
-        }
-      });
-
-      let countOpts = ABSENT_COUNT_OPTIONS.slice();
-      let countSelect = `
+      const countSelect = `
         <select onchange="setAbsentCount('${dJs}', this.value)" class="text-[10px] font-bold text-slate-800 bg-white border border-slate-300 rounded px-1.5 py-0.5">
-          ${countOpts.map(n => `<option value="${n}" ${infoAbsent.count === n ? 'selected' : ''}>${n === 0 ? 'Không' : n + ' VĐV'}</option>`).join('')}
+          ${ABSENT_COUNT_OPTIONS.map(n => `<option value="${n}" ${infoAbsent.count === n ? 'selected' : ''}>${n === 0 ? 'Không' : n + ' VĐV'}</option>`).join('')}
         </select>
       `;
 
-      let slots = infoAbsent.players.map((cur, i) => {
-        let names = Array.from(new Set(vdvs));
-        let optHtml = names.map(nm => `<option value="${escAbsentAttr(nm)}" ${cur === nm ? 'selected' : ''}>${nm}</option>`).join('');
+      const slots = infoAbsent.players.map((cur, i) => {
+        const names = Array.from(new Set(vdvs));
+        const optHtml = names.map(nm => `<option value="${escAbsentAttr(nm)}" ${cur === nm ? 'selected' : ''}>${nm}</option>`).join('');
         return `
           <select onchange="setAbsentPlayerSlot('${dJs}', ${i}, this.value)" class="text-[10px] font-bold border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[82px] truncate">
             <option value="">-- Chọn --</option>
@@ -1312,23 +1260,80 @@
         `;
       }).join('');
 
-      let summaryTableHtml = renderComponent('home.summary', {
-        summaryRowsHtml,
-        countSelect,
-        slots,
-        sumBringBack: sumBringBack > 0 ? `${sumBringBack}` : '-',
-        btcThuVeCalculated: `${btcThuVeValue}`,
-        sumFine_color: (sumFine < 0 ? '#dc2626' : '#64748b'),
-        sumFine_value: sumFine !== 0 ? `${sumFine}k` : '0k',
-        dateStr: dJs,
-        isYes_color: (isYes ? '#16a34a' : '#dc2626'),
-        selected_isYes: (isYes ? 'selected' : ''),
-        selected_not_isYes: (!isYes ? 'selected' : ''),
-        quyCon_color: quyDuChuaDuTieuChi > 0 ? '#059669' : '#64748b',
-        quyCon: `${totalTransferredToDaily}`,
-        sumThucThu: `${sumThucThu}`
+      const btcThuVeRowHtml = buildBalancedBtcThuVeRowHtml({
+        dateStr,
+        tableKey: "day_main",
+        sumBringBack,
+        sumFine,
+        btcThuVeValue,
+        isYes
       });
 
-      targetContainer.innerHTML = colorizeHamText((matchesHtml || "") + (summaryTableHtml || ""));
+      const combinedDaySummaryHtml = `
+        <div class="bg-white rounded-xl shadow-sm border border-slate-300 overflow-hidden mt-3 sum-table-container">
+          <div class="px-3 py-2 bg-slate-900 text-white flex items-center justify-between">
+            <span class="font-extrabold text-xs sm:text-sm tracking-tight">
+              <i class="fa-solid fa-table-list text-amber-300 mr-1.5"></i>TỔNG HỢP KÈO NGÀY (TRUYỀN THỐNG + TÙY CHỌN) · ${dateStr}
+            </span>
+            <span class="text-[10px] font-bold text-slate-300">Chuyển tổng hợp: ${totalTransferredToDaily}</span>
+          </div>
+
+          <div class="w-full sum-table-container">
+            <table class="day-summary-table sum-table-responsive">
+              <colgroup>
+                <col style="width:17%;" />
+                <col style="width:7.5%;" />
+                <col style="width:7.5%;" />
+                <col style="width:8.5%;" />
+                <col style="width:10%;" />
+                <col style="width:10.5%;" />
+                <col style="width:9.5%;" />
+                <col style="width:8.5%;" />
+                <col style="width:21%;" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th class="text-left">PICK THỦ</th>
+                  <th class="text-center">TRẬN</th>
+                  <th class="text-center">WIN</th>
+                  <th class="text-center">LOSE</th>
+                  <th class="text-center">BỎ TÚI</th>
+                  <th class="text-center">TỔNG</th>
+                  <th class="text-center">NGHỈ</th>
+                  <th class="text-center">THỰC</th>
+                  <th class="text-center">NOTE</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${summaryRowsHtml}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="px-2.5 sm:px-3 py-2 bg-white border-t border-slate-200 flex flex-wrap items-center gap-2 text-[10.5px] sm:text-xs">
+            <span class="font-black text-rose-600 uppercase tracking-tight flex items-center gap-1 whitespace-nowrap">
+              <i class="fa-solid fa-user-slash text-xs"></i>PICK THỦ NGHỈ:
+            </span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${countSelect}
+              ${slots}
+            </div>
+          </div>
+
+          ${btcThuVeRowHtml}
+
+          <div class="px-2.5 sm:px-3 py-2 bg-slate-50/80 border-t border-slate-200 flex items-center justify-between text-[11px] sm:text-xs font-bold">
+            <span class="text-slate-700">CHUYỂN VỀ BẢNG TỔNG HỢP CÁC NGÀY:</span>
+            <span class="font-black text-slate-900">${totalTransferredToDaily}</span>
+          </div>
+
+          <div class="px-2.5 sm:px-3 py-2.5 bg-white border-t border-slate-200 flex items-center justify-between text-xs sm:text-sm font-black">
+            <span class="text-slate-900 uppercase tracking-tight">TỔNG BTC THỰC THU:</span>
+            <span class="text-slate-900">${sumThucThu}</span>
+          </div>
+        </div>
+      `;
+
+      targetContainer.innerHTML = colorizeHamText((matchesHtml || "") + combinedDaySummaryHtml);
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-SUMMARY] ▲▲▲ */

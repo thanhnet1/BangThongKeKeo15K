@@ -2,6 +2,128 @@
 // MODULE 06: TỔNG HỢP (Menu danh sách ngày & Bảng tổng hợp các ngày)
 // ==========================================================================
 /* ████████████████ MODULE TONGHOP · TỔNG HỢP CÁC NGÀY ████████████████ */
+/* ▼▼▼ KHỐI [TONGHOP-MOBILE-STYLE] · CSS tối ưu màn hình dọc điện thoại, không thanh trượt ngang ▼▼▼ BẮT ĐẦU */
+    function ensureTongHopPortraitStyles() {
+      if (document.getElementById('cmtdTongHopPortraitStyles')) return;
+      const style = document.createElement('style');
+      style.id = 'cmtdTongHopPortraitStyles';
+      style.textContent = `
+        .cmtd-tonghop-wrap,
+        .cmtd-tonghop-wrap * {
+          box-sizing: border-box !important;
+        }
+        .cmtd-tonghop-wrap {
+          width: 100% !important;
+          max-width: 100% !important;
+          overflow-x: hidden !important;
+        }
+        .cmtd-tonghop-table {
+          width: 100% !important;
+          max-width: 100% !important;
+          min-width: 0 !important;
+          table-layout: fixed !important;
+          border-collapse: collapse !important;
+        }
+        .cmtd-tonghop-table th,
+        .cmtd-tonghop-table td {
+          min-width: 0 !important;
+          padding: 6px 2px !important;
+          font-size: 9px !important;
+          line-height: 1.2 !important;
+          vertical-align: middle !important;
+          text-align: center !important;
+          overflow: hidden !important;
+          text-overflow: ellipsis !important;
+          white-space: nowrap !important;
+        }
+        .cmtd-tonghop-table th:first-child,
+        .cmtd-tonghop-table td:first-child {
+          text-align: left !important;
+          padding-left: 4px !important;
+          white-space: normal !important;
+          word-break: break-word !important;
+          overflow-wrap: anywhere !important;
+          text-overflow: clip !important;
+        }
+        .cmtd-tonghop-table th {
+          white-space: normal !important;
+          word-break: break-word !important;
+          overflow-wrap: anywhere !important;
+          text-overflow: clip !important;
+          font-weight: 800 !important;
+        }
+        .cmtd-tonghop-val {
+          font-weight: 800 !important;
+          font-size: 9px !important;
+        }
+        @media (min-width: 640px) {
+          .cmtd-tonghop-table th,
+          .cmtd-tonghop-table td {
+            padding: 8px 6px !important;
+            font-size: 11.5px !important;
+            line-height: 1.35 !important;
+          }
+          .cmtd-tonghop-val {
+            font-size: 11.5px !important;
+          }
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    function applyTongHopPortraitLayout(htmlStr, activeDates) {
+      ensureTongHopPortraitStyles();
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = htmlStr;
+
+      const dayCount = Array.isArray(activeDates) ? activeDates.length : 0;
+      const firstColPct = dayCount <= 2 ? 26 : (dayCount <= 3 ? 22 : 19);
+      const lastColPct = dayCount <= 2 ? 22 : (dayCount <= 3 ? 19 : 16);
+      const dayColPct = dayCount > 0
+        ? Math.max(8, ((100 - firstColPct - lastColPct) / dayCount))
+        : 0;
+
+      wrapper.querySelectorAll('table').forEach(tbl => {
+        tbl.classList.add('cmtd-tonghop-table');
+        tbl.style.width = '100%';
+        tbl.style.maxWidth = '100%';
+        tbl.style.minWidth = '0';
+        tbl.style.tableLayout = 'fixed';
+
+        const parentScroll = tbl.parentElement;
+        if (parentScroll) {
+          parentScroll.style.width = '100%';
+          parentScroll.style.maxWidth = '100%';
+          parentScroll.style.overflowX = 'hidden';
+        }
+
+        const headerRow = tbl.querySelector('thead tr');
+        const colCount = headerRow ? headerRow.children.length : 0;
+        if (colCount > 0) {
+          let colgroup = tbl.querySelector('colgroup');
+          if (!colgroup) {
+            colgroup = document.createElement('colgroup');
+            tbl.insertBefore(colgroup, tbl.firstChild);
+          }
+          colgroup.innerHTML = '';
+          for (let i = 0; i < colCount; i++) {
+            const col = document.createElement('col');
+            if (i === 0) col.style.width = `${firstColPct}%`;
+            else if (i === colCount - 1) col.style.width = `${lastColPct}%`;
+            else col.style.width = `${dayColPct.toFixed(2)}%`;
+            colgroup.appendChild(col);
+          }
+        }
+
+        tbl.querySelectorAll('td, th').forEach(cell => {
+          cell.style.minWidth = '0';
+          cell.style.boxSizing = 'border-box';
+        });
+      });
+
+      return `<div class="cmtd-tonghop-wrap w-full max-w-full overflow-x-hidden">${wrapper.innerHTML}</div>`;
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [TONGHOP-MOBILE-STYLE] ▲▲▲ */
 /* ▼▼▼ KHỐI [TONGHOP-MENU] · Danh sách ngày trong menu ▼▼▼ BẮT ĐẦU */
     function renderDatesMenu() {
       const container = document.getElementById("datesMenuList");
@@ -74,8 +196,10 @@
       return normalVal + freeVal + dayMainVal;
     }
 /* ▲▲▲ KẾT THÚC KHỐI [TONGHOP-HELPER] ▲▲▲ */
-/* ▼▼▼ KHỐI [TONGHOP-TAB] · Bảng Tổng Hợp Các Ngày (Đồng bộ CÓ/KHÔNG từ các bảng trong ngày) ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [TONGHOP-TAB] · Bảng Tổng Hợp Các Ngày (Đồng bộ CÓ/KHÔNG & tối ưu màn hình dọc) ▼▼▼ BẮT ĐẦU */
     function renderTongHopTab(container) {
+      ensureTongHopPortraitStyles();
+
       dates.forEach(d => {
         if (typeof recalculateAndSyncDailySummaryTransfer === 'function') {
           recalculateAndSyncDailySummaryTransfer(d);
@@ -85,7 +209,7 @@
       let activeDates = dates.filter(d => hasAnyYesOptionForDate(d));
 
       if (activeDates.length === 0) {
-        container.innerHTML = renderComponent('tonghop.tab-head-div-1');
+        container.innerHTML = `<div class="cmtd-tonghop-wrap w-full max-w-full overflow-x-hidden">${renderComponent('tonghop.tab-head-div-1')}</div>`;
         return;
       }
 
@@ -149,14 +273,13 @@
           }
         });
 
-        // Chỉ chuyển giá trị khi bảng tương ứng chọn CÓ; nếu chọn KHÔNG thì không cộng vào tổng ngày
         dayTotalsSum[d] = getTransferredValueForTongHopDate(d);
       });
 
       let grandTotalAllDays = 0;
 
       let html = renderComponent('tonghop.tab-head', {
-        activeDates_rows: (activeDates.map(d => `<th>NGÀY ${d}</th>`).join(''))
+        activeDates_rows: (activeDates.map(d => `<th>${d}</th>`).join(''))
       });
 
       uniqueVdvs.forEach((v, index) => {
@@ -164,7 +287,7 @@
           let val = vdvDayTotals[v][d];
           let cls = val > 0 ? 'number-pos' : (val < 0 ? 'number-neg' : 'number-zero');
           let displayVal = val !== 0 ? (val > 0 ? `+${val}K` : `${val}K`) : '-';
-          return `<td class="${cls}">${displayVal}</td>`;
+          return `<td class="${cls} cmtd-tonghop-val">${displayVal}</td>`;
         }).join('');
 
         let rowSum = vdvRowKeoSum[v];
@@ -173,7 +296,7 @@
 
         html += renderComponent('tonghop.tab-head-tr-1', {
           vdvColor, v, dayCells, totalCls,
-          rowSum_text: (rowSum !== 0 ? (rowSum > 0 ? `+${rowSum}K` : `${rowSum}K`) : '0K')
+          rowSum_text: `<span class="cmtd-tonghop-val">${rowSum !== 0 ? (rowSum > 0 ? `+${rowSum}K` : `${rowSum}K`) : '0K'}</span>`
         });
       });
 
@@ -182,7 +305,7 @@
         grandTotalAllDays += val;
         let cls = val < 0 ? 'number-neg' : (val > 0 ? 'number-pos' : 'number-zero');
         return renderComponent('tonghop.tab-head-td-1', {
-          cls, val_text: (val !== 0 ? (val > 0 ? `+${val}K` : `${val}K`) : '0K')
+          cls, val_text: `<span class="cmtd-tonghop-val">${val !== 0 ? (val > 0 ? `+${val}K` : `${val}K`) : '0K'}</span>`
         });
       }).join('');
 
@@ -190,9 +313,9 @@
 
       html += renderComponent('tonghop.tab-head-tr-2', {
         daySumCells, grandTotalCls,
-        grandTotalAllDays_text: (grandTotalAllDays !== 0 ? (grandTotalAllDays > 0 ? `+${grandTotalAllDays}K` : `${grandTotalAllDays}K`) : '0K')
+        grandTotalAllDays_text: `<span class="cmtd-tonghop-val">${grandTotalAllDays !== 0 ? (grandTotalAllDays > 0 ? `+${grandTotalAllDays}K` : `${grandTotalAllDays}K`) : '0K'}</span>`
       });
 
-      container.innerHTML = html;
+      container.innerHTML = applyTongHopPortraitLayout(html, activeDates);
     }
 /* ▲▲▲ KẾT THÚC KHỐI [TONGHOP-TAB] ▲▲▲ */

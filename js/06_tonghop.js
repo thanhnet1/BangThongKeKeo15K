@@ -1,7 +1,7 @@
 // ==========================================================================
 // MODULE 06: TỔNG HỢP (Menu danh sách ngày & Bảng tổng hợp các ngày)
 // ==========================================================================
-/* ████████████████ MODULE TONGHOP · TỔNG HỢP CÁC NGÀY (CHỈ KÈO TRUYỀN THỐNG) ████████████████ */
+/* ████████████████ MODULE TONGHOP · TỔNG HỢP CÁC NGÀY ████████████████ */
 /* ▼▼▼ KHỐI [TONGHOP-MENU] · Danh sách ngày trong menu ▼▼▼ BẮT ĐẦU */
     function renderDatesMenu() {
       const container = document.getElementById("datesMenuList");
@@ -11,15 +11,78 @@
       })).join('');
     }
 /* ▲▲▲ KẾT THÚC KHỐI [TONGHOP-MENU] ▲▲▲ */
-/* ▼▼▼ KHỐI [TONGHOP-TAB] · Bảng Tổng Hợp Các Ngày (Chỉ tính kèo truyền thống) ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [TONGHOP-HELPER] · Đọc trạng thái CÓ/KHÔNG & giá trị chuyển về từ từng bảng ▼▼▼ BẮT ĐẦU */
+    function getTongHopYesNoForDateAndTable(dateStr, tableKey) {
+      if (typeof getTableYesNoOption === 'function') {
+        return getTableYesNoOption(dateStr, tableKey);
+      }
+      const flatKey = `btc_yesno_${dateStr}_${tableKey}`;
+      if (paymentStatus && Object.prototype.hasOwnProperty.call(paymentStatus, flatKey)) {
+        return paymentStatus[flatKey] === "YES" ? "YES" : "NO";
+      }
+      const o = paymentStatus && paymentStatus[dateStr];
+      if (o && typeof o === 'object') {
+        if (o.btcYesNoByTable && typeof o.btcYesNoByTable[tableKey] === 'string') {
+          return o.btcYesNoByTable[tableKey] === "YES" ? "YES" : "NO";
+        }
+        if (o.btcNoteOptions) {
+          if (tableKey === "normal_stat" && o.btcNoteOptions.normal === "YES") return "YES";
+          if (tableKey === "free_stat" && o.btcNoteOptions.free === "YES") return "YES";
+          if (tableKey === "day_main" && o.btcNoteOptions.day === "YES") return "YES";
+        }
+        if (tableKey === "day_main" && o.btcNoteAdminOption === "YES") return "YES";
+      }
+      return "NO";
+    }
+
+    function hasAnyYesOptionForDate(dateStr) {
+      return (
+        getTongHopYesNoForDateAndTable(dateStr, "normal_stat") === "YES" ||
+        getTongHopYesNoForDateAndTable(dateStr, "free_stat") === "YES" ||
+        getTongHopYesNoForDateAndTable(dateStr, "day_main") === "YES"
+      );
+    }
+
+    function getTransferredValueForTongHopDate(dateStr) {
+      if (typeof recalculateAndSyncDailySummaryTransfer === 'function') {
+        recalculateAndSyncDailySummaryTransfer(dateStr);
+      }
+      if (typeof getTransferredBtcBreakdownForDate === 'function') {
+        return getTransferredBtcBreakdownForDate(dateStr).total;
+      }
+      if (typeof getTransferredBtcForDate === 'function') {
+        return getTransferredBtcForDate(dateStr);
+      }
+
+      const o = paymentStatus && paymentStatus[dateStr];
+      if (!o || typeof o !== 'object') return 0;
+
+      const breakdown = (o.btcThuVeBreakdown && typeof o.btcThuVeBreakdown === 'object')
+        ? o.btcThuVeBreakdown
+        : {};
+
+      const normalVal = getTongHopYesNoForDateAndTable(dateStr, "normal_stat") === "YES"
+        ? (Number(breakdown.normal_stat) || 0)
+        : 0;
+      const freeVal = getTongHopYesNoForDateAndTable(dateStr, "free_stat") === "YES"
+        ? (Number(breakdown.free_stat) || 0)
+        : 0;
+      const dayMainVal = getTongHopYesNoForDateAndTable(dateStr, "day_main") === "YES"
+        ? (Number(breakdown.day_main) || 0)
+        : 0;
+
+      return normalVal + freeVal + dayMainVal;
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [TONGHOP-HELPER] ▲▲▲ */
+/* ▼▼▼ KHỐI [TONGHOP-TAB] · Bảng Tổng Hợp Các Ngày (Đồng bộ CÓ/KHÔNG từ các bảng trong ngày) ▼▼▼ BẮT ĐẦU */
     function renderTongHopTab(container) {
-      let activeDates = dates.filter(d => {
-        const pStatus = paymentStatus[d];
-        if (!pStatus || typeof pStatus !== 'object') return false;
-        const optNormal = pStatus.btcNoteOptions && pStatus.btcNoteOptions.normal === "YES";
-        const optDay = pStatus.btcNoteOptions && pStatus.btcNoteOptions.day === "YES";
-        return optNormal || optDay || pStatus.btcNoteAdminOption === "YES";
+      dates.forEach(d => {
+        if (typeof recalculateAndSyncDailySummaryTransfer === 'function') {
+          recalculateAndSyncDailySummaryTransfer(d);
+        }
       });
+
+      let activeDates = dates.filter(d => hasAnyYesOptionForDate(d));
 
       if (activeDates.length === 0) {
         container.innerHTML = renderComponent('tonghop.tab-head-div-1');
@@ -70,7 +133,7 @@
           }
         });
 
-        const fineMapDay = getAbsentFineMap(d);
+        const fineMapDay = typeof getAbsentFineMap === 'function' ? getAbsentFineMap(d) : {};
         uniqueVdvs.forEach(v => {
           if (Object.prototype.hasOwnProperty.call(fineMapDay, v)) {
             statsDay[v].total += fineMapDay[v];
@@ -78,27 +141,16 @@
           }
         });
 
-        let sumBringBackDay = 0;   // Tổng giá trị dương tại cột BỎ TÚI trong ngày
-        let rawNegTotalAbsDay = 0; // Tổng độ lớn các giá trị âm tại cột TỔNG trong ngày
-
         uniqueVdvs.forEach(v => {
           let st = statsDay[v];
           if (st.played > 0 || st.absent) {
             vdvDayTotals[v][d] = st.total;
             vdvRowKeoSum[v] += st.total;
-
-            if (st.played >= 4 && st.total > 0) {
-              sumBringBackDay += st.total;
-            }
-            if (st.total < 0) {
-              rawNegTotalAbsDay += Math.abs(st.total);
-            }
           }
         });
 
-        // Giá trị tại cột TỔNG dòng BTC thu về: chỉ tính tổng các giá trị âm sau khi trừ đi giá trị dương (nếu có) tại cột BỎ TÚI
-        const netNegativeAfterBringBack = Math.max(0, rawNegTotalAbsDay - sumBringBackDay);
-        dayTotalsSum[d] = netNegativeAfterBringBack > 0 ? -netNegativeAfterBringBack : 0;
+        // Chỉ chuyển giá trị khi bảng tương ứng chọn CÓ; nếu chọn KHÔNG thì không cộng vào tổng ngày
+        dayTotalsSum[d] = getTransferredValueForTongHopDate(d);
       });
 
       let grandTotalAllDays = 0;

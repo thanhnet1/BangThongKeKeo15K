@@ -217,6 +217,24 @@
           font-size: 11px;
           white-space: nowrap;
         }
+        .cmtd-btc-foot-table {
+          width: 100%;
+          table-layout: fixed;
+          border-collapse: collapse;
+        }
+        .cmtd-btc-foot-table td {
+          padding: 8px 4px;
+          vertical-align: middle;
+          font-size: 10.5px;
+          font-weight: 900;
+          white-space: nowrap;
+        }
+        @media (min-width: 640px) {
+          .cmtd-btc-foot-table td {
+            padding: 9px 8px;
+            font-size: 12px;
+          }
+        }
       `;
       document.head.appendChild(style);
     }
@@ -505,6 +523,38 @@
       return stMap;
     }
 
+    function getTableYesNoKey(dateStr, tableKey) {
+      return `btc_yesno_${dateStr}_${tableKey || "default"}`;
+    }
+
+    function getTableYesNoOption(dateStr, tableKey) {
+      const key = getTableYesNoKey(dateStr, tableKey);
+      if (paymentStatus && Object.prototype.hasOwnProperty.call(paymentStatus, key)) {
+        return paymentStatus[key] === "YES" ? "YES" : "NO";
+      }
+      const o = paymentStatus && paymentStatus[dateStr];
+      if (o && typeof o === 'object' && o.btcYesNoByTable && typeof o.btcYesNoByTable[tableKey] === 'string') {
+        return o.btcYesNoByTable[tableKey] === "YES" ? "YES" : "NO";
+      }
+      if (tableKey === "day_main" && o && typeof o === 'object' && typeof o.btcNoteAdminOption === 'string') {
+        return o.btcNoteAdminOption === "YES" ? "YES" : "NO";
+      }
+      return "NO";
+    }
+
+    function setTableYesNoOption(dateStr, tableKey, val) {
+      const normalized = val === "YES" ? "YES" : "NO";
+      const o = getDayStatusObj(dateStr, true);
+      if (!o.btcYesNoByTable || typeof o.btcYesNoByTable !== 'object') {
+        o.btcYesNoByTable = {};
+      }
+      o.btcYesNoByTable[tableKey] = normalized;
+      paymentStatus[getTableYesNoKey(dateStr, tableKey)] = normalized;
+      if (tableKey === "day_main") {
+        o.btcNoteAdminOption = normalized;
+      }
+    }
+
     /* ▼▼▼ TÍNH TỔNG BTC THU VỀ TẠI CỘT TỔNG (ÂM TRỪ DƯƠNG BỎ TÚI NẾU CÓ) & CỘT THỰC TẾ (ĐÃ TICK NỘP/NHẬN) ▼▼▼ */
     function computeBtcThuVeFromNegativeMinusBringBack(dateStr, matchesList, forceMode = null, fallbackMode = "default", includeAbsent = true, payPrefix = "") {
       const stMap = computeFilteredStats(matchesList, forceMode, fallbackMode);
@@ -512,7 +562,7 @@
       const fineMap = includeAbsent ? getAbsentFineMap(dateStr) : {};
 
       let sumBringBack = 0;
-      let sumThucThu = 0; // Ghi có tick ghi nhận những VĐV đã nộp tiền hoặc nhận tiền
+      let sumThucThu = 0;
       let sumFine = 0;
       let quyDuChuaDuTieuChi = 0;
       let negAfterBringBackSum = 0;
@@ -563,33 +613,119 @@
       };
     }
 
-    function applyBtcNoteTransferToDailySummary(dateStr, isYes, btcThuVeValue) {
-      if (!dateStr) return;
+    function recalculateAndSyncDailySummaryTransfer(dateStr) {
+      if (!dateStr) return 0;
       const o = getDayStatusObj(dateStr, true);
-      o.btcNoteAdminOption = isYes ? "YES" : "NO";
-      if (isYes) {
-        // Chỉ khi chọn "CÓ" mới chuyển giá trị này về bảng tổng hợp ngày
-        o.btcThuVeTong = btcThuVeValue;
-      } else {
-        // Nếu chọn "KHÔNG" thì không chuyển về bảng tổng hợp ngày
-        delete o.btcThuVeTong;
-      }
+      const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
+      const normalMode = dateKeoMode[dateStr] || "default";
+
+      let normalMatchesOnly = [];
+      let freeMatchesOnly = [];
+      matches.forEach(m => {
+        if (m && m.keoType === "free") freeMatchesOnly.push(m);
+        else normalMatchesOnly.push(m);
+      });
+
+      const normalCalc = computeBtcThuVeFromNegativeMinusBringBack(dateStr, normalMatchesOnly, null, normalMode, true, "normal_stat");
+      const freeCalc = computeBtcThuVeFromNegativeMinusBringBack(dateStr, freeMatchesOnly, "free", "free", false, "free_stat");
+      const dayMainCalc = computeBtcThuVeFromNegativeMinusBringBack(dateStr, matches, null, normalMode, true, "");
+
+      const isNormalYes = getTableYesNoOption(dateStr, "normal_stat") === "YES";
+      const isFreeYes = getTableYesNoOption(dateStr, "free_stat") === "YES";
+      const isDayMainYes = getTableYesNoOption(dateStr, "day_main") === "YES";
+
+      const normalTransfer = isNormalYes ? normalCalc.btcThuVeValue : 0;
+      const freeTransfer = isFreeYes ? freeCalc.btcThuVeValue : 0;
+      const dayMainTransfer = isDayMainYes ? dayMainCalc.btcThuVeValue : 0;
+
+      const totalTransferredToDaily = normalTransfer + freeTransfer + dayMainTransfer;
+
+      o.btcThuVeBreakdown = {
+        normal_stat: normalTransfer,
+        free_stat: freeTransfer,
+        day_main: dayMainTransfer
+      };
+      o.btcThuVeTong = totalTransferredToDaily;
+      o.btcNoteAdminOption = isDayMainYes ? "YES" : "NO";
+      paymentStatus[`btc_tonghop_${dateStr}`] = totalTransferredToDaily;
+
+      return totalTransferredToDaily;
     }
 
-    function handleBtcNoteAdminChange(dateStr, selectEl) {
+    function handleTableBtcYesNoChange(dateStr, tableKey, selectEl) {
       if (!isAdminVerified) {
         alert("🔒 Tính năng này đang bị khóa. Vui lòng nhập mật khẩu ở mục 'Mở Admin' hoặc bấm nút 'Đăng Nhập Admin' ở góc trên.");
         renderCurrentTab();
         return;
       }
-      const isYes = selectEl && selectEl.value === "YES";
-      const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
-      const currentMode = dateKeoMode[dateStr] || "default";
-      const calc = computeBtcThuVeFromNegativeMinusBringBack(dateStr, matches, null, currentMode, true, "");
-
-      applyBtcNoteTransferToDailySummary(dateStr, isYes, calc.btcThuVeValue);
+      const val = selectEl && selectEl.value === "YES" ? "YES" : "NO";
+      setTableYesNoOption(dateStr, tableKey, val);
+      recalculateAndSyncDailySummaryTransfer(dateStr);
       saveDataToFirestore();
       renderCurrentTab();
+    }
+
+    function handleBtcNoteAdminChange(dateStr, selectEl) {
+      handleTableBtcYesNoChange(dateStr, "day_main", selectEl);
+    }
+
+    function buildBalancedBtcThuVeRowHtml(options) {
+      const {
+        dateStr,
+        tableKey,
+        sumBringBack,
+        sumFine,
+        btcThuVeValue,
+        isYes
+      } = options;
+
+      const dJs = escAbsentJs(dateStr);
+      const tKeyJs = escAbsentJs(tableKey);
+      const bringBackText = sumBringBack > 0 ? `+${sumBringBack}` : '-';
+      const bringBackColor = sumBringBack > 0 ? '#059669' : '#94a3b8';
+      const fineText = sumFine !== 0 ? `${sumFine}k` : '0k';
+      const fineColor = sumFine < 0 ? '#dc2626' : '#64748b';
+      const btcThuVeColor = btcThuVeValue < 0 ? '#dc2626' : '#0f172a';
+      const isYesColor = isYes ? '#16a34a' : '#dc2626';
+
+      return `
+        <div class="bg-slate-50 border-t border-slate-200 overflow-x-auto">
+          <table class="cmtd-btc-foot-table min-w-[540px]">
+            <colgroup>
+              <col style="width:17%;" />
+              <col style="width:7.5%;" />
+              <col style="width:7.5%;" />
+              <col style="width:8.5%;" />
+              <col style="width:10%;" />
+              <col style="width:10.5%;" />
+              <col style="width:9.5%;" />
+              <col style="width:8.5%;" />
+              <col style="width:21%;" />
+            </colgroup>
+            <tbody>
+              <tr>
+                <td class="text-left text-slate-900 uppercase">TỔNG BTC THU VỀ</td>
+                <td class="text-center text-slate-400">-</td>
+                <td class="text-center text-slate-400">-</td>
+                <td class="text-center text-slate-400">-</td>
+                <td class="text-center" style="color:${bringBackColor};">${bringBackText}</td>
+                <td class="text-center" style="color:${btcThuVeColor};">${btcThuVeValue}</td>
+                <td class="text-center" style="color:${fineColor};">${fineText}</td>
+                <td class="text-center text-slate-400">-</td>
+                <td class="text-center">
+                  <div class="inline-flex items-center justify-center gap-1">
+                    <span class="inline-block w-3 h-3 rounded-full shrink-0" style="background:${isYesColor};"></span>
+                    <select onchange="handleTableBtcYesNoChange('${dJs}', '${tKeyJs}', this)" style="color:${isYesColor};" class="text-[10px] sm:text-[11px] font-extrabold bg-white border border-slate-300 rounded px-1.5 py-0.5 cursor-pointer">
+                      <option value="YES" ${isYes ? 'selected' : ''}>CÓ</option>
+                      <option value="NO" ${!isYes ? 'selected' : ''}>KHÔNG</option>
+                    </select>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `;
     }
 
     /* ▼▼▼ HÀM DÙNG CHUNG DỰNG BẢNG TỔNG HỢP / THỐNG KÊ THEO ĐÚNG CẤU TRÚC BẢNG TỔNG HỢP NGÀY ▼▼▼ */
@@ -622,7 +758,7 @@
         includeAbsent,
         payPrefix
       );
-      const { sumThucThu, sumFine, quyDuChuaDuTieuChi, btcThuVeValue } = calc;
+      const { sumBringBack, sumThucThu, sumFine, btcThuVeValue } = calc;
 
       let summaryRowsHtml = "";
 
@@ -700,9 +836,7 @@
         summaryRowsHtml = `<tr><td colspan="9" class="py-2.5 px-2 text-center text-slate-400 italic text-[11px]">Chưa có dữ liệu thống kê.</td></tr>`;
       }
 
-      const pStatus = paymentStatus[dateStr];
-      const currentBtcAdminOption = (pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption) ? pStatus.btcNoteAdminOption : "NO";
-      const isYes = currentBtcAdminOption === "YES";
+      const isYes = getTableYesNoOption(dateStr, payPrefix) === "YES";
 
       const absentFooterHtml = includeAbsent ? `
         <div class="px-2.5 sm:px-3 py-2 bg-white border-t border-slate-200 flex flex-wrap items-center gap-2 text-[10.5px] sm:text-xs">
@@ -727,12 +861,14 @@
         </div>
       ` : '';
 
-      const sumFineColor = sumFine < 0 ? '#dc2626' : '#64748b';
-      const sumFineValue = sumFine !== 0 ? `${sumFine}k` : '0k';
-      const quyConColor = quyDuChuaDuTieuChi > 0 ? '#059669' : '#64748b';
-      const quyConVal = quyDuChuaDuTieuChi > 0 ? `${quyDuChuaDuTieuChi}` : '0';
-      const isYesColor = isYes ? '#16a34a' : '#dc2626';
-      const btcThuVeColor = btcThuVeValue < 0 ? '#dc2626' : '#0f172a';
+      const btcThuVeRowHtml = buildBalancedBtcThuVeRowHtml({
+        dateStr,
+        tableKey: payPrefix,
+        sumBringBack,
+        sumFine,
+        btcThuVeValue,
+        isYes
+      });
 
       return `
         <div class="border-t ${wrapperBorderClass} sum-table-container">
@@ -777,23 +913,7 @@
 
           ${absentFooterHtml}
 
-          <div class="day-summary-foot-grid bg-slate-50 border-t border-slate-200 grid grid-cols-12 items-center px-1.5 sm:px-3 py-2 text-[10px] sm:text-xs font-black">
-            <div class="col-span-5 text-slate-900 uppercase leading-tight">
-              TỔNG BTC THU VỀ
-            </div>
-            <div class="col-span-1 text-center text-slate-400">-</div>
-            <div class="col-span-1 text-center text-slate-400">-</div>
-            <div class="col-span-1 text-center text-slate-400">-</div>
-            <div class="col-span-1 text-center" style="color:${sumFineColor};">${sumFineValue}</div>
-            <div class="col-span-1 text-center" style="color:${btcThuVeColor};">${btcThuVeValue}</div>
-            <div class="col-span-2 flex items-center justify-end gap-1">
-              <span class="inline-block w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full shrink-0" style="background:${isYesColor};"></span>
-              <select onchange="handleBtcNoteAdminChange('${dJs}', this)" style="color:${isYesColor};" class="text-[9.5px] sm:text-[11px] font-extrabold bg-white border border-slate-300 rounded px-1 py-0.5 max-w-[64px] sm:max-w-none">
-                <option value="YES" ${isYes ? 'selected' : ''}>CÓ</option>
-                <option value="NO" ${!isYes ? 'selected' : ''}>KHÔNG</option>
-              </select>
-            </div>
-          </div>
+          ${btcThuVeRowHtml}
 
           <div class="px-2.5 sm:px-3 py-2.5 bg-white border-t border-slate-200 flex items-center justify-between text-xs sm:text-sm font-black">
             <span class="text-slate-900 uppercase tracking-tight">TỔNG BTC THỰC THU:</span>
@@ -1094,12 +1214,8 @@
       );
       const { sumBringBack, sumThucThu, sumFine, quyDuChuaDuTieuChi, btcThuVeValue } = calc;
 
-      const pStatus = paymentStatus[dateStr];
-      const currentBtcAdminOption = (pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption) ? pStatus.btcNoteAdminOption : "NO";
-      const isYes = currentBtcAdminOption === "YES";
-
-      // Nếu chọn "CÓ" thì chuyển giá trị về bảng tổng hợp ngày; nếu chọn "KHÔNG" thì không chuyển
-      applyBtcNoteTransferToDailySummary(dateStr, isYes, btcThuVeValue);
+      const isYes = getTableYesNoOption(dateStr, "day_main") === "YES";
+      const totalTransferredToDaily = recalculateAndSyncDailySummaryTransfer(dateStr);
 
       const fineMap = getAbsentFineMap(dateStr);
       let summaryRowsHtml = "";
@@ -1116,7 +1232,7 @@
           const payKey = `${dateStr}_${v}`;
           const isPaid = !!(paymentStatus && paymentStatus[payKey]);
           const vIndex = vdvs.indexOf(v);
-          const vColor = VDV_COLORS[vIndex % VDV_COLORS.length];
+          const vColor = vIndex !== -1 ? VDV_COLORS[vIndex % VDV_COLORS.length] : "#1e293b";
 
           const fine = isAbsent ? fineMap[v] : 0;
           const netTotal = st.total + fine;
@@ -1196,8 +1312,6 @@
         `;
       }).join('');
 
-      const transferredValue = isYes ? btcThuVeValue : 0;
-
       let summaryTableHtml = renderComponent('home.summary', {
         summaryRowsHtml,
         countSelect,
@@ -1211,7 +1325,7 @@
         selected_isYes: (isYes ? 'selected' : ''),
         selected_not_isYes: (!isYes ? 'selected' : ''),
         quyCon_color: quyDuChuaDuTieuChi > 0 ? '#059669' : '#64748b',
-        quyCon: `${transferredValue}`,
+        quyCon: `${totalTransferredToDaily}`,
         sumThucThu: `${sumThucThu}`
       });
 

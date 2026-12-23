@@ -118,6 +118,8 @@
       subMini1: "Lịch Thi Đấu Team A & B",
       subSub1: "Minigame 20/10",
       subSub2: "Minigame 20/10 - 17 Trận",
+      subOpen1: "Mini Game Open 1",
+      subOpen2: "Mini Game Open 2",
       navMini2: "GIẢI ĐẤU MINI GAME 2",
       subMini2: "Giải Đấu Mini Game 2 (Chia Bảng A & B)",
       subTour1: "Giải Đấu Bổ Sung 1 (Nội Dung Khác)",
@@ -132,6 +134,8 @@
       "minigame1",
       "minigame1_sub1",
       "minigame1_sub2",
+      "minigame1_open1",
+      "minigame1_open2",
       "minigame2",
       "minigame2_tour1",
       "minigame2_tour2"
@@ -194,6 +198,8 @@
       if (document.getElementById("subLabelMini1")) document.getElementById("subLabelMini1").innerText = titlesConfig.subMini1;
       if (document.getElementById("subLabelSub1")) document.getElementById("subLabelSub1").innerText = titlesConfig.subSub1;
       if (document.getElementById("subLabelSub2")) document.getElementById("subLabelSub2").innerText = titlesConfig.subSub2;
+      if (document.getElementById("subLabelOpen1")) document.getElementById("subLabelOpen1").innerText = titlesConfig.subOpen1;
+      if (document.getElementById("subLabelOpen2")) document.getElementById("subLabelOpen2").innerText = titlesConfig.subOpen2;
       if (document.getElementById("navLabelMini2")) document.getElementById("navLabelMini2").innerText = titlesConfig.navMini2;
       if (document.getElementById("subLabelMini2")) document.getElementById("subLabelMini2").innerText = titlesConfig.subMini2;
       if (document.getElementById("subLabelTour1")) document.getElementById("subLabelTour1").innerText = titlesConfig.subTour1;
@@ -251,9 +257,9 @@
       } else if (currentTab === "minigame1_sub2") {
         renderMiniGame1Sub2Tab(content);
       } else if (currentTab === "minigame1_open1") {
-        renderMiniGame1Sub2Tab(content);
+        renderMiniGame1Open1Tab(content);
       } else if (currentTab === "minigame1_open2") {
-        renderMiniGame1Sub2Tab(content);
+        renderMiniGame1Open2Tab(content);
       } else if (currentTab === "minigame2") {
         renderMiniGame2Tab(content);
       } else if (currentTab === "minigame2_tour1") {

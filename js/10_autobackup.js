@@ -55,31 +55,61 @@
           miniGame1Content = data.miniGame1Content || miniGame1Content;
           miniGame2Content = data.miniGame2Content || miniGame2Content;
 
-          if (data.mini1TeamA) mini1TeamA = data.mini1TeamA;
-          if (data.mini1TeamB) mini1TeamB = data.mini1TeamB;
+          if (data.mini1TeamA) mini1TeamA = data.mini1TeamA.slice();
+          if (data.mini1TeamB) mini1TeamB = data.mini1TeamB.slice();
           if (data.mini1KeoMode) mini1KeoMode = data.mini1KeoMode;
-          if (data.mini1Payment) mini1Payment = data.mini1Payment;
+          if (data.mini1Payment) mini1Payment = Object.assign({}, data.mini1Payment);
 
-          if (data.mini1Sub1TeamA) mini1Sub1TeamA = data.mini1Sub1TeamA;
-          if (data.mini1Sub1TeamB) mini1Sub1TeamB = data.mini1Sub1TeamB;
+          if (data.mini1Sub1TeamA) mini1Sub1TeamA = data.mini1Sub1TeamA.slice();
+          if (data.mini1Sub1TeamB) mini1Sub1TeamB = data.mini1Sub1TeamB.slice();
           if (data.mini1Sub1KeoMode) mini1Sub1KeoMode = data.mini1Sub1KeoMode;
-          if (data.mini1Sub1Payment) mini1Sub1Payment = data.mini1Sub1Payment;
+          if (data.mini1Sub1Payment) mini1Sub1Payment = Object.assign({}, data.mini1Sub1Payment);
 
           if (Array.isArray(data.miniGame1Sub1Matches) && data.miniGame1Sub1Matches.length > 0) {
-            miniGame1Sub1Matches = data.miniGame1Sub1Matches;
+            miniGame1Sub1Matches = typeof cloneMiniMatches === 'function'
+              ? cloneMiniMatches(data.miniGame1Sub1Matches)
+              : data.miniGame1Sub1Matches.slice();
           } else {
             generateDynamicSub1Matches();
           }
 
-          if (data.mini1Sub2TeamA) mini1Sub2TeamA = data.mini1Sub2TeamA;
-          if (data.mini1Sub2TeamB) mini1Sub2TeamB = data.mini1Sub2TeamB;
+          if (data.mini1Sub2TeamA) mini1Sub2TeamA = data.mini1Sub2TeamA.slice();
+          if (data.mini1Sub2TeamB) mini1Sub2TeamB = data.mini1Sub2TeamB.slice();
           if (data.mini1Sub2KeoMode) mini1Sub2KeoMode = data.mini1Sub2KeoMode;
-          if (data.mini1Sub2Payment) mini1Sub2Payment = data.mini1Sub2Payment;
+          if (data.mini1Sub2Payment) mini1Sub2Payment = Object.assign({}, data.mini1Sub2Payment);
 
           if (Array.isArray(data.miniGame1Sub2Matches) && data.miniGame1Sub2Matches.length >= 17) {
-            miniGame1Sub2Matches = data.miniGame1Sub2Matches;
+            miniGame1Sub2Matches = typeof cloneMiniMatches === 'function'
+              ? cloneMiniMatches(data.miniGame1Sub2Matches)
+              : data.miniGame1Sub2Matches.slice();
           } else {
             generateDynamicSub2Matches();
+          }
+
+          // Đồng bộ độc lập Mini Game Open 1
+          if (Array.isArray(data.mini1Open1TeamA)) mini1Open1TeamA = data.mini1Open1TeamA.slice();
+          if (Array.isArray(data.mini1Open1TeamB)) mini1Open1TeamB = data.mini1Open1TeamB.slice();
+          if (data.mini1Open1KeoMode) mini1Open1KeoMode = data.mini1Open1KeoMode;
+          if (data.mini1Open1Payment && typeof data.mini1Open1Payment === 'object') {
+            mini1Open1Payment = Object.assign({}, data.mini1Open1Payment);
+          }
+          if (Array.isArray(data.miniGame1Open1Matches)) {
+            miniGame1Open1Matches = typeof cloneMiniMatches === 'function'
+              ? cloneMiniMatches(data.miniGame1Open1Matches)
+              : data.miniGame1Open1Matches.slice();
+          }
+
+          // Đồng bộ độc lập Mini Game Open 2
+          if (Array.isArray(data.mini1Open2TeamA)) mini1Open2TeamA = data.mini1Open2TeamA.slice();
+          if (Array.isArray(data.mini1Open2TeamB)) mini1Open2TeamB = data.mini1Open2TeamB.slice();
+          if (data.mini1Open2KeoMode) mini1Open2KeoMode = data.mini1Open2KeoMode;
+          if (data.mini1Open2Payment && typeof data.mini1Open2Payment === 'object') {
+            mini1Open2Payment = Object.assign({}, data.mini1Open2Payment);
+          }
+          if (Array.isArray(data.miniGame1Open2Matches)) {
+            miniGame1Open2Matches = typeof cloneMiniMatches === 'function'
+              ? cloneMiniMatches(data.miniGame1Open2Matches)
+              : data.miniGame1Open2Matches.slice();
           }
 
           if (Array.isArray(data.miniGame1Matches) && data.miniGame1Matches.length > 0) {
@@ -109,7 +139,12 @@
             autoBackupMemory = JSON.parse(JSON.stringify(data));
           } catch (e) {}
 
-          const validTabs = [...dates, "tonghop", "players", "minigame1", "minigame1_sub1", "minigame1_sub2", "minigame2", "minigame2_tour1", "minigame2_tour2"];
+          const validTabs = [
+            ...dates,
+            "tonghop", "players",
+            "minigame1", "minigame1_sub1", "minigame1_sub2", "minigame1_open1", "minigame1_open2",
+            "minigame2", "minigame2_tour1", "minigame2_tour2"
+          ];
           if (!currentTab || !validTabs.includes(currentTab)) {
             currentTab = getClosestOrCurrentDate(dates);
           }
@@ -139,6 +174,10 @@
       miniGame1Matches = DEFAULT_MINI1_DATA;
       generateDynamicSub1Matches();
       generateDynamicSub2Matches();
+      if (typeof ensureOpenMatches === 'function') {
+        ensureOpenMatches('open1');
+        ensureOpenMatches('open2');
+      }
       generateMini2MatchesForGroup('A');
       generateMini2MatchesForGroup('B');
       currentTab = todayStr;
@@ -162,6 +201,8 @@
         mini1TeamA, mini1TeamB, mini1KeoMode, mini1Payment,
         mini1Sub1TeamA, mini1Sub1TeamB, mini1Sub1KeoMode, mini1Sub1Payment, miniGame1Sub1Matches,
         mini1Sub2TeamA, mini1Sub2TeamB, mini1Sub2KeoMode, mini1Sub2Payment, miniGame1Sub2Matches,
+        mini1Open1TeamA, mini1Open1TeamB, mini1Open1KeoMode, mini1Open1Payment, miniGame1Open1Matches,
+        mini1Open2TeamA, mini1Open2TeamB, mini1Open2KeoMode, mini1Open2Payment, miniGame1Open2Matches,
         miniGame1Matches,
         mini2PairsA, mini2PairsB, mini2MatchesA, mini2MatchesB, mini2Knockout,
         mini2Tour1Content, mini2Tour2Content, mini2KeoMode, mini2Payment

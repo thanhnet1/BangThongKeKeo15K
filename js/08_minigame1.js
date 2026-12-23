@@ -1,7 +1,25 @@
 // ==========================================================================
-// MODULE 08: MINIGAME 1 (Team A/B chính, Minigame 20/10, Minigame 20/10 - 17 Trận, Mini Game Open 1 & 2)
+// MODULE 08: MINIGAME 1 (Team A/B chính, Minigame 20/10, Minigame Hoà Lạc, Mini Game Open 1 & 2)
 // ==========================================================================
 /* ████████████████ MODULE MINIGAME1 · MINIGAME 1 ████████████████ */
+/* ▼▼▼ KHỐI [MINIGAME1-CLONE-HELPER] ▼▼▼ BẮT ĐẦU */
+    function cloneMiniMatches(matches) {
+      return (matches || []).map((m, idx) => ({
+        id: m.id !== undefined ? m.id : idx + 1,
+        code: m.code || `M${String(idx + 1).padStart(2, '0')}`,
+        category: m.category || "Đôi Nam Nữ",
+        group: m.group || "",
+        a1: m.a1 || "",
+        a2: m.a2 || "",
+        scoreA: m.scoreA ?? "",
+        scoreB: m.scoreB ?? "",
+        b1: m.b1 || "",
+        b2: m.b2 || "",
+        customWin: m.customWin !== undefined ? m.customWin : 5,
+        customLose: m.customLose !== undefined ? m.customLose : -15
+      }));
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-CLONE-HELPER] ▲▲▲ */
 /* ▼▼▼ KHỐI [MINIGAME1-TEAM-DATA] ▼▼▼ BẮT ĐẦU */
     let mini1TeamA = ["Tiến Thọ", "Long Diễn", "Phú Mỗ", "Hà Giấy", "Tuấn La", "Châu Sĩ", "Vân Đình", "Cẩm Ly", "Minh Hạnh"];
     let mini1TeamB = ["Trí Đỏ", "Thành Sóc", "Dũng Ngạc", "Lợi Trí", "Điền Chèm", "Quỳnh Cool", "Hải Hà", "Minh Vượng"];
@@ -671,18 +689,18 @@
     let miniGame1Sub2Matches = [];
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-SUB2-DATA] ▲▲▲ */
 /* ▼▼▼ KHỐI [MINIGAME1-SUB2-FUNCS] ▼▼▼ BẮT ĐẦU */
-    window.getCurrentRoster = function() {
-      let malesA = mini1Sub2TeamA.filter(name => {
+    function buildRosterFromTeams(teamA, teamB) {
+      let malesA = teamA.filter(name => {
         let p = players.find(x => x.name === name);
         return p ? p.gender === 'Nam' : true;
       });
-      let femalesA = mini1Sub2TeamA.filter(name => !malesA.includes(name));
+      let femalesA = teamA.filter(name => !malesA.includes(name));
 
-      let malesB = mini1Sub2TeamB.filter(name => {
+      let malesB = teamB.filter(name => {
         let p = players.find(x => x.name === name);
         return p ? p.gender === 'Nam' : true;
       });
-      let femalesB = mini1Sub2TeamB.filter(name => !malesB.includes(name));
+      let femalesB = teamB.filter(name => !malesB.includes(name));
 
       while (malesA.length < 5) malesA.push("");
       while (femalesA.length < 3) femalesA.push("");
@@ -693,10 +711,14 @@
         "nam_1": malesA[0], "nam_2": malesA[1], "nam_3": malesA[2], "nam_4": malesA[3], "nam_5": malesA[4],
         "nu_1": femalesA[0], "nu_2": femalesA[1], "nu_1_doi": femalesB[0] || femalesA[0], "nu_2_doi": femalesB[1] || femalesA[1]
       };
+    }
+
+    window.getCurrentRoster = function() {
+      return buildRosterFromTeams(mini1Sub2TeamA, mini1Sub2TeamB);
     };
 
     function generateDynamicSub2Matches() {
-      const currentRoster = window.getCurrentRoster ? window.getCurrentRoster() : {};
+      const currentRoster = buildRosterFromTeams(mini1Sub2TeamA, mini1Sub2TeamB);
 
       if (!miniGame1Sub2Matches || miniGame1Sub2Matches.length < 17) {
         miniGame1Sub2Matches = minigame2010Matches.map((match) => ({
@@ -714,6 +736,7 @@
           customLose: -15
         }));
       } else {
+        miniGame1Sub2Matches = cloneMiniMatches(miniGame1Sub2Matches);
         miniGame1Sub2Matches.forEach((m, idx) => {
           if (minigame2010Matches[idx]) {
             const matchInfo = minigame2010Matches[idx];
@@ -798,6 +821,12 @@
           let idx = mini1Sub2TeamB.indexOf(oldName);
           if (idx !== -1) mini1Sub2TeamB[idx] = trimmed;
         }
+        miniGame1Sub2Matches.forEach(m => {
+          if (m.a1 === oldName) m.a1 = trimmed;
+          if (m.a2 === oldName) m.a2 = trimmed;
+          if (m.b1 === oldName) m.b1 = trimmed;
+          if (m.b2 === oldName) m.b2 = trimmed;
+        });
         let pObj = players.find(p => p.name === oldName);
         if (pObj) pObj.name = trimmed;
         syncVdvsFromPlayers();
@@ -810,6 +839,12 @@
       if (confirm(`Xóa VĐV ${name} khỏi Team ${team}?`)) {
         if (team === 'A') mini1Sub2TeamA = mini1Sub2TeamA.filter(v => v !== name);
         else mini1Sub2TeamB = mini1Sub2TeamB.filter(v => v !== name);
+        miniGame1Sub2Matches.forEach(m => {
+          if (m.a1 === name) m.a1 = "";
+          if (m.a2 === name) m.a2 = "";
+          if (m.b1 === name) m.b1 = "";
+          if (m.b2 === name) m.b2 = "";
+        });
         saveDataToFirestore();
         renderCurrentTab();
       }
@@ -1006,7 +1041,7 @@
       container.innerHTML = colorizeHamText(html);
     }
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-SUB2-TAB] ▲▲▲ */
-/* ▼▼▼ KHỐI [MINIGAME1-OPEN-DATA] · Mini Game Open 1 & 2 (Cấu trúc tương tự Mini Game Hoà Lạc) ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [MINIGAME1-OPEN-DATA] · Mini Game Open 1 & 2 (Độc lập hoàn toàn) ▼▼▼ BẮT ĐẦU */
     if (!titlesConfig.subOpen1) titlesConfig.subOpen1 = "Mini Game Open 1";
     if (!titlesConfig.subOpen2) titlesConfig.subOpen2 = "Mini Game Open 2";
 
@@ -1025,33 +1060,35 @@
     const OPEN_STATE_MAP = {
       open1: {
         getTeamA: () => mini1Open1TeamA,
-        setTeamA: (v) => { mini1Open1TeamA = v; },
+        setTeamA: (v) => { mini1Open1TeamA = v.slice(); },
         getTeamB: () => mini1Open1TeamB,
-        setTeamB: (v) => { mini1Open1TeamB = v; },
+        setTeamB: (v) => { mini1Open1TeamB = v.slice(); },
         getKeo: () => mini1Open1KeoMode,
         setKeo: (v) => { mini1Open1KeoMode = v; },
         getPayment: () => mini1Open1Payment,
         getMatches: () => miniGame1Open1Matches,
-        setMatches: (v) => { miniGame1Open1Matches = v; },
+        setMatches: (v) => { miniGame1Open1Matches = cloneMiniMatches(v); },
         partPrefix: "open1-tab",
         payPrefix: "open1",
         titleKey: "subOpen1",
-        defaultLabel: "Mini Game Open 1"
+        defaultLabel: "Mini Game Open 1",
+        changeKeoFnName: "changeOpen1KeoMode"
       },
       open2: {
         getTeamA: () => mini1Open2TeamA,
-        setTeamA: (v) => { mini1Open2TeamA = v; },
+        setTeamA: (v) => { mini1Open2TeamA = v.slice(); },
         getTeamB: () => mini1Open2TeamB,
-        setTeamB: (v) => { mini1Open2TeamB = v; },
+        setTeamB: (v) => { mini1Open2TeamB = v.slice(); },
         getKeo: () => mini1Open2KeoMode,
         setKeo: (v) => { mini1Open2KeoMode = v; },
         getPayment: () => mini1Open2Payment,
         getMatches: () => miniGame1Open2Matches,
-        setMatches: (v) => { miniGame1Open2Matches = v; },
+        setMatches: (v) => { miniGame1Open2Matches = cloneMiniMatches(v); },
         partPrefix: "open2-tab",
         payPrefix: "open2",
         titleKey: "subOpen2",
-        defaultLabel: "Mini Game Open 2"
+        defaultLabel: "Mini Game Open 2",
+        changeKeoFnName: "changeOpen2KeoMode"
       }
     };
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-OPEN-DATA] ▲▲▲ */
@@ -1059,10 +1096,10 @@
     function ensureOpenMatches(openKey) {
       const cfg = OPEN_STATE_MAP[openKey];
       if (!cfg) return;
-      const roster = window.getCurrentRoster ? window.getCurrentRoster() : {};
+      const roster = buildRosterFromTeams(cfg.getTeamA(), cfg.getTeamB());
       let list = cfg.getMatches();
       if (!Array.isArray(list) || list.length === 0) {
-        list = minigame2010Matches.map((match) => ({
+        const initialMatches = minigame2010Matches.map((match) => ({
           id: match.id,
           code: match.code,
           category: match.type,
@@ -1076,7 +1113,7 @@
           customWin: 5,
           customLose: -15
         }));
-        cfg.setMatches(list);
+        cfg.setMatches(initialMatches);
       }
     }
 
@@ -1093,7 +1130,7 @@
       renderCurrentTab();
     }
 
-    function changeOpenKeoMode(openKey, mode) {
+    function setOpenKeoMode(openKey, mode) {
       const cfg = OPEN_STATE_MAP[openKey];
       if (!cfg) return;
       cfg.setKeo(mode);
@@ -1239,7 +1276,7 @@
     }
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-OPEN-FUNCS] ▲▲▲ */
 /* ▼▼▼ KHỐI [MINIGAME1-OPEN-TAB] ▼▼▼ BẮT ĐẦU */
-    function renderMiniGame1OpenTab(container, openKey) {
+    function renderOpenTabByKey(container, openKey) {
       const cfg = OPEN_STATE_MAP[openKey];
       if (!cfg) return;
       ensureOpenMatches(openKey);
@@ -1348,8 +1385,6 @@
       let btcThuVeCalculated = sumAmThucTe + sumBringBack;
       let quyCon = sumThucThu - Math.abs(btcThuVeCalculated);
 
-      const changeKeoFnName = openKey === 'open1' ? 'changeOpen1KeoMode' : 'changeOpen2KeoMode';
-
       let html = renderComponent(`minigame1.${partPrefix}`, {
         titlesConfig_subOpen: titleVal,
         playedCount, totalM, winA, scoreAAll,
@@ -1371,7 +1406,7 @@
           const color = idx !== -1 ? VDV_COLORS[idx % VDV_COLORS.length] : '#0369a1';
           return renderComponent(`minigame1.${partPrefix}-div-2`, { color, index_plus1: (index + 1), v, index });
         }).join(''),
-        renderKeoSelectDropdown: renderKeoSelectDropdown(keoMode, changeKeoFnName),
+        renderKeoSelectDropdown: renderKeoSelectDropdown(keoMode, cfg.changeKeoFnName),
         freeKeoHeader: (keoMode === 'free' ? '<th style="width:100px;" class="th-money">MỆNH GIÁ</th>' : ''),
         matches_rows: (teamA.length > 0 && teamB.length > 0 ? matchesList.map((m, idx) => {
           let sA = parseInt(m.scoreA);
@@ -1419,8 +1454,8 @@
       container.innerHTML = colorizeHamText(html);
     }
 
-    function changeOpen1KeoMode(mode) { changeOpenKeoMode('open1', mode); }
-    function changeOpen2KeoMode(mode) { changeOpenKeoMode('open2', mode); }
-    function renderMiniGame1Open1Tab(container) { renderMiniGame1OpenTab(container, 'open1'); }
-    function renderMiniGame1Open2Tab(container) { renderMiniGame1OpenTab(container, 'open2'); }
+    function changeOpen1KeoMode(mode) { setOpenKeoMode('open1', mode); }
+    function changeOpen2KeoMode(mode) { setOpenKeoMode('open2', mode); }
+    function renderMiniGame1Open1Tab(container) { renderOpenTabByKey(container, 'open1'); }
+    function renderMiniGame1Open2Tab(container) { renderOpenTabByKey(container, 'open2'); }
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-OPEN-TAB] ▲▲▲ */

@@ -19,6 +19,41 @@
         customLose: m.customLose !== undefined ? m.customLose : -15
       }));
     }
+
+    function persistOpenLocal(openKey) {
+      const cfg = OPEN_STATE_MAP[openKey];
+      if (!cfg) return;
+      try {
+        localStorage.setItem(`cmtd_mini1_${openKey}`, JSON.stringify({
+          teamA: cfg.getTeamA(),
+          teamB: cfg.getTeamB(),
+          keoMode: cfg.getKeo(),
+          payment: cfg.getPayment(),
+          matches: cfg.getMatches()
+        }));
+      } catch (e) {}
+    }
+
+    function restoreOpenLocal(openKey) {
+      const cfg = OPEN_STATE_MAP[openKey];
+      if (!cfg) return;
+      try {
+        const raw = localStorage.getItem(`cmtd_mini1_${openKey}`);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.teamA) && parsed.teamA.length > 0) cfg.setTeamA(parsed.teamA);
+        if (Array.isArray(parsed.teamB) && parsed.teamB.length > 0) cfg.setTeamB(parsed.teamB);
+        if (parsed.keoMode) cfg.setKeo(parsed.keoMode);
+        if (parsed.payment && typeof parsed.payment === 'object') {
+          const target = cfg.getPayment();
+          Object.keys(target).forEach(k => delete target[k]);
+          Object.assign(target, parsed.payment);
+        }
+        if (Array.isArray(parsed.matches) && parsed.matches.length > 0) {
+          cfg.setMatches(parsed.matches);
+        }
+      } catch (e) {}
+    }
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-CLONE-HELPER] ▲▲▲ */
 /* ▼▼▼ KHỐI [MINIGAME1-TEAM-DATA] ▼▼▼ BẮT ĐẦU */
     let mini1TeamA = ["Tiến Thọ", "Long Diễn", "Phú Mỗ", "Hà Giấy", "Tuấn La", "Châu Sĩ", "Vân Đình", "Cẩm Ly", "Minh Hạnh"];
@@ -1041,15 +1076,50 @@
       container.innerHTML = colorizeHamText(html);
     }
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-SUB2-TAB] ▲▲▲ */
-/* ▼▼▼ KHỐI [MINIGAME1-OPEN-DATA] · Mini Game Open 1 & 2 (Độc lập hoàn toàn) ▼▼▼ BẮT ĐẦU */
-    if (!titlesConfig.subOpen1) titlesConfig.subOpen1 = "Mini Game Open 1";
+/* ▼▼▼ KHỐI [MINIGAME1-OPEN-DATA] · Minigame Tất Niên 2026 (open1) & Open 2 (Độc lập hoàn toàn) ▼▼▼ BẮT ĐẦU */
+    if (!titlesConfig.subOpen1) titlesConfig.subOpen1 = "Minigame Tất Niên 2026";
     if (!titlesConfig.subOpen2) titlesConfig.subOpen2 = "Mini Game Open 2";
 
-    let mini1Open1TeamA = ["Tuấn La", "Phú Mỗ", "Tiến Thọ", "Châu Sĩ", "Long Diễn", "Vân Đình", "Minh Hạnh", "Cẩm Ly"];
-    let mini1Open1TeamB = ["Thành Sóc", "Trường Giang", "Trí Đỏ", "Lợi Trí", "Thanh Đàm", "Gà Tre", "Minh Vượng", "Hải Hà"];
+    const DEFAULT_OPEN1_TEAM_A = [
+      "Tiến Thọ", "Thanh Đàm", "Giang Tống", "Long Diễn",
+      "Lợi Trì", "Hà Giấy", "Châu Sĩ", "Vân Đình", "Gà Tre"
+    ];
+    const DEFAULT_OPEN1_TEAM_B = [
+      "Trí Đỏ", "Thành Ong", "Phú Mỗ", "Khoa Đăng",
+      "Duy Phú", "Điền Chèm", "Tuấn La", "Quỳnh Cool", "Cẩm Ly"
+    ];
+
+    const DEFAULT_OPEN1_MATCHES = [
+      { id: 1, code: "M01", category: "Nam - Nữ", a1: "Giang Tống", a2: "Vân Đình", scoreA: "", scoreB: "", b1: "Phú Mỗ", b2: "Quỳnh Cool", customWin: 5, customLose: -15 },
+      { id: 2, code: "M02", category: "Nam - Nam", a1: "Tiến Thọ", a2: "Thanh Đàm", scoreA: "", scoreB: "", b1: "Trí Đỏ", b2: "Thành Ong", customWin: 5, customLose: -15 },
+      { id: 3, code: "M03", category: "Nam - Nam", a1: "Long Diễn", a2: "Châu Sĩ", scoreA: "", scoreB: "", b1: "Khoa Đăng", b2: "Tuấn La", customWin: 5, customLose: -15 },
+      { id: 4, code: "M04", category: "Nam - Nam", a1: "Lợi Trì", a2: "Hà Giấy", scoreA: "", scoreB: "", b1: "Duy Phú", b2: "Điền Chèm", customWin: 5, customLose: -15 },
+      { id: 5, code: "M05", category: "Nam - Nam", a1: "Thanh Đàm", a2: "Giang Tống", scoreA: "", scoreB: "", b1: "Thành Ong", b2: "Phú Mỗ", customWin: 5, customLose: -15 },
+      { id: 6, code: "M06", category: "Nam - Nữ", a1: "Long Diễn", a2: "Vân Đình", scoreA: "", scoreB: "", b1: "Khoa Đăng", b2: "Quỳnh Cool", customWin: 5, customLose: -15 },
+      { id: 7, code: "M07", category: "Nam - Nữ", a1: "Giang Tống", a2: "Gà Tre", scoreA: "", scoreB: "", b1: "Phú Mỗ", b2: "Cẩm Ly", customWin: 5, customLose: -15 },
+      { id: 8, code: "M08", category: "Nam - Nam", a1: "Tiến Thọ", a2: "Lợi Trì", scoreA: "", scoreB: "", b1: "Trí Đỏ", b2: "Duy Phú", customWin: 5, customLose: -15 },
+      { id: 9, code: "M09", category: "Nam - Nam", a1: "Long Diễn", a2: "Hà Giấy", scoreA: "", scoreB: "", b1: "Khoa Đăng", b2: "Điền Chèm", customWin: 5, customLose: -15 },
+      { id: 10, code: "M10", category: "Nam - Nữ", a1: "Thanh Đàm", a2: "Vân Đình", scoreA: "", scoreB: "", b1: "Thành Ong", b2: "Quỳnh Cool", customWin: 5, customLose: -15 },
+      { id: 11, code: "M11", category: "Nam - Nam", a1: "Tiến Thọ", a2: "Giang Tống", scoreA: "", scoreB: "", b1: "Trí Đỏ", b2: "Phú Mỗ", customWin: 5, customLose: -15 },
+      { id: 12, code: "M12", category: "Nam - Nữ", a1: "Thanh Đàm", a2: "Gà Tre", scoreA: "", scoreB: "", b1: "Thành Ong", b2: "Cẩm Ly", customWin: 5, customLose: -15 },
+      { id: 13, code: "M13", category: "Nam - Nữ", a1: "Tiến Thọ", a2: "Vân Đình", scoreA: "", scoreB: "", b1: "Trí Đỏ", b2: "Quỳnh Cool", customWin: 5, customLose: -15 },
+      { id: 14, code: "M14", category: "Nam - Nam", a1: "Giang Tống", a2: "Châu Sĩ", scoreA: "", scoreB: "", b1: "Phú Mỗ", b2: "Tuấn La", customWin: 5, customLose: -15 },
+      { id: 15, code: "M15", category: "Nam - Nam", a1: "Giang Tống", a2: "Lợi Trì", scoreA: "", scoreB: "", b1: "Phú Mỗ", b2: "Duy Phú", customWin: 5, customLose: -15 },
+      { id: 16, code: "M16", category: "Nam - Nữ", a1: "Long Diễn", a2: "Gà Tre", scoreA: "", scoreB: "", b1: "Khoa Đăng", b2: "Cẩm Ly", customWin: 5, customLose: -15 },
+      { id: 17, code: "M17", category: "Nam - Nam", a1: "Hà Giấy", a2: "Châu Sĩ", scoreA: "", scoreB: "", b1: "Điền Chèm", b2: "Tuấn La", customWin: 5, customLose: -15 },
+      { id: 18, code: "M18", category: "Đôi Nữ Nữ", a1: "Vân Đình", a2: "Gà Tre", scoreA: "", scoreB: "", b1: "Quỳnh Cool", b2: "Cẩm Ly", customWin: 5, customLose: -15 },
+      { id: 19, code: "M19", category: "Đôi Nam Nam", a1: "Thanh Đàm", a2: "Hà Giấy", scoreA: "", scoreB: "", b1: "Thành Ong", b2: "Điền Chèm", customWin: 5, customLose: -15 },
+      { id: 20, code: "M20", category: "Đôi Nam Nam", a1: "Long Diễn", a2: "Lợi Trì", scoreA: "", scoreB: "", b1: "Khoa Đăng", b2: "Duy Phú", customWin: 5, customLose: -15 },
+      { id: 21, code: "M21", category: "Đôi Nam Nam", a1: "Thanh Đàm", a2: "Châu Sĩ", scoreA: "", scoreB: "", b1: "Thành Ong", b2: "Tuấn La", customWin: 5, customLose: -15 },
+      { id: 22, code: "M22", category: "Đôi Nam Nữ", a1: "Tiến Thọ", a2: "Gà Tre", scoreA: "", scoreB: "", b1: "Trí Đỏ", b2: "Cẩm Ly", customWin: 5, customLose: -15 },
+      { id: 23, code: "M23", category: "Đôi Nam Nữ", a1: "Tiến Thọ", a2: "Long Diễn", scoreA: "", scoreB: "", b1: "Trí Đỏ", b2: "Khoa Đăng", customWin: 5, customLose: -15 }
+    ];
+
+    let mini1Open1TeamA = DEFAULT_OPEN1_TEAM_A.slice();
+    let mini1Open1TeamB = DEFAULT_OPEN1_TEAM_B.slice();
     let mini1Open1KeoMode = "default";
     let mini1Open1Payment = {};
-    let miniGame1Open1Matches = [];
+    let miniGame1Open1Matches = cloneMiniMatches(DEFAULT_OPEN1_MATCHES);
 
     let mini1Open2TeamA = ["Tuấn La", "Phú Mỗ", "Tiến Thọ", "Châu Sĩ", "Long Diễn", "Vân Đình", "Minh Hạnh", "Cẩm Ly"];
     let mini1Open2TeamB = ["Thành Sóc", "Trường Giang", "Trí Đỏ", "Lợi Trí", "Thanh Đàm", "Gà Tre", "Minh Vượng", "Hải Hà"];
@@ -1071,7 +1141,7 @@
         partPrefix: "open1-tab",
         payPrefix: "open1",
         titleKey: "subOpen1",
-        defaultLabel: "Mini Game Open 1",
+        defaultLabel: "Minigame Tất Niên 2026",
         changeKeoFnName: "changeOpen1KeoMode"
       },
       open2: {
@@ -1096,9 +1166,13 @@
     function ensureOpenMatches(openKey) {
       const cfg = OPEN_STATE_MAP[openKey];
       if (!cfg) return;
-      const roster = buildRosterFromTeams(cfg.getTeamA(), cfg.getTeamB());
       let list = cfg.getMatches();
       if (!Array.isArray(list) || list.length === 0) {
+        if (openKey === 'open1') {
+          cfg.setMatches(DEFAULT_OPEN1_MATCHES);
+          return;
+        }
+        const roster = buildRosterFromTeams(cfg.getTeamA(), cfg.getTeamB());
         const initialMatches = minigame2010Matches.map((match) => ({
           id: match.id,
           code: match.code,
@@ -1117,6 +1191,68 @@
       }
     }
 
+    function renderOpenStatsTable(openKey) {
+      const cfg = OPEN_STATE_MAP[openKey];
+      if (!cfg) return "";
+      const teamA = cfg.getTeamA() || [];
+      const teamB = cfg.getTeamB() || [];
+      const matches = cfg.getMatches() || [];
+      const maxRows = Math.max(teamA.length, teamB.length);
+
+      const countPlayerMatches = (name) => {
+        if (!name) return 0;
+        return matches.reduce((acc, m) => {
+          const inA = m.a1 === name || m.a2 === name;
+          const inB = m.b1 === name || m.b2 === name;
+          return acc + ((inA || inB) ? 1 : 0);
+        }, 0);
+      };
+
+      let totalA = 0, totalB = 0, rowsHtml = "";
+      for (let i = 0; i < maxRows; i++) {
+        const pA = teamA[i] || "";
+        const pB = teamB[i] || "";
+        const cA = pA ? countPlayerMatches(pA) : 0;
+        const cB = pB ? countPlayerMatches(pB) : 0;
+        totalA += cA;
+        totalB += cB;
+        rowsHtml += `
+          <tr>
+            <td style="text-align:center;font-weight:700;">${i + 1}</td>
+            <td>${pA || "-"}</td>
+            <td style="text-align:center;font-weight:700;">${pA ? cA : "-"}</td>
+            <td>${pB || "-"}</td>
+            <td style="text-align:center;font-weight:700;">${pB ? cB : "-"}</td>
+          </tr>
+        `;
+      }
+
+      return `
+        <div class="table-wrap" style="margin-top:16px;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:60px;text-align:center;">Hạng</th>
+                <th>VĐV Team A</th>
+                <th style="width:110px;text-align:center;">Số trận (A)</th>
+                <th>VĐV Team B</th>
+                <th style="width:110px;text-align:center;">Số trận (B)</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+            <tfoot>
+              <tr>
+                <td colspan="2" style="font-weight:800;">Tổng lượt VĐV Team A:</td>
+                <td style="text-align:center;font-weight:800;">${totalA}</td>
+                <td style="font-weight:800;">Tổng lượt Team B: ${totalB}</td>
+                <td style="text-align:center;font-weight:800;">${totalA + totalB}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      `;
+    }
+
     function toggleOpenPayment(openKey, payKey) {
       if (!isAdminVerified) {
         alert("🔒 Tính năng này đang bị khóa. Vui lòng bấm nút 'Đăng Nhập Admin' ở góc trên để mở khóa.");
@@ -1126,6 +1262,7 @@
       if (!cfg) return;
       const paymentObj = cfg.getPayment();
       paymentObj[payKey] = !paymentObj[payKey];
+      persistOpenLocal(openKey);
       saveDataToFirestore();
       renderCurrentTab();
     }
@@ -1134,6 +1271,7 @@
       const cfg = OPEN_STATE_MAP[openKey];
       if (!cfg) return;
       cfg.setKeo(mode);
+      persistOpenLocal(openKey);
       saveDataToFirestore();
       renderCurrentTab();
     }
@@ -1144,6 +1282,7 @@
       const list = cfg.getMatches();
       if (list[idx]) {
         list[idx][field] = val;
+        persistOpenLocal(openKey);
         saveDataToFirestore();
         renderCurrentTab();
       }
@@ -1165,6 +1304,7 @@
         customWin: 5,
         customLose: -15
       });
+      persistOpenLocal(openKey);
       saveDataToFirestore();
       renderCurrentTab();
     }
@@ -1176,6 +1316,7 @@
       if (list[idx] && confirm(`Bạn có chắc muốn xóa Trận ${idx + 1}?`)) {
         list.splice(idx, 1);
         list.forEach((m, i) => m.id = i + 1);
+        persistOpenLocal(openKey);
         saveDataToFirestore();
         renderCurrentTab();
       }
@@ -1200,6 +1341,7 @@
           players.push({ id: players.length + 1, name: name, gender: "Nam" });
           syncVdvsFromPlayers();
         }
+        persistOpenLocal(openKey);
         saveDataToFirestore();
         renderCurrentTab();
       }
@@ -1227,6 +1369,7 @@
         const pObj = players.find(p => p.name === oldName);
         if (pObj) pObj.name = trimmed;
         syncVdvsFromPlayers();
+        persistOpenLocal(openKey);
         saveDataToFirestore();
         renderCurrentTab();
       }
@@ -1244,6 +1387,7 @@
           if (m.b1 === name) m.b1 = "";
           if (m.b2 === name) m.b2 = "";
         });
+        persistOpenLocal(openKey);
         saveDataToFirestore();
         renderCurrentTab();
       }
@@ -1260,6 +1404,7 @@
       list[targetIdx] = temp;
       if (team === 'A') cfg.setTeamA(list);
       else cfg.setTeamB(list);
+      persistOpenLocal(openKey);
       saveDataToFirestore();
       renderCurrentTab();
     }
@@ -1270,6 +1415,7 @@
       const list = cfg.getMatches();
       if (list[idx]) {
         list[idx][field] = val;
+        persistOpenLocal(openKey);
         saveDataToFirestore();
         renderCurrentTab();
       }
@@ -1451,8 +1597,13 @@
         quyCon: (quyCon > 0 ? `+${quyCon}` : quyCon)
       });
 
-      container.innerHTML = colorizeHamText(html);
+      container.innerHTML = colorizeHamText(html) + renderOpenStatsTable(openKey);
     }
+
+    ensureOpenMatches('open1');
+    ensureOpenMatches('open2');
+    restoreOpenLocal('open1');
+    restoreOpenLocal('open2');
 
     function changeOpen1KeoMode(mode) { setOpenKeoMode('open1', mode); }
     function changeOpen2KeoMode(mode) { setOpenKeoMode('open2', mode); }

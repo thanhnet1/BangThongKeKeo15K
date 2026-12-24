@@ -1076,7 +1076,7 @@
       container.innerHTML = colorizeHamText(html);
     }
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-SUB2-TAB] ▲▲▲ */
-/* ▼▼▼ KHỐI [MINIGAME1-OPEN-DATA] · Minigame Tất Niên 2026 (open1) & Open 2 (Độc lập hoàn toàn) ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [MINIGAME1-OPEN-DATA] · Minigame Tất Niên 2026 (open1) & Open 2 (28 trận / 14 lượt / 2 sân) ▼▼▼ BẮT ĐẦU */
     if (!titlesConfig.subOpen1) titlesConfig.subOpen1 = "Minigame Tất Niên 2026";
     if (!titlesConfig.subOpen2) titlesConfig.subOpen2 = "Mini Game Open 2";
 
@@ -1121,11 +1121,75 @@
     let mini1Open1Payment = {};
     let miniGame1Open1Matches = cloneMiniMatches(DEFAULT_OPEN1_MATCHES);
 
-    let mini1Open2TeamA = ["Tuấn La", "Phú Mỗ", "Tiến Thọ", "Châu Sĩ", "Long Diễn", "Vân Đình", "Minh Hạnh", "Cẩm Ly"];
-    let mini1Open2TeamB = ["Thành Sóc", "Trường Giang", "Trí Đỏ", "Lợi Trí", "Thanh Đàm", "Gà Tre", "Minh Vượng", "Hải Hà"];
+    /* --- Dữ liệu Open 2 theo file Excel 28 trận / 14 lượt / 2 sân --- */
+    const DEFAULT_OPEN2_ROSTER_A = [
+      { rankKey: "nam1", rankLabel: "Nam 1", name: "Tiến Thọ", target: 7 },
+      { rankKey: "nam2", rankLabel: "Nam 2", name: "Thanh Đàm", target: 7 },
+      { rankKey: "nam3", rankLabel: "Nam 3", name: "Giang Tống", target: 7 },
+      { rankKey: "nam4", rankLabel: "Nam 4", name: "Long Diễn", target: 7 },
+      { rankKey: "nam5", rankLabel: "Nam 5", name: "Lợi Trí", target: 6 },
+      { rankKey: "nam6", rankLabel: "Nam 6", name: "Hà Giấy", target: 6 },
+      { rankKey: "nam7", rankLabel: "Nam 7", name: "Châu Sĩ", target: 6 },
+      { rankKey: "nữ8",  rankLabel: "Nữ 8",  name: "Vân Đình", target: 5 },
+      { rankKey: "nữ9",  rankLabel: "Nữ 9",  name: "Gà Tre", target: 5 }
+    ];
+
+    const DEFAULT_OPEN2_ROSTER_B = [
+      { rankKey: "nam1", rankLabel: "Nam 1", name: "Trí Đô", target: 7 },
+      { rankKey: "nam2", rankLabel: "Nam 2", name: "Thành Ong", target: 7 },
+      { rankKey: "nam3", rankLabel: "Nam 3", name: "Phú Mỗ", target: 7 },
+      { rankKey: "nam4", rankLabel: "Nam 4", name: "Khoa Bằng", target: 7 },
+      { rankKey: "nam5", rankLabel: "Nam 5", name: "Duy Phú", target: 6 },
+      { rankKey: "nam6", rankLabel: "Nam 6", name: "Điền Chèm", target: 6 },
+      { rankKey: "nam7", rankLabel: "Nam 7", name: "Tuấn La", target: 6 },
+      { rankKey: "nữ8",  rankLabel: "Nữ 8",  name: "Quỳnh Cool", target: 5 },
+      { rankKey: "nữ9",  rankLabel: "Nữ 9",  name: "Cẩm Ly", target: 5 }
+    ];
+
+    const OPEN2_MATCH_TEMPLATE = [
+      { id: 1,  round: 1,  court: "Sân 1", category: "Đôi nam",    pairLabel: "Nam hạng 6 + Nam hạng 7", r1: "nam6", r2: "nam7" },
+      { id: 2,  round: 1,  court: "Sân 2", category: "Đôi nam",    pairLabel: "Nam hạng 2 + Nam hạng 3", r1: "nam2", r2: "nam3" },
+      { id: 3,  round: 2,  court: "Sân 1", category: "Đôi nam",    pairLabel: "Nam hạng 4 + Nam hạng 5", r1: "nam4", r2: "nam5" },
+      { id: 4,  round: 2,  court: "Sân 2", category: "Đôi nam nữ", pairLabel: "Nam hạng 1 + Nữ hạng 9",  r1: "nam1", r2: "nữ9"  },
+      { id: 5,  round: 3,  court: "Sân 1", category: "Đôi nam",    pairLabel: "Nam hạng 2 + Nam hạng 7", r1: "nam2", r2: "nam7" },
+      { id: 6,  round: 3,  court: "Sân 2", category: "Đôi nam nữ", pairLabel: "Nam hạng 3 + Nữ hạng 8",  r1: "nam3", r2: "nữ8"  },
+      { id: 7,  round: 4,  court: "Sân 1", category: "Đôi nam",    pairLabel: "Nam hạng 1 + Nam hạng 6", r1: "nam1", r2: "nam6" },
+      { id: 8,  round: 4,  court: "Sân 2", category: "Đôi nam nữ", pairLabel: "Nam hạng 4 + Nữ hạng 9",  r1: "nam4", r2: "nữ9"  },
+      { id: 9,  round: 5,  court: "Sân 1", category: "Đôi nam",    pairLabel: "Nam hạng 2 + Nam hạng 4", r1: "nam2", r2: "nam4" },
+      { id: 10, round: 5,  court: "Sân 2", category: "Đôi nam",    pairLabel: "Nam hạng 3 + Nam hạng 5", r1: "nam3", r2: "nam5" },
+      { id: 11, round: 6,  court: "Sân 1", category: "Đôi nam",    pairLabel: "Nam hạng 1 + Nam hạng 7", r1: "nam1", r2: "nam7" },
+      { id: 12, round: 6,  court: "Sân 2", category: "Đôi nam nữ", pairLabel: "Nam hạng 4 + Nữ hạng 8",  r1: "nam4", r2: "nữ8"  },
+      { id: 13, round: 7,  court: "Sân 1", category: "Đôi nam",    pairLabel: "Nam hạng 2 + Nam hạng 6", r1: "nam2", r2: "nam6" },
+      { id: 14, round: 7,  court: "Sân 2", category: "Đôi nam nữ", pairLabel: "Nam hạng 3 + Nữ hạng 9",  r1: "nam3", r2: "nữ9"  },
+      { id: 15, round: 8,  court: "Sân 1", category: "Đôi nam",    pairLabel: "Nam hạng 1 + Nam hạng 4", r1: "nam1", r2: "nam4" },
+      { id: 16, round: 8,  court: "Sân 2", category: "Đôi nam",    pairLabel: "Nam hạng 5 + Nam hạng 7", r1: "nam5", r2: "nam7" },
+      { id: 17, round: 9,  court: "Sân 1", category: "Đôi nam",    pairLabel: "Nam hạng 3 + Nam hạng 6", r1: "nam3", r2: "nam6" },
+      { id: 18, round: 9,  court: "Sân 2", category: "Đôi nam nữ", pairLabel: "Nam hạng 2 + Nữ hạng 8",  r1: "nam2", r2: "nữ8"  },
+      { id: 19, round: 10, court: "Sân 1", category: "Đôi nam",    pairLabel: "Nam hạng 5 + Nam hạng 6", r1: "nam5", r2: "nam6" },
+      { id: 20, round: 10, court: "Sân 2", category: "Đôi nam",    pairLabel: "Nam hạng 4 + Nam hạng 7", r1: "nam4", r2: "nam7" },
+      { id: 21, round: 11, court: "Sân 1", category: "Đôi nam",    pairLabel: "Nam hạng 1 + Nam hạng 3", r1: "nam1", r2: "nam3" },
+      { id: 22, round: 11, court: "Sân 2", category: "Đôi nữ",     pairLabel: "Nữ hạng 8 + Nữ hạng 9",   r1: "nữ8",  r2: "nữ9"  },
+      { id: 23, round: 12, court: "Sân 1", category: "Đôi nam",    pairLabel: "Nam hạng 4 + Nam hạng 6", r1: "nam4", r2: "nam6" },
+      { id: 24, round: 12, court: "Sân 2", category: "Đôi nam",    pairLabel: "Nam hạng 2 + Nam hạng 5", r1: "nam2", r2: "nam5" },
+      { id: 25, round: 13, court: "Sân 1", category: "Đôi nam",    pairLabel: "Nam hạng 3 + Nam hạng 7", r1: "nam3", r2: "nam7" },
+      { id: 26, round: 13, court: "Sân 2", category: "Đôi nam nữ", pairLabel: "Nam hạng 1 + Nữ hạng 8",  r1: "nam1", r2: "nữ8"  },
+      { id: 27, round: 14, court: "Sân 1", category: "Đôi nam",    pairLabel: "Nam hạng 1 + Nam hạng 5", r1: "nam1", r2: "nam5" },
+      { id: 28, round: 14, court: "Sân 2", category: "Đôi nam nữ", pairLabel: "Nam hạng 2 + Nữ hạng 9",  r1: "nam2", r2: "nữ9"  }
+    ];
+
+    let mini1Open2RosterA = DEFAULT_OPEN2_ROSTER_A.map(x => Object.assign({}, x));
+    let mini1Open2RosterB = DEFAULT_OPEN2_ROSTER_B.map(x => Object.assign({}, x));
+    let mini1Open2TeamA = mini1Open2RosterA.map(x => x.name);
+    let mini1Open2TeamB = mini1Open2RosterB.map(x => x.name);
     let mini1Open2KeoMode = "default";
     let mini1Open2Payment = {};
-    let miniGame1Open2Matches = [];
+    let miniGame1Open2Matches = OPEN2_MATCH_TEMPLATE.map(t => ({
+      id: t.id, code: `M${String(t.id).padStart(2, '0')}`,
+      round: t.round, court: t.court, category: t.category, pairLabel: t.pairLabel,
+      r1: t.r1, r2: t.r2,
+      a1: "", a2: "", scoreA: "", scoreB: "", b1: "", b2: "",
+      customWin: 5, customLose: -15
+    }));
 
     const OPEN_STATE_MAP = {
       open1: {
@@ -1163,7 +1227,106 @@
     };
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-OPEN-DATA] ▲▲▲ */
 /* ▼▼▼ KHỐI [MINIGAME1-OPEN-FUNCS] ▼▼▼ BẮT ĐẦU */
+    function syncOpen2MatchesFromRoster() {
+      const mapA = {};
+      const mapB = {};
+      mini1Open2RosterA.forEach(item => { mapA[item.rankKey] = item.name; });
+      mini1Open2RosterB.forEach(item => { mapB[item.rankKey] = item.name; });
+      mini1Open2TeamA = mini1Open2RosterA.map(item => item.name);
+      mini1Open2TeamB = mini1Open2RosterB.map(item => item.name);
+
+      if (!Array.isArray(miniGame1Open2Matches) || miniGame1Open2Matches.length !== OPEN2_MATCH_TEMPLATE.length) {
+        miniGame1Open2Matches = OPEN2_MATCH_TEMPLATE.map(t => ({
+          id: t.id, code: `M${String(t.id).padStart(2, '0')}`,
+          round: t.round, court: t.court, category: t.category, pairLabel: t.pairLabel,
+          r1: t.r1, r2: t.r2,
+          a1: mapA[t.r1] || "", a2: mapA[t.r2] || "",
+          scoreA: "", scoreB: "",
+          b1: mapB[t.r1] || "", b2: mapB[t.r2] || "",
+          customWin: 5, customLose: -15
+        }));
+        return;
+      }
+
+      miniGame1Open2Matches.forEach((m, idx) => {
+        const tpl = OPEN2_MATCH_TEMPLATE[idx];
+        if (!tpl) return;
+        m.id = tpl.id;
+        m.code = `M${String(tpl.id).padStart(2, '0')}`;
+        m.round = tpl.round;
+        m.court = tpl.court;
+        m.category = tpl.category;
+        m.pairLabel = tpl.pairLabel;
+        m.r1 = tpl.r1;
+        m.r2 = tpl.r2;
+        m.a1 = mapA[tpl.r1] || "";
+        m.a2 = mapA[tpl.r2] || "";
+        m.b1 = mapB[tpl.r1] || "";
+        m.b2 = mapB[tpl.r2] || "";
+      });
+    }
+
+    function persistOpen2Local() {
+      try {
+        localStorage.setItem("cmtd_mini1_open2_v2", JSON.stringify({
+          rosterA: mini1Open2RosterA,
+          rosterB: mini1Open2RosterB,
+          keoMode: mini1Open2KeoMode,
+          payment: mini1Open2Payment,
+          matches: miniGame1Open2Matches
+        }));
+      } catch (e) {}
+    }
+
+    function restoreOpen2Local() {
+      try {
+        const raw = localStorage.getItem("cmtd_mini1_open2_v2");
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.rosterA) && parsed.rosterA.length === 9) mini1Open2RosterA = parsed.rosterA;
+        if (Array.isArray(parsed.rosterB) && parsed.rosterB.length === 9) mini1Open2RosterB = parsed.rosterB;
+        if (parsed.keoMode) mini1Open2KeoMode = parsed.keoMode;
+        if (parsed.payment && typeof parsed.payment === 'object') mini1Open2Payment = parsed.payment;
+        if (Array.isArray(parsed.matches) && parsed.matches.length === OPEN2_MATCH_TEMPLATE.length) {
+          miniGame1Open2Matches = parsed.matches;
+        }
+      } catch (e) {}
+    }
+
+    function updateOpen2RosterName(team, index, val) {
+      const roster = team === 'A' ? mini1Open2RosterA : mini1Open2RosterB;
+      if (!roster[index]) return;
+      const oldName = roster[index].name;
+      const trimmed = (val || "").trim();
+      roster[index].name = trimmed;
+      if (trimmed && !vdvs.includes(trimmed)) {
+        players.push({ id: players.length + 1, name: trimmed, gender: roster[index].rankKey.startsWith("nữ") ? "Nữ" : "Nam" });
+        syncVdvsFromPlayers();
+      }
+      if (oldName && mini1Open2Payment[`open2_${oldName}`] !== undefined) {
+        mini1Open2Payment[`open2_${trimmed}`] = mini1Open2Payment[`open2_${oldName}`];
+      }
+      syncOpen2MatchesFromRoster();
+      persistOpen2Local();
+      saveDataToFirestore();
+      renderCurrentTab();
+    }
+
+    function resetOpen2Roster() {
+      if (!confirm("Khôi phục danh sách VĐV mặc định của Team A & Team B cho Mini Game Open 2?")) return;
+      mini1Open2RosterA = DEFAULT_OPEN2_ROSTER_A.map(x => Object.assign({}, x));
+      mini1Open2RosterB = DEFAULT_OPEN2_ROSTER_B.map(x => Object.assign({}, x));
+      syncOpen2MatchesFromRoster();
+      persistOpen2Local();
+      saveDataToFirestore();
+      renderCurrentTab();
+    }
+
     function ensureOpenMatches(openKey) {
+      if (openKey === 'open2') {
+        syncOpen2MatchesFromRoster();
+        return;
+      }
       const cfg = OPEN_STATE_MAP[openKey];
       if (!cfg) return;
       let list = cfg.getMatches();
@@ -1262,7 +1425,8 @@
       if (!cfg) return;
       const paymentObj = cfg.getPayment();
       paymentObj[payKey] = !paymentObj[payKey];
-      persistOpenLocal(openKey);
+      if (openKey === 'open2') persistOpen2Local();
+      else persistOpenLocal(openKey);
       saveDataToFirestore();
       renderCurrentTab();
     }
@@ -1271,7 +1435,8 @@
       const cfg = OPEN_STATE_MAP[openKey];
       if (!cfg) return;
       cfg.setKeo(mode);
-      persistOpenLocal(openKey);
+      if (openKey === 'open2') persistOpen2Local();
+      else persistOpenLocal(openKey);
       saveDataToFirestore();
       renderCurrentTab();
     }
@@ -1282,13 +1447,15 @@
       const list = cfg.getMatches();
       if (list[idx]) {
         list[idx][field] = val;
-        persistOpenLocal(openKey);
+        if (openKey === 'open2') persistOpen2Local();
+        else persistOpenLocal(openKey);
         saveDataToFirestore();
         renderCurrentTab();
       }
     }
 
     function addOpenMatch(openKey) {
+      if (openKey === 'open2') return alert("Lịch Open 2 cố định 28 trận (14 lượt × 2 sân) theo mẫu Excel.");
       const cfg = OPEN_STATE_MAP[openKey];
       if (!cfg) return;
       const list = cfg.getMatches();
@@ -1310,6 +1477,7 @@
     }
 
     function deleteOpenMatch(openKey, idx) {
+      if (openKey === 'open2') return alert("Lịch Open 2 cố định 28 trận theo mẫu Excel.");
       const cfg = OPEN_STATE_MAP[openKey];
       if (!cfg) return;
       const list = cfg.getMatches();
@@ -1323,6 +1491,7 @@
     }
 
     function addOpenVdv(openKey, team) {
+      if (openKey === 'open2') return alert("Open 2 dùng 9 hạng cố định/team (7 nam + 2 nữ). Hãy sửa tên trực tiếp ở bảng Mở Team.");
       const cfg = OPEN_STATE_MAP[openKey];
       if (!cfg) return;
       const vdvName = prompt(`Nhập tên VĐV thêm vào Team ${team}:`);
@@ -1353,6 +1522,14 @@
       const newName = prompt(`Sửa tên VĐV "${oldName}":`, oldName);
       if (newName && newName.trim() !== "" && newName.trim() !== oldName) {
         const trimmed = newName.trim();
+        if (openKey === 'open2') {
+          const roster = team === 'A' ? mini1Open2RosterA : mini1Open2RosterB;
+          const idx = roster.findIndex(x => x.name === oldName);
+          if (idx !== -1) {
+            updateOpen2RosterName(team, idx, trimmed);
+            return;
+          }
+        }
         if (team === 'A') {
           const nextA = cfg.getTeamA().map(x => x === oldName ? trimmed : x);
           cfg.setTeamA(nextA);
@@ -1376,6 +1553,7 @@
     }
 
     function removeOpenVdv(openKey, team, name) {
+      if (openKey === 'open2') return alert("Open 2 giữ đủ 9 hạng/team theo mẫu Excel.");
       const cfg = OPEN_STATE_MAP[openKey];
       if (!cfg) return;
       if (confirm(`Xóa VĐV ${name} khỏi Team ${team}?`)) {
@@ -1394,6 +1572,7 @@
     }
 
     function moveOpenVdv(openKey, team, index, direction) {
+      if (openKey === 'open2') return;
       const cfg = OPEN_STATE_MAP[openKey];
       if (!cfg) return;
       const list = (team === 'A' ? cfg.getTeamA() : cfg.getTeamB()).slice();
@@ -1415,14 +1594,262 @@
       const list = cfg.getMatches();
       if (list[idx]) {
         list[idx][field] = val;
-        persistOpenLocal(openKey);
+        if (openKey === 'open2') persistOpen2Local();
+        else persistOpenLocal(openKey);
         saveDataToFirestore();
         renderCurrentTab();
       }
     }
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-OPEN-FUNCS] ▲▲▲ */
 /* ▼▼▼ KHỐI [MINIGAME1-OPEN-TAB] ▼▼▼ BẮT ĐẦU */
+    function renderMiniGame1Open2ExcelTab(container) {
+      syncOpen2MatchesFromRoster();
+
+      const matches = miniGame1Open2Matches;
+      let winA = 0, winB = 0, scoreAAll = 0, scoreBAll = 0, playedCount = 0;
+      matches.forEach(m => {
+        const sA = parseInt(m.scoreA);
+        const sB = parseInt(m.scoreB);
+        if (!isNaN(sA) && !isNaN(sB)) {
+          playedCount++;
+          scoreAAll += sA;
+          scoreBAll += sB;
+          if (sA > sB) winA++;
+          else if (sB > sA) winB++;
+        }
+      });
+
+      const rosterRowsHtml = mini1Open2RosterA.map((itemA, i) => {
+        const itemB = mini1Open2RosterB[i] || { rankLabel: "", name: "" };
+        return `
+          <tr>
+            <td style="text-align:center;font-weight:700;">${itemA.rankLabel}</td>
+            <td>
+              <input type="text" value="${itemA.name.replace(/"/g, '&quot;')}"
+                onchange="updateOpen2RosterName('A', ${i}, this.value)"
+                style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-weight:600;" />
+            </td>
+            <td style="text-align:center;font-weight:700;">${itemB.rankLabel}</td>
+            <td>
+              <input type="text" value="${itemB.name.replace(/"/g, '&quot;')}"
+                onchange="updateOpen2RosterName('B', ${i}, this.value)"
+                style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-weight:600;" />
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const scheduleRowsHtml = matches.map((m, idx) => {
+        const sA = parseInt(m.scoreA);
+        const sB = parseInt(m.scoreB);
+        let resText = "-";
+        if (!isNaN(sA) && !isNaN(sB)) {
+          if (sA > sB) resText = "<span class='number-pos'>Team A thắng</span>";
+          else if (sB > sA) resText = "<span style='color:#0284c7;font-weight:700;'>Team B thắng</span>";
+          else resText = "Hòa";
+        }
+        const keoCell = mini1Open2KeoMode === 'free'
+          ? `<td>
+               <input type="number" value="${m.customWin}" onchange="updateOpenMatchKeo('open2', ${idx}, 'customWin', Number(this.value))" style="width:52px;" /> /
+               <input type="number" value="${m.customLose}" onchange="updateOpenMatchKeo('open2', ${idx}, 'customLose', Number(this.value))" style="width:56px;" />
+             </td>`
+          : "";
+
+        return `
+          <tr>
+            <td style="text-align:center;font-weight:700;">${m.round}</td>
+            <td style="text-align:center;">${m.court}</td>
+            <td>${m.category}</td>
+            <td style="color:#475569;font-size:12px;">${m.pairLabel}</td>
+            <td style="font-weight:700;color:#15803d;">${m.a1 || "-"}</td>
+            <td style="font-weight:700;color:#15803d;">${m.a2 || "-"}</td>
+            <td style="font-weight:700;color:#0369a1;">${m.b1 || "-"}</td>
+            <td style="font-weight:700;color:#0369a1;">${m.b2 || "-"}</td>
+            <td style="text-align:center;">
+              <input type="number" min="0" value="${m.scoreA}" onchange="updateOpenField('open2', ${idx}, 'scoreA', this.value)" style="width:56px;text-align:center;" />
+            </td>
+            <td style="text-align:center;">
+              <input type="number" min="0" value="${m.scoreB}" onchange="updateOpenField('open2', ${idx}, 'scoreB', this.value)" style="width:56px;text-align:center;" />
+            </td>
+            ${keoCell}
+            <td style="text-align:center;font-weight:700;">${resText}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const buildTeamStats = (roster, side) => {
+        let sumMale = 0, sumMixOrFemale = 0, sumTotal = 0, sumTarget = 0;
+        const rows = roster.map(item => {
+          const name = item.name;
+          let maleCount = 0, otherCount = 0;
+          matches.forEach(m => {
+            const p1 = side === 'A' ? m.a1 : m.b1;
+            const p2 = side === 'A' ? m.a2 : m.b2;
+            if (name && (p1 === name || p2 === name)) {
+              if (m.category === "Đôi nam") maleCount++;
+              else otherCount++;
+            }
+          });
+          const total = maleCount + otherCount;
+          const ok = total === item.target;
+          sumMale += maleCount;
+          sumMixOrFemale += otherCount;
+          sumTotal += total;
+          sumTarget += item.target;
+          return `
+            <tr>
+              <td>Team ${side}</td>
+              <td style="text-align:center;font-weight:700;">${item.rankLabel}</td>
+              <td style="font-weight:700;">${name || "-"}</td>
+              <td style="text-align:center;">${maleCount}</td>
+              <td style="text-align:center;">${otherCount}</td>
+              <td style="text-align:center;font-weight:700;">${total}</td>
+              <td style="text-align:center;">${item.target}</td>
+              <td style="text-align:center;font-weight:700;color:${ok ? '#16a34a' : '#dc2626'};">${ok ? 'Đạt' : 'Kiểm tra'}</td>
+            </tr>
+          `;
+        }).join('');
+        return { rows, sumMale, sumMixOrFemale, sumTotal, sumTarget };
+      };
+
+      const stA = buildTeamStats(mini1Open2RosterA, 'A');
+      const stB = buildTeamStats(mini1Open2RosterB, 'B');
+      const totalTurns = stA.sumTotal + stB.sumTotal;
+
+      const consecutiveRows = [];
+      for (let r = 1; r < 14; r++) {
+        const setPrev = new Set();
+        const setNext = new Set();
+        matches.filter(m => m.round === r).forEach(m => [m.a1, m.a2, m.b1, m.b2].forEach(n => n && setPrev.add(n)));
+        matches.filter(m => m.round === r + 1).forEach(m => [m.a1, m.a2, m.b1, m.b2].forEach(n => n && setNext.add(n)));
+        const overlap = [...setPrev].filter(n => setNext.has(n));
+        consecutiveRows.push(`
+          <tr>
+            <td style="text-align:center;">Lượt ${r}</td>
+            <td style="text-align:center;">Lượt ${r + 1}</td>
+            <td style="text-align:center;font-weight:700;">${overlap.length}</td>
+            <td>${overlap.length === 0 ? 'Không trùng' : 'Có VĐV đánh hai lượt liên tiếp (' + overlap.join(', ') + ')'}</td>
+          </tr>
+        `);
+      }
+
+      const keoDropdownHtml = typeof renderKeoSelectDropdown === 'function'
+        ? renderKeoSelectDropdown(mini1Open2KeoMode, 'changeOpen2KeoMode')
+        : "";
+
+      container.innerHTML = colorizeHamText(`
+        <div class="card" style="padding:16px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+            <div>
+              <h2 style="margin:0;">${titlesConfig.subOpen2 || "Mini Game Open 2"}</h2>
+              <div style="color:#475569;font-size:13px;">28 trận | 14 lượt × 2 sân | Không lặp cặp đôi nam | Tự động cập nhật theo danh sách VĐV</div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              ${keoDropdownHtml}
+              <button class="btn" onclick="resetOpen2Roster()">↺ Khôi phục VĐV mặc định</button>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+            <div class="stat-pill">Đã đánh: <b>${playedCount}/${matches.length}</b> trận</div>
+            <div class="stat-pill">Thắng trận: Team A <b>${winA}</b> – <b>${winB}</b> Team B</div>
+            <div class="stat-pill">Tổng điểm: Team A <b>${scoreAAll}</b> – <b>${scoreBAll}</b> Team B</div>
+          </div>
+
+          <h3>1. Mở Team &amp; Danh sách VĐV theo hạng (sửa tên tự động cập nhật toàn bộ lịch)</h3>
+          <div class="table-wrap" style="margin-bottom:18px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width:90px;text-align:center;">Hạng</th>
+                  <th>Team A – Tên VĐV</th>
+                  <th style="width:90px;text-align:center;">Hạng</th>
+                  <th>Team B – Tên VĐV</th>
+                </tr>
+              </thead>
+              <tbody>${rosterRowsHtml}</tbody>
+            </table>
+          </div>
+
+          <h3>2. Bảng Lịch Thi Đấu (28 trận / 14 lượt / 2 sân)</h3>
+          <div class="table-wrap" style="margin-bottom:18px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width:60px;text-align:center;">Lượt</th>
+                  <th style="width:75px;text-align:center;">Sân</th>
+                  <th style="width:105px;">Nội dung</th>
+                  <th>Cặp hạng</th>
+                  <th>Team A – VĐV 1</th>
+                  <th>Team A – VĐV 2</th>
+                  <th>Team B – VĐV 1</th>
+                  <th>Team B – VĐV 2</th>
+                  <th style="width:72px;text-align:center;">Điểm A</th>
+                  <th style="width:72px;text-align:center;">Điểm B</th>
+                  ${mini1Open2KeoMode === 'free' ? '<th style="width:125px;">Kèo W/L</th>' : ''}
+                  <th style="width:120px;text-align:center;">Kết quả</th>
+                </tr>
+              </thead>
+              <tbody>${scheduleRowsHtml}</tbody>
+            </table>
+          </div>
+
+          <h3>3. Bảng Thống Kê Số Trận &amp; Rà Soát Lịch</h3>
+          <div class="table-wrap" style="margin-bottom:18px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Team</th>
+                  <th style="width:85px;text-align:center;">Hạng</th>
+                  <th>Tên VĐV</th>
+                  <th style="width:90px;text-align:center;">Đôi nam</th>
+                  <th style="width:125px;text-align:center;">Nam nữ / Đôi nữ</th>
+                  <th style="width:100px;text-align:center;">Tổng trận</th>
+                  <th style="width:85px;text-align:center;">Mục tiêu</th>
+                  <th style="width:95px;text-align:center;">Kiểm tra</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${stA.rows}
+                ${stB.rows}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="3" style="font-weight:800;">TỔNG LƯỢT VĐV</td>
+                  <td style="text-align:center;font-weight:800;">${stA.sumMale + stB.sumMale}</td>
+                  <td style="text-align:center;font-weight:800;">${stA.sumMixOrFemale + stB.sumMixOrFemale}</td>
+                  <td style="text-align:center;font-weight:800;">${totalTurns}</td>
+                  <td style="text-align:center;font-weight:800;">/ 4 = ${totalTurns / 4} trận</td>
+                  <td style="text-align:center;font-weight:800;">28 trận</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <h3>4. Rà soát VĐV thi đấu ở hai lượt liên tiếp</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width:100px;text-align:center;">Lượt trước</th>
+                  <th style="width:100px;text-align:center;">Lượt sau</th>
+                  <th style="width:150px;text-align:center;">Số VĐV lặp</th>
+                  <th>Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody>${consecutiveRows.join('')}</tbody>
+            </table>
+          </div>
+        </div>
+      `);
+    }
+
     function renderOpenTabByKey(container, openKey) {
+      if (openKey === 'open2') {
+        renderMiniGame1Open2ExcelTab(container);
+        return;
+      }
+
       const cfg = OPEN_STATE_MAP[openKey];
       if (!cfg) return;
       ensureOpenMatches(openKey);
@@ -1601,9 +2028,9 @@
     }
 
     ensureOpenMatches('open1');
-    ensureOpenMatches('open2');
     restoreOpenLocal('open1');
-    restoreOpenLocal('open2');
+    restoreOpen2Local();
+    syncOpen2MatchesFromRoster();
 
     function changeOpen1KeoMode(mode) { setOpenKeoMode('open1', mode); }
     function changeOpen2KeoMode(mode) { setOpenKeoMode('open2', mode); }

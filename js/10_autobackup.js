@@ -22,6 +22,16 @@
     const docRef = db.collection("clubs").doc("cmtd_main_data");
 
     let autoBackupMemory = null;
+    const OPEN2_LOCAL_KEY = "cmtd_mini1_open2_v3";
+    const OPEN2_DIRTY_WINDOW_MS = 4500;
+    window.__open2DirtyUntil = window.__open2DirtyUntil || 0;
+    window.__open2LastSavedAt = window.__open2LastSavedAt || 0;
+
+    window.markOpen2Dirty = function () {
+      const now = Date.now();
+      window.__open2DirtyUntil = now + OPEN2_DIRTY_WINDOW_MS;
+      window.__open2LastSavedAt = now;
+    };
 /* ▲▲▲ KẾT THÚC KHỐI [AUTOBACKUP-CONFIG] ▲▲▲ */
 /* ▼▼▼ KHỐI [AUTOBACKUP-FUNCS] ▼▼▼ BẮT ĐẦU */
     function setCloudStatus(className, text) {
@@ -29,6 +39,15 @@
       if (statusEl) {
         statusEl.className = className;
         statusEl.innerHTML = text;
+      }
+    }
+
+    function safeReadOpen2Local() {
+      try {
+        const raw = localStorage.getItem(OPEN2_LOCAL_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
       }
     }
 
@@ -86,30 +105,47 @@
             generateDynamicSub2Matches();
           }
 
-          // Đồng bộ độc lập Mini Game Open 1
+          // Đồng bộ độc lập Mini Game Open 1 (Tất Niên 2026)
           if (Array.isArray(data.mini1Open1TeamA)) mini1Open1TeamA = data.mini1Open1TeamA.slice();
           if (Array.isArray(data.mini1Open1TeamB)) mini1Open1TeamB = data.mini1Open1TeamB.slice();
           if (data.mini1Open1KeoMode) mini1Open1KeoMode = data.mini1Open1KeoMode;
           if (data.mini1Open1Payment && typeof data.mini1Open1Payment === 'object') {
             mini1Open1Payment = Object.assign({}, data.mini1Open1Payment);
           }
-          if (Array.isArray(data.miniGame1Open1Matches)) {
+          if (Array.isArray(data.miniGame1Open1Matches) && data.miniGame1Open1Matches.length > 0) {
             miniGame1Open1Matches = typeof cloneMiniMatches === 'function'
               ? cloneMiniMatches(data.miniGame1Open1Matches)
               : data.miniGame1Open1Matches.slice();
           }
 
-          // Đồng bộ độc lập Mini Game Open 2
-          if (Array.isArray(data.mini1Open2TeamA)) mini1Open2TeamA = data.mini1Open2TeamA.slice();
-          if (Array.isArray(data.mini1Open2TeamB)) mini1Open2TeamB = data.mini1Open2TeamB.slice();
-          if (data.mini1Open2KeoMode) mini1Open2KeoMode = data.mini1Open2KeoMode;
-          if (data.mini1Open2Payment && typeof data.mini1Open2Payment === 'object') {
-            mini1Open2Payment = Object.assign({}, data.mini1Open2Payment);
-          }
-          if (Array.isArray(data.miniGame1Open2Matches)) {
-            miniGame1Open2Matches = typeof cloneMiniMatches === 'function'
-              ? cloneMiniMatches(data.miniGame1Open2Matches)
-              : data.miniGame1Open2Matches.slice();
+          // Đồng bộ độc lập Mini Game Open 2 (chỉ nhận nếu không đang dirty và remote mới hơn local)
+          const isOpen2Dirty = Date.now() < (window.__open2DirtyUntil || 0);
+          const localOpen2 = safeReadOpen2Local();
+          const remoteUpdatedAt = Number(data.mini1Open2UpdatedAt || 0);
+          const localUpdatedAt = Number((localOpen2 && localOpen2.updatedAt) || window.__open2LastSavedAt || 0);
+
+          if (!isOpen2Dirty && remoteUpdatedAt >= localUpdatedAt) {
+            if (Array.isArray(data.mini1Open2RosterA) && data.mini1Open2RosterA.length === 9 && typeof applyExternalOpen2Roster === 'function') {
+              applyExternalOpen2Roster('A', data.mini1Open2RosterA);
+            } else if (Array.isArray(data.mini1Open2TeamA) && typeof applyExternalOpen2Teams === 'function') {
+              applyExternalOpen2Teams('A', data.mini1Open2TeamA);
+            }
+
+            if (Array.isArray(data.mini1Open2RosterB) && data.mini1Open2RosterB.length === 9 && typeof applyExternalOpen2Roster === 'function') {
+              applyExternalOpen2Roster('B', data.mini1Open2RosterB);
+            } else if (Array.isArray(data.mini1Open2TeamB) && typeof applyExternalOpen2Teams === 'function') {
+              applyExternalOpen2Teams('B', data.mini1Open2TeamB);
+            }
+
+            if (data.mini1Open2KeoMode) mini1Open2KeoMode = data.mini1Open2KeoMode;
+            if (data.mini1Open2Payment && typeof data.mini1Open2Payment === 'object') {
+              mini1Open2Payment = Object.assign({}, data.mini1Open2Payment);
+            }
+            if (Array.isArray(data.miniGame1Open2Matches) && data.miniGame1Open2Matches.length >= 28 && typeof applyExternalOpen2Matches === 'function') {
+              applyExternalOpen2Matches(data.miniGame1Open2Matches);
+            } else if (typeof restoreOpen2Local === 'function') {
+              restoreOpen2Local();
+            }
           }
 
           if (Array.isArray(data.miniGame1Matches) && data.miniGame1Matches.length > 0) {
@@ -150,7 +186,13 @@
           }
           setCloudStatus("cloud-status cloud-online", "☁️ Tự Động Lưu (Firestore Online)");
           renderDatesMenu();
-          renderCurrentTab();
+
+          // Tránh rerender đè mất ô input đang gõ tỷ số của Open 2
+          const activeEl = document.activeElement;
+          const isEditingOpen2Score = activeEl && activeEl.dataset && activeEl.dataset.open2Score === "1";
+          if (!isEditingOpen2Score) {
+            renderCurrentTab();
+          }
         } else {
           initDefaultFirestore();
         }
@@ -178,6 +220,9 @@
         ensureOpenMatches('open1');
         ensureOpenMatches('open2');
       }
+      if (typeof restoreOpen2Local === 'function') {
+        restoreOpen2Local();
+      }
       generateMini2MatchesForGroup('A');
       generateMini2MatchesForGroup('B');
       currentTab = todayStr;
@@ -195,6 +240,13 @@
       syncVdvsFromPlayers();
       mini2Knockout = mergeKnockoutData(mini2Knockout, {});
 
+      const open2UpdatedAt = Math.max(Date.now(), Number(window.__open2LastSavedAt || 0));
+      const open2RosterA = Array.isArray(window.mini1Open2RosterA) ? window.mini1Open2RosterA : [];
+      const open2RosterB = Array.isArray(window.mini1Open2RosterB) ? window.mini1Open2RosterB : [];
+      const open2Matches = typeof cloneMiniMatches === 'function'
+        ? cloneMiniMatches(miniGame1Open2Matches || [])
+        : (miniGame1Open2Matches || []).slice();
+
       const payload = {
         players, vdvs, dates, matchesData, dateKeoMode, paymentStatus,
         miniGame1Content, miniGame2Content, titlesConfig,
@@ -202,13 +254,28 @@
         mini1Sub1TeamA, mini1Sub1TeamB, mini1Sub1KeoMode, mini1Sub1Payment, miniGame1Sub1Matches,
         mini1Sub2TeamA, mini1Sub2TeamB, mini1Sub2KeoMode, mini1Sub2Payment, miniGame1Sub2Matches,
         mini1Open1TeamA, mini1Open1TeamB, mini1Open1KeoMode, mini1Open1Payment, miniGame1Open1Matches,
-        mini1Open2TeamA, mini1Open2TeamB, mini1Open2KeoMode, mini1Open2Payment, miniGame1Open2Matches,
+        mini1Open2RosterA, mini1Open2RosterB,
+        mini1Open2TeamA: open2RosterA.length ? open2RosterA.map(x => x.name) : mini1Open2TeamA,
+        mini1Open2TeamB: open2RosterB.length ? open2RosterB.map(x => x.name) : mini1Open2TeamB,
+        mini1Open2KeoMode, mini1Open2Payment,
+        miniGame1Open2Matches: open2Matches,
+        mini1Open2UpdatedAt: open2UpdatedAt,
         miniGame1Matches,
         mini2PairsA, mini2PairsB, mini2MatchesA, mini2MatchesB, mini2Knockout,
         mini2Tour1Content, mini2Tour2Content, mini2KeoMode, mini2Payment
       };
 
       try {
+        localStorage.setItem(OPEN2_LOCAL_KEY, JSON.stringify({
+          updatedAt: open2UpdatedAt,
+          rosterA: open2RosterA,
+          rosterB: open2RosterB,
+          teamA: payload.mini1Open2TeamA,
+          teamB: payload.mini1Open2TeamB,
+          keoMode: mini1Open2KeoMode,
+          payment: Object.assign({}, mini1Open2Payment || {}),
+          matches: open2Matches
+        }));
         autoBackupMemory = JSON.parse(JSON.stringify(payload));
       } catch (e) {}
 

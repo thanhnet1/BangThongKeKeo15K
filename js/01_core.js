@@ -6,6 +6,25 @@
     const COMPONENT_FILES = ['header', 'admin', 'autobackup', 'home', 'players', 'pickthu', 'setting', 'tonghop', 'minigame1', 'minigame2', 'common'];
     const COMPONENT_PARTS = {};
 
+    // Registry hỗ trợ các sub-module tách từ 08_minigame1.js
+    window.MINIGAME1_MODULES = window.MINIGAME1_MODULES || {};
+
+    window.registerMiniGame1Tab = function registerMiniGame1Tab(key, renderFn) {
+      if (key && typeof renderFn === 'function') {
+        window.MINIGAME1_MODULES[key] = renderFn;
+      }
+    };
+
+    window.renderMiniGame1ByKey = function renderMiniGame1ByKey(key, container, fallbackFn) {
+      const fn = window.MINIGAME1_MODULES[key] || fallbackFn;
+      if (typeof fn === 'function') {
+        return fn(container);
+      }
+      if (container) {
+        container.innerHTML = `<div class="card" style="padding:16px;color:#b91c1c;">Chưa nạp module MiniGame1: <b>${key}</b></div>`;
+      }
+    };
+
     async function loadComponents() {
       await Promise.all(COMPONENT_FILES.map(async (name) => {
         const res = await fetch('components/' + name + '.html', { cache: 'no-cache' });
@@ -251,15 +270,15 @@
       } else if (currentTab === "players") {
         renderPlayersTab(content);
       } else if (currentTab === "minigame1") {
-        renderMiniGame1Tab(content);
+        renderMiniGame1ByKey("team", content, typeof renderMiniGame1Tab === "function" ? renderMiniGame1Tab : null);
       } else if (currentTab === "minigame1_sub1") {
-        renderMiniGame1Sub1Tab(content);
+        renderMiniGame1ByKey("sub1", content, typeof renderMiniGame1Sub1Tab === "function" ? renderMiniGame1Sub1Tab : null);
       } else if (currentTab === "minigame1_sub2") {
-        renderMiniGame1Sub2Tab(content);
+        renderMiniGame1ByKey("sub2", content, typeof renderMiniGame1Sub2Tab === "function" ? renderMiniGame1Sub2Tab : null);
       } else if (currentTab === "minigame1_open1") {
-        renderMiniGame1Open1Tab(content);
+        renderMiniGame1ByKey("open1", content, typeof renderMiniGame1Open1Tab === "function" ? renderMiniGame1Open1Tab : null);
       } else if (currentTab === "minigame1_open2") {
-        renderMiniGame1Open2Tab(content);
+        renderMiniGame1ByKey("open2", content, typeof renderMiniGame1Open2Tab === "function" ? renderMiniGame1Open2Tab : null);
       } else if (currentTab === "minigame2") {
         renderMiniGame2Tab(content);
       } else if (currentTab === "minigame2_tour1") {

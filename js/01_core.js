@@ -127,6 +127,8 @@
       if (typeof updateFreeKeoHeaderButton === 'function') {
         updateFreeKeoHeaderButton(currentTab);
       }
+
+      ensureDatesMenuRendered();
     }
 /* ▲▲▲ KẾT THÚC KHỐI [CORE-COMPONENTS] ▲▲▲ */
 
@@ -163,6 +165,53 @@
     function isDayTabName(tab) {
       return Boolean(tab) && !SYSTEM_TABS.has(tab);
     }
+
+    function parseDateKeyToTimestamp(dateStr) {
+      if (!dateStr || typeof dateStr !== 'string') return 0;
+      const parts = dateStr.trim().split('/');
+      if (parts.length !== 3) return 0;
+      const day = parseInt(parts[0], 10);
+      const month = parseInt(parts[1], 10) - 1;
+      let year = parseInt(parts[2], 10);
+      if (year < 100) year += 2000;
+      const ts = new Date(year, month, day).getTime();
+      return Number.isFinite(ts) ? ts : 0;
+    }
+
+    function getEffectiveDatesList() {
+      const set = new Set();
+      if (typeof dates !== 'undefined' && Array.isArray(dates)) {
+        dates.forEach(d => {
+          if (typeof d === 'string' && d.trim() && !SYSTEM_TABS.has(d.trim())) {
+            set.add(d.trim());
+          }
+        });
+      }
+      if (typeof matchesData !== 'undefined' && matchesData && typeof matchesData === 'object') {
+        Object.keys(matchesData).forEach(k => {
+          if (k && !SYSTEM_TABS.has(k) && Array.isArray(matchesData[k]) && matchesData[k].length > 0) {
+            set.add(k);
+          }
+        });
+      }
+      const list = Array.from(set);
+      list.sort((a, b) => parseDateKeyToTimestamp(b) - parseDateKeyToTimestamp(a));
+      return list;
+    }
+    window.getEffectiveDatesList = getEffectiveDatesList;
+
+    function ensureDatesMenuRendered() {
+      if (typeof dates !== 'undefined') {
+        const merged = getEffectiveDatesList();
+        if (merged.length > 0 && (!Array.isArray(dates) || dates.length === 0)) {
+          dates = merged.slice();
+        }
+      }
+      if (typeof renderDatesMenu === 'function') {
+        renderDatesMenu();
+      }
+    }
+    window.ensureDatesMenuRendered = ensureDatesMenuRendered;
 
     function readYesNoChoice(dateStr, tableKey) {
       if (!dateStr || typeof paymentStatus !== 'object' || !paymentStatus) return "NO";
@@ -242,6 +291,9 @@
       const isAlreadyShow = targetMenu.classList.contains("show");
       closeAllDropdowns();
       if (!isAlreadyShow) {
+        if (menuId === "datesMenu" || menuId.toLowerCase().includes("date")) {
+          ensureDatesMenuRendered();
+        }
         targetMenu.classList.add("show");
       }
     }
@@ -253,7 +305,7 @@
     function switchTab(tab) {
       currentTab = tab;
       closeAllDropdowns();
-      if (typeof renderDatesMenu === 'function') renderDatesMenu();
+      ensureDatesMenuRendered();
       renderCurrentTab();
     }
 
@@ -290,5 +342,6 @@
       }
       if (typeof updateAdminUIState === 'function') updateAdminUIState();
       updateNavbarTitles();
+      ensureDatesMenuRendered();
     }
 /* ▲▲▲ KẾT THÚC KHỐI [CORE-NAV] ▲▲▲ */

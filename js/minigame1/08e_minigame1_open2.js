@@ -72,6 +72,39 @@
     window.mini1Open2Payment = mini1Open2Payment;
     window.miniGame1Open2Matches = miniGame1Open2Matches;
 
+    function getOpen2SummaryTitle() {
+      if (mini1Open2Payment && typeof mini1Open2Payment.open2_summary_title === "string" && mini1Open2Payment.open2_summary_title.trim()) {
+        return mini1Open2Payment.open2_summary_title.trim();
+      }
+      if (typeof titlesConfig !== "undefined" && titlesConfig && typeof titlesConfig.subOpen2 === "string" && titlesConfig.subOpen2.trim()) {
+        return titlesConfig.subOpen2.trim();
+      }
+      return "Mini Game Open 2";
+    }
+
+    function updateOpen2SummaryTitle(nextTitle) {
+      const trimmed = String(nextTitle || "").trim();
+      if (!trimmed) return;
+      if (!mini1Open2Payment || typeof mini1Open2Payment !== "object") mini1Open2Payment = {};
+      mini1Open2Payment.open2_summary_title = trimmed;
+      if (typeof titlesConfig !== "undefined" && titlesConfig) {
+        titlesConfig.subOpen2 = trimmed;
+      }
+      persistOpen2Local();
+      triggerSyncSave();
+      renderCurrentTab();
+    }
+    window.updateOpen2SummaryTitle = updateOpen2SummaryTitle;
+
+    function editOpen2SummaryTitle() {
+      const current = getOpen2SummaryTitle();
+      const next = prompt("Đổi tên bảng Tổng hợp kết quả Open 2:", current);
+      if (next !== null && next.trim() !== "" && next.trim() !== current) {
+        updateOpen2SummaryTitle(next.trim());
+      }
+    }
+    window.editOpen2SummaryTitle = editOpen2SummaryTitle;
+
     function applyExternalOpen2Roster(team, rosterArr) {
       if (!Array.isArray(rosterArr) || rosterArr.length === 0) return;
       const base = team === 'A' ? DEFAULT_OPEN2_ROSTER_A : DEFAULT_OPEN2_ROSTER_B;
@@ -132,7 +165,7 @@
         Object.assign(m, {
           id: tpl.id, code: `M${String(tpl.id).padStart(2, '0')}`, round: tpl.round, court: tpl.court,
           category: tpl.category, group: `Lượt ${tpl.round}`, pairLabel: tpl.pairLabel, r1: tpl.r1, r2: tpl.r2,
-          a1: mapA[tpl.r1] || "", a2: mapA[tpl.r2] || "", b1: mapB[tpl.r1] || "", b2: mapB[tpl.r2] || ""
+          a1: mapA[tpl.r1] || "", a2: mapA[tpl.r2] || "", b1: mapB[t.r1] || "", b2: mapB[t.r2] || ""
         });
       });
       window.miniGame1Open2Matches = miniGame1Open2Matches;
@@ -474,6 +507,8 @@
       const isAllDone = playedCount === matches.length && matches.length > 0;
       const statusA = winA > winB ? (isAllDone ? "🏆 THẮNG CHUNG CUỘC" : "🟢 TẠM DẪN TRƯỚC") : (winB > winA ? (isAllDone ? "❌ THUA CHUNG CUỘC" : "🔴 TẠM BỊ DẪN") : "🤝 HÒA");
       const statusB = winB > winA ? (isAllDone ? "🏆 THẮNG CHUNG CUỘC" : "🟢 TẠM DẪN TRƯỚC") : (winA > winB ? (isAllDone ? "❌ THUA CHUNG CUỘC" : "🔴 TẠM BỊ DẪN") : "🤝 HÒA");
+      const summaryTitle = getOpen2SummaryTitle();
+      const safeSummaryTitle = summaryTitle.replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
       const renderRosterCard = (roster, teamKey, title, headerBg, dotColor) => {
         const rows = roster.map((item, idx) => {
@@ -545,11 +580,17 @@
       container.innerHTML = colorizeHamText(`
         <div class="card" style="padding:16px;">
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
-            <div><h2 style="margin:0;">🏆 TỔNG HỢP KẾT QUẢ - ${titlesConfig.subOpen2 || "Mini Game Open 2"}</h2><div style="color:#d97706;font-size:13px;font-weight:600;">Đã đấu: ${playedCount}/${matches.length} Trận (14 lượt × 2 sân)</div></div>
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h2 style="margin:0;">🏆 TỔNG HỢP KẾT QUẢ - ${safeSummaryTitle}</h2>
+                <button type="button" onclick="editOpen2SummaryTitle()" title="Đổi tên bảng tổng hợp kết quả Open 2" style="border:1px solid #cbd5e1;background:#f8fafc;color:#2563eb;border-radius:8px;padding:3px 8px;font-size:13px;font-weight:700;cursor:pointer;line-height:1.2;">✎</button>
+              </div>
+              <div style="color:#d97706;font-size:13px;font-weight:600;">Đã đấu: ${playedCount}/${matches.length} Trận (14 lượt × 2 sân)</div>
+            </div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">${keoDropdownHtml}<button class="btn" onclick="resetOpen2Roster()">↺ Khôi phục VĐV &amp; 28 trận mặc định</button></div>
           </div>
           <div class="table-wrap" style="margin-bottom:18px;"><table class="data-table"><thead><tr style="background:#0f172a;color:#fff;"><th>TÊN ĐỘI</th><th style="text-align:center;">SỐ TRẬN THẮNG</th><th style="text-align:center;">TỔNG ĐIỂM GHI ĐƯỢC</th><th style="text-align:center;">HIỆU SỐ ĐIỂM</th><th style="text-align:center;">TRẠNG THÁI</th></tr></thead><tbody><tr style="background:#f0fdf4;"><td style="font-weight:800;"><span style="display:inline-block;width:9px;height:9px;border-radius:999px;background:#16a34a;margin-right:8px;"></span>TEAM A</td><td style="text-align:center;font-weight:800;">${winA}</td><td style="text-align:center;font-weight:800;">${scoreAAll}</td><td style="text-align:center;font-weight:800;color:${diffA >= 0 ? '#15803d' : '#dc2626'};">${diffA > 0 ? `+${diffA}` : diffA}</td><td style="text-align:center;font-weight:800;">${statusA}</td></tr><tr style="background:#eff6ff;"><td style="font-weight:800;"><span style="display:inline-block;width:9px;height:9px;border-radius:999px;background:#0284c7;margin-right:8px;"></span>TEAM B</td><td style="text-align:center;font-weight:800;">${winB}</td><td style="text-align:center;font-weight:800;">${scoreBAll}</td><td style="text-align:center;font-weight:800;color:${diffB >= 0 ? '#15803d' : '#dc2626'};">${diffB > 0 ? `+${diffB}` : diffB}</td><td style="text-align:center;font-weight:800;">${statusB}</td></tr></tbody></table></div>
-          <h3 style="margin-bottom:10px;">👥 DANH SÁCH VĐV - ${titlesConfig.subOpen2 || "Mini Game Open 2"}</h3>
+          <h3 style="margin-bottom:10px;">👥 DANH SÁCH VĐV - ${safeSummaryTitle}</h3>
           ${renderRosterCard(mini1Open2RosterA, 'A', 'DANH SÁCH TEAM A', '#15803d', '#16a34a')}
           ${renderRosterCard(mini1Open2RosterB, 'B', 'DANH SÁCH TEAM B', '#0369a1', '#0284c7')}
           <h3>2. Bảng Lịch Thi Đấu (${matches.length} trận / 14 lượt / 2 sân)</h3>

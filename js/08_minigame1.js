@@ -3,6 +3,14 @@
 // ==========================================================================
 /* ████████████████ MODULE MINIGAME1 · MINIGAME 1 ████████████████ */
 /* ▼▼▼ KHỐI [MINIGAME1-CLONE-HELPER] ▼▼▼ BẮT ĐẦU */
+    function parseScoreVal(val) {
+      if (val === null || val === undefined) return NaN;
+      const str = String(val).trim();
+      if (str === "") return NaN;
+      const num = Number(str);
+      return Number.isFinite(num) ? num : NaN;
+    }
+
     function cloneMiniMatches(matches) {
       return (matches || []).map((m, idx) => ({
         id: m.id !== undefined ? m.id : idx + 1,
@@ -16,15 +24,89 @@
         r2: m.r2 || "",
         a1: m.a1 || "",
         a2: m.a2 || "",
-        scoreA: m.scoreA ?? "",
-        scoreB: m.scoreB ?? "",
+        scoreA: (m.scoreA === null || m.scoreA === undefined) ? "" : String(m.scoreA),
+        scoreB: (m.scoreB === null || m.scoreB === undefined) ? "" : String(m.scoreB),
         b1: m.b1 || "",
         b2: m.b2 || "",
-        customWin: m.customWin !== undefined ? m.customWin : 5,
-        customLose: m.customLose !== undefined ? m.customLose : -15
+        customWin: m.customWin !== undefined ? Number(m.customWin) : 5,
+        customLose: m.customLose !== undefined ? Number(m.customLose) : -15
       }));
     }
     window.cloneMiniMatches = cloneMiniMatches;
+
+    function computeOpenStats(matchesList, teamA, teamB, keoMode) {
+      let winA = 0, winB = 0, scoreAAll = 0, scoreBAll = 0, playedCount = 0;
+      const allVdvs = Array.from(new Set([...(teamA || []), ...(teamB || [])].filter(Boolean)));
+      const stats = {};
+      allVdvs.forEach(v => {
+        stats[v] = { played: 0, winCount: 0, loseCount: 0, drawCount: 0, winK: 0, loseK: 0, total: 0 };
+      });
+
+      (matchesList || []).forEach(m => {
+        const sA = parseScoreVal(m.scoreA);
+        const sB = parseScoreVal(m.scoreB);
+        if (!Number.isNaN(sA) && !Number.isNaN(sB)) {
+          playedCount++;
+          scoreAAll += sA;
+          scoreBAll += sB;
+
+          const { winAmt, loseAmt } = getMiniKeoValues(keoMode, m);
+          const isHam = (sA === 0 || sB === 0);
+          const effWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
+          const effLose = isHam ? loseAmt * 2 : loseAmt;
+          const pairA = [m.a1, m.a2].filter(Boolean);
+          const pairB = [m.b1, m.b2].filter(Boolean);
+
+          if (sA > sB) {
+            winA++;
+            pairA.forEach(v => {
+              if (stats[v]) {
+                stats[v].played++;
+                stats[v].winCount++;
+                stats[v].winK += effWin;
+                stats[v].total += effWin;
+              }
+            });
+            pairB.forEach(v => {
+              if (stats[v]) {
+                stats[v].played++;
+                stats[v].loseCount++;
+                stats[v].loseK += effLose;
+                stats[v].total += effLose;
+              }
+            });
+          } else if (sB > sA) {
+            winB++;
+            pairB.forEach(v => {
+              if (stats[v]) {
+                stats[v].played++;
+                stats[v].winCount++;
+                stats[v].winK += effWin;
+                stats[v].total += effWin;
+              }
+            });
+            pairA.forEach(v => {
+              if (stats[v]) {
+                stats[v].played++;
+                stats[v].loseCount++;
+                stats[v].loseK += effLose;
+                stats[v].total += effLose;
+              }
+            });
+          } else {
+            [...pairA, ...pairB].forEach(v => {
+              if (stats[v]) {
+                stats[v].played++;
+                stats[v].drawCount++;
+              }
+            });
+          }
+        }
+      });
+
+      return { winA, winB, scoreAAll, scoreBAll, playedCount, allVdvs, stats };
+    }
+    window.computeOpenStats = computeOpenStats;
 
     function persistOpenLocal(openKey) {
       const cfg = OPEN_STATE_MAP[openKey];
@@ -212,20 +294,8 @@
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-TEAM-FUNCS] ▲▲▲ */
 /* ▼▼▼ KHỐI [MINIGAME1-TEAM-TAB] ▼▼▼ BẮT ĐẦU */
     function renderMiniGame1Tab(container) {
-      let wincountA = 0, wincountB = 0, totalScoreA = 0, totalScoreB = 0, matchesPlayedCount = 0;
-
-      miniGame1Matches.forEach(m => {
-        let sA = parseInt(m.scoreA);
-        let sB = parseInt(m.scoreB);
-        if (!isNaN(sA) && !isNaN(sB)) {
-          matchesPlayedCount++;
-          totalScoreA += sA;
-          totalScoreB += sB;
-          if (sA > sB) wincountA++;
-          else if (sB > sA) wincountB++;
-        }
-      });
-
+      const comp = computeOpenStats(miniGame1Matches, mini1TeamA, mini1TeamB, mini1KeoMode);
+      const wincountA = comp.winA, wincountB = comp.winB, totalScoreA = comp.scoreAAll, totalScoreB = comp.scoreBAll, matchesPlayedCount = comp.playedCount;
       const totalMatches = miniGame1Matches.length;
       const isCompletedAll = (matchesPlayedCount === totalMatches && totalMatches > 0);
       let statusA = "", statusB = "";
@@ -241,37 +311,11 @@
         statusB = isCompletedAll ? "🤝 HÒA CHUNG CUỘC" : "🤝 TẠM HÒA";
       }
 
-      let allMini1Vdvs = Array.from(new Set([...mini1TeamA, ...mini1TeamB]));
-      let mini1Stats = {};
-      allMini1Vdvs.forEach(v => { mini1Stats[v] = { played: 0, winK: 0, loseK: 0, total: 0 }; });
-
-      miniGame1Matches.forEach(m => {
-        let sA = parseInt(m.scoreA);
-        let sB = parseInt(m.scoreB);
-        let { winAmt, loseAmt } = getMiniKeoValues(mini1KeoMode, m);
-
-        if (!isNaN(sA) && !isNaN(sB)) {
-          let teamAPair = [m.a1, m.a2].filter(Boolean);
-          let teamBPair = [m.b1, m.b2].filter(Boolean);
-          let isHam = (sA === 0 || sB === 0);
-          let effWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
-          let effLose = isHam ? loseAmt * 2 : loseAmt;
-
-          if (sA > sB) {
-            teamAPair.forEach(v => { if (mini1Stats[v]) { mini1Stats[v].played++; mini1Stats[v].winK += effWin; mini1Stats[v].total += effWin; } });
-            teamBPair.forEach(v => { if (mini1Stats[v]) { mini1Stats[v].played++; mini1Stats[v].loseK += effLose; mini1Stats[v].total += effLose; } });
-          } else if (sB > sA) {
-            teamBPair.forEach(v => { if (mini1Stats[v]) { mini1Stats[v].played++; mini1Stats[v].winK += effWin; mini1Stats[v].total += effWin; } });
-            teamAPair.forEach(v => { if (mini1Stats[v]) { mini1Stats[v].played++; mini1Stats[v].loseK += effLose; mini1Stats[v].total += effLose; } });
-          }
-        }
-      });
-
       let sumBringBack1 = 0, sumThucThu1 = 0, sumAmThucTe1 = 0;
       let summaryRowsHtml1 = "";
 
-      allMini1Vdvs.forEach(v => {
-        const st = mini1Stats[v];
+      comp.allVdvs.forEach(v => {
+        const st = comp.stats[v];
         if (st && st.played > 0) {
           const payKey = `mini1_${v}`;
           const isPaid = mini1Payment[payKey] || false;
@@ -283,11 +327,8 @@
           if (st.total < 0) { sumAmThucTe1 += st.total; if (isPaid) sumThucThu1 += Math.abs(st.total); }
 
           let noteText = "";
-          if (st.total < 0) {
-            noteText = isPaid ? "Đã nộp" : "Chưa nộp";
-          } else if (st.total > 0) {
-            noteText = isPaid ? "Đã nhận" : "Chưa nhận quỹ";
-          }
+          if (st.total < 0) noteText = isPaid ? "Đã nộp" : "Chưa nộp";
+          else if (st.total > 0) noteText = isPaid ? "Đã nhận" : "Chưa nhận quỹ";
 
           const checkboxClass = isAdminVerified ? "checkbox-cell admin-active" : "checkbox-cell";
 
@@ -331,12 +372,12 @@
         renderKeoSelectDropdown: (renderKeoSelectDropdown(mini1KeoMode, 'changeMini1KeoMode')),
         freeKeoHeader: (mini1KeoMode === 'free' ? '<th style="width:100px;" class="th-money">MỆNH GIÁ</th>' : ''),
         miniGame1Matches_rows: (mini1TeamA.length > 0 && mini1TeamB.length > 0 ? miniGame1Matches.map((m, idx) => {
-          let sA = parseInt(m.scoreA);
-          let sB = parseInt(m.scoreB);
+          let sA = parseScoreVal(m.scoreA);
+          let sB = parseScoreVal(m.scoreB);
           let resText = "-";
           let matchStatusHtml = renderComponent('minigame1.team-tab-span-5');
 
-          if (!isNaN(sA) && !isNaN(sB)) {
+          if (!Number.isNaN(sA) && !Number.isNaN(sB)) {
             matchStatusHtml = renderComponent('minigame1.team-tab-span-6');
             if (sA > sB) resText = "<span class='number-pos'>Đội A</span>";
             else if (sB > sA) resText = "<span style='color:#0284c7; font-weight:bold;'>Đội B</span>";
@@ -548,20 +589,8 @@
     function renderMiniGame1Sub1Tab(container) {
       generateDynamicSub1Matches();
 
-      let winA = 0, winB = 0, scoreAAll = 0, scoreBAll = 0, playedCount = 0;
-
-      miniGame1Sub1Matches.forEach(m => {
-        let sA = parseInt(m.scoreA);
-        let sB = parseInt(m.scoreB);
-        if (!isNaN(sA) && !isNaN(sB)) {
-          playedCount++;
-          scoreAAll += sA;
-          scoreBAll += sB;
-          if (sA > sB) winA++;
-          else if (sB > sA) winB++;
-        }
-      });
-
+      const comp = computeOpenStats(miniGame1Sub1Matches, mini1Sub1TeamA, mini1Sub1TeamB, mini1Sub1KeoMode);
+      const winA = comp.winA, winB = comp.winB, scoreAAll = comp.scoreAAll, scoreBAll = comp.scoreBAll, playedCount = comp.playedCount;
       const totalM = miniGame1Sub1Matches.length;
       const isCompletedAll = (playedCount === totalM && totalM > 0);
       let statusA = "", statusB = "";
@@ -577,37 +606,11 @@
         statusB = isCompletedAll ? "🤝 HÒA CHUNG CUỘC" : "🤝 TẠM HÒA";
       }
 
-      let allSub1Vdvs = Array.from(new Set([...mini1Sub1TeamA, ...mini1Sub1TeamB]));
-      let sub1Stats = {};
-      allSub1Vdvs.forEach(v => { sub1Stats[v] = { played: 0, winK: 0, loseK: 0, total: 0 }; });
-
-      miniGame1Sub1Matches.forEach(m => {
-        let sA = parseInt(m.scoreA);
-        let sB = parseInt(m.scoreB);
-        let { winAmt, loseAmt } = getMiniKeoValues(mini1Sub1KeoMode, m);
-
-        if (!isNaN(sA) && !isNaN(sB)) {
-          let teamAPair = [m.a1, m.a2].filter(Boolean);
-          let teamBPair = [m.b1, m.b2].filter(Boolean);
-          let isHam = (sA === 0 || sB === 0);
-          let effWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
-          let effLose = isHam ? loseAmt * 2 : loseAmt;
-
-          if (sA > sB) {
-            teamAPair.forEach(v => { if (sub1Stats[v]) { sub1Stats[v].played++; sub1Stats[v].winK += effWin; sub1Stats[v].total += effWin; } });
-            teamBPair.forEach(v => { if (sub1Stats[v]) { sub1Stats[v].played++; sub1Stats[v].loseK += effLose; sub1Stats[v].total += effLose; } });
-          } else if (sB > sA) {
-            teamBPair.forEach(v => { if (sub1Stats[v]) { sub1Stats[v].played++; sub1Stats[v].winK += effWin; sub1Stats[v].total += effWin; } });
-            teamAPair.forEach(v => { if (sub1Stats[v]) { sub1Stats[v].played++; sub1Stats[v].loseK += effLose; sub1Stats[v].total += effLose; } });
-          }
-        }
-      });
-
       let sumBringBack = 0, sumThucThu = 0, sumAmThucTe = 0;
       let summaryRowsHtml = "";
 
-      allSub1Vdvs.forEach(v => {
-        const st = sub1Stats[v];
+      comp.allVdvs.forEach(v => {
+        const st = comp.stats[v];
         if (st && st.played > 0) {
           const payKey = `sub1_${v}`;
           const isPaid = mini1Sub1Payment[payKey] || false;
@@ -619,11 +622,8 @@
           if (st.total < 0) { sumAmThucTe += st.total; if (isPaid) sumThucThu += Math.abs(st.total); }
 
           let noteText = "";
-          if (st.total < 0) {
-            noteText = isPaid ? "Đã nộp" : "Chưa nộp";
-          } else if (st.total > 0) {
-            noteText = isPaid ? "Đã nhận" : "Chưa nhận quỹ";
-          }
+          if (st.total < 0) noteText = isPaid ? "Đã nộp" : "Chưa nộp";
+          else if (st.total > 0) noteText = isPaid ? "Đã nhận" : "Chưa nhận quỹ";
 
           const checkboxClass = isAdminVerified ? "checkbox-cell admin-active" : "checkbox-cell";
 
@@ -667,12 +667,12 @@
         renderKeoSelectDropdown: (renderKeoSelectDropdown(mini1Sub1KeoMode, 'changeSub1KeoMode')),
         freeKeoHeader: (mini1Sub1KeoMode === 'free' ? '<th style="width:100px;" class="th-money">MỆNH GIÁ</th>' : ''),
         miniGame1Sub1Matches_rows: (mini1Sub1TeamA.length > 0 && mini1Sub1TeamB.length > 0 ? miniGame1Sub1Matches.map((m, idx) => {
-          let sA = parseInt(m.scoreA);
-          let sB = parseInt(m.scoreB);
+          let sA = parseScoreVal(m.scoreA);
+          let sB = parseScoreVal(m.scoreB);
           let resText = "-";
           let matchStatusHtml = renderComponent('minigame1.sub1-tab-span-5');
 
-          if (!isNaN(sA) && !isNaN(sB)) {
+          if (!Number.isNaN(sA) && !Number.isNaN(sB)) {
             matchStatusHtml = renderComponent('minigame1.sub1-tab-span-6');
             if (sA > sB) resText = "<span class='number-pos'>Đội A</span>";
             else if (sB > sA) resText = "<span style='color:#0284c7; font-weight:bold;'>Đội B</span>";
@@ -928,20 +928,8 @@
     function renderMiniGame1Sub2Tab(container) {
       generateDynamicSub2Matches();
 
-      let winA2 = 0, winB2 = 0, scoreAAll2 = 0, scoreBAll2 = 0, playedCount2 = 0;
-
-      miniGame1Sub2Matches.forEach(m => {
-        let sA = parseInt(m.scoreA);
-        let sB = parseInt(m.scoreB);
-        if (!isNaN(sA) && !isNaN(sB)) {
-          playedCount2++;
-          scoreAAll2 += sA;
-          scoreBAll2 += sB;
-          if (sA > sB) winA2++;
-          else if (sB > sA) winB2++;
-        }
-      });
-
+      const comp = computeOpenStats(miniGame1Sub2Matches, mini1Sub2TeamA, mini1Sub2TeamB, mini1Sub2KeoMode);
+      const winA2 = comp.winA, winB2 = comp.winB, scoreAAll2 = comp.scoreAAll, scoreBAll2 = comp.scoreBAll, playedCount2 = comp.playedCount;
       const totalM2 = miniGame1Sub2Matches.length;
       const isCompletedAll2 = (playedCount2 === totalM2 && totalM2 > 0);
       let statusA2 = "", statusB2 = "";
@@ -957,37 +945,11 @@
         statusB2 = isCompletedAll2 ? "🤝 HÒA CHUNG CUỘC" : "🤝 TẠM HÒA";
       }
 
-      let allSub2Vdvs = Array.from(new Set([...mini1Sub2TeamA, ...mini1Sub2TeamB]));
-      let sub2Stats = {};
-      allSub2Vdvs.forEach(v => { sub2Stats[v] = { played: 0, winK: 0, loseK: 0, total: 0 }; });
-
-      miniGame1Sub2Matches.forEach(m => {
-        let sA = parseInt(m.scoreA);
-        let sB = parseInt(m.scoreB);
-        let { winAmt, loseAmt } = getMiniKeoValues(mini1Sub2KeoMode, m);
-
-        if (!isNaN(sA) && !isNaN(sB)) {
-          let teamAPair = [m.a1, m.a2].filter(Boolean);
-          let teamBPair = [m.b1, m.b2].filter(Boolean);
-          let isHam = (sA === 0 || sB === 0);
-          let effWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
-          let effLose = isHam ? loseAmt * 2 : loseAmt;
-
-          if (sA > sB) {
-            teamAPair.forEach(v => { if (sub2Stats[v]) { sub2Stats[v].played++; sub2Stats[v].winK += effWin; sub2Stats[v].total += effWin; } });
-            teamBPair.forEach(v => { if (sub2Stats[v]) { sub2Stats[v].played++; sub2Stats[v].loseK += effLose; sub2Stats[v].total += effLose; } });
-          } else if (sB > sA) {
-            teamBPair.forEach(v => { if (sub2Stats[v]) { sub2Stats[v].played++; sub2Stats[v].winK += effWin; sub2Stats[v].total += effWin; } });
-            teamAPair.forEach(v => { if (sub2Stats[v]) { sub2Stats[v].played++; sub2Stats[v].loseK += effLose; sub2Stats[v].total += effLose; } });
-          }
-        }
-      });
-
       let sumBringBack2 = 0, sumThucThu2 = 0, sumAmThucTe2 = 0;
       let summaryRowsHtml2 = "";
 
-      allSub2Vdvs.forEach(v => {
-        const st = sub2Stats[v];
+      comp.allVdvs.forEach(v => {
+        const st = comp.stats[v];
         if (st && st.played > 0) {
           const payKey = `sub2_${v}`;
           const isPaid = mini1Sub2Payment[payKey] || false;
@@ -999,11 +961,8 @@
           if (st.total < 0) { sumAmThucTe2 += st.total; if (isPaid) sumThucThu2 += Math.abs(st.total); }
 
           let noteText = "";
-          if (st.total < 0) {
-            noteText = isPaid ? "Đã nộp" : "Chưa nộp";
-          } else if (st.total > 0) {
-            noteText = isPaid ? "Đã nhận" : "Chưa nhận quỹ";
-          }
+          if (st.total < 0) noteText = isPaid ? "Đã nộp" : "Chưa nộp";
+          else if (st.total > 0) noteText = isPaid ? "Đã nhận" : "Chưa nhận quỹ";
 
           const checkboxClass = isAdminVerified ? "checkbox-cell admin-active" : "checkbox-cell";
 
@@ -1047,12 +1006,12 @@
         renderKeoSelectDropdown: (renderKeoSelectDropdown(mini1Sub2KeoMode, 'changeSub2KeoMode')),
         freeKeoHeader: (mini1Sub2KeoMode === 'free' ? '<th style="width:100px;" class="th-money">MỆNH GIÁ</th>' : ''),
         miniGame1Sub2Matches_rows: (mini1Sub2TeamA.length > 0 && mini1Sub2TeamB.length > 0 ? miniGame1Sub2Matches.map((m, idx) => {
-          let sA = parseInt(m.scoreA);
-          let sB = parseInt(m.scoreB);
+          let sA = parseScoreVal(m.scoreA);
+          let sB = parseScoreVal(m.scoreB);
           let resText = "-";
           let matchStatusHtml = renderComponent('minigame1.sub2-tab-span-5');
 
-          if (!isNaN(sA) && !isNaN(sB)) {
+          if (!Number.isNaN(sA) && !Number.isNaN(sB)) {
             matchStatusHtml = renderComponent('minigame1.sub2-tab-span-6');
             if (sA > sB) resText = "<span class='number-pos'>Đội A</span>";
             else if (sB > sA) resText = "<span style='color:#0284c7; font-weight:bold;'>Đội B</span>";
@@ -1245,11 +1204,11 @@
     };
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-OPEN-DATA] ▲▲▲ */
 /* ▼▼▼ KHỐI [MINIGAME1-OPEN-FUNCS] ▼▼▼ BẮT ĐẦU */
-    function applyExternalOpen2Teams(team, list) {
-      if (!Array.isArray(list) || list.length === 0) return;
+    function applyExternalOpen2Roster(team, rosterArr) {
+      if (!Array.isArray(rosterArr) || rosterArr.length === 0) return;
       const base = team === 'A' ? DEFAULT_OPEN2_ROSTER_A : DEFAULT_OPEN2_ROSTER_B;
-      const nextRoster = base.map((item, idx) => Object.assign({}, item, {
-        name: (list[idx] !== undefined && String(list[idx]).trim() !== "") ? String(list[idx]).trim() : item.name
+      const nextRoster = base.map((item, idx) => Object.assign({}, item, rosterArr[idx] || {}, {
+        name: (rosterArr[idx] && rosterArr[idx].name !== undefined) ? String(rosterArr[idx].name).trim() : item.name
       }));
       if (team === 'A') {
         mini1Open2RosterA = nextRoster;
@@ -1262,6 +1221,17 @@
       }
       syncOpen2MatchesFromRoster(false);
     }
+    window.applyExternalOpen2Roster = applyExternalOpen2Roster;
+
+    function applyExternalOpen2Teams(team, list) {
+      if (!Array.isArray(list) || list.length === 0) return;
+      const base = team === 'A' ? DEFAULT_OPEN2_ROSTER_A : DEFAULT_OPEN2_ROSTER_B;
+      const nextRoster = base.map((item, idx) => Object.assign({}, item, {
+        name: (list[idx] !== undefined && String(list[idx]).trim() !== "") ? String(list[idx]).trim() : item.name
+      }));
+      applyExternalOpen2Roster(team, nextRoster);
+    }
+    window.applyExternalOpen2Teams = applyExternalOpen2Teams;
 
     function applyExternalOpen2Matches(matches) {
       if (!Array.isArray(matches) || matches.length < OPEN2_MATCH_TEMPLATE.length) {
@@ -1272,6 +1242,7 @@
       window.miniGame1Open2Matches = miniGame1Open2Matches;
       syncOpen2MatchesFromRoster(false);
     }
+    window.applyExternalOpen2Matches = applyExternalOpen2Matches;
 
     function syncOpen2MatchesFromRoster(forceRebuild = false) {
       const mapA = {};
@@ -1330,8 +1301,11 @@
 
     function persistOpen2Local() {
       try {
+        const now = Date.now();
+        window.__open2LastSavedAt = now;
+        if (typeof window.markOpen2Dirty === 'function') window.markOpen2Dirty();
         const payload = {
-          updatedAt: Date.now(),
+          updatedAt: now,
           rosterA: mini1Open2RosterA,
           rosterB: mini1Open2RosterB,
           teamA: mini1Open2TeamA,
@@ -1341,7 +1315,6 @@
           matches: miniGame1Open2Matches
         };
         localStorage.setItem("cmtd_mini1_open2_v3", JSON.stringify(payload));
-        if (typeof window.markOpen2Dirty === 'function') window.markOpen2Dirty();
         persistOpenLocal('open2');
       } catch (e) {}
     }
@@ -1375,6 +1348,7 @@
         syncOpen2MatchesFromRoster(true);
       }
     }
+    window.restoreOpen2Local = restoreOpen2Local;
 
     function updateOpen2RosterName(team, index, val) {
       const roster = team === 'A' ? mini1Open2RosterA : mini1Open2RosterB;
@@ -1409,7 +1383,6 @@
       const roster = team === 'A' ? mini1Open2RosterA : mini1Open2RosterB;
       const targetIdx = index + direction;
       if (targetIdx < 0 || targetIdx >= roster.length) return;
-      // Hoán đổi tên & màu nhưng giữ rankKey/rankLabel/target đúng theo thứ hạng
       const tempName = roster[index].name;
       const tempColor = roster[index].color;
       roster[index].name = roster[targetIdx].name;
@@ -1512,7 +1485,7 @@
       if (!cfg) return;
       const list = cfg.getMatches();
       if (list[idx]) {
-        list[idx][field] = val;
+        list[idx][field] = Number(val);
         if (openKey === 'open2') persistOpen2Local();
         else persistOpenLocal(openKey);
         triggerSyncSave();
@@ -1659,7 +1632,7 @@
       if (!cfg) return;
       const list = cfg.getMatches();
       if (list[idx]) {
-        list[idx][field] = val;
+        list[idx][field] = val === "" ? "" : String(val).trim();
         if (openKey === 'open2') persistOpen2Local();
         else persistOpenLocal(openKey);
         triggerSyncSave();
@@ -1667,12 +1640,54 @@
       }
     }
 
-    // Lưu tức thì khi đang gõ tỷ số (không mất focus), chỉ rerender khi đổi giá trị/blur
+    // Lưu tức thì & cập nhật cột Kết quả / màu ô ngay khi đang gõ (không mất focus)
     function handleOpen2ScoreInput(idx, field, val) {
       if (!miniGame1Open2Matches[idx]) return;
-      miniGame1Open2Matches[idx][field] = val === "" ? "" : String(Math.max(0, parseInt(val, 10) || 0));
+      const clean = val === "" ? "" : String(Math.max(0, parseInt(val, 10) || 0));
+      miniGame1Open2Matches[idx][field] = clean;
       persistOpen2Local();
       triggerSyncSave();
+
+      const row = document.querySelector(`tr[data-open2-match-idx="${idx}"]`);
+      if (row) {
+        const m = miniGame1Open2Matches[idx];
+        const sA = parseScoreVal(m.scoreA);
+        const sB = parseScoreVal(m.scoreB);
+        const resCell = row.querySelector('[data-open2-result="1"]');
+        const cellA = row.querySelector('[data-open2-score-cell="A"]');
+        const cellB = row.querySelector('[data-open2-score-cell="B"]');
+        const inpA = row.querySelector('input[data-open2-side="A"]');
+        const inpB = row.querySelector('input[data-open2-side="B"]');
+
+        if (cellA) cellA.style.background = "#ffffff";
+        if (cellB) cellB.style.background = "#ffffff";
+        if (inpA) inpA.style.color = "#0f172a";
+        if (inpB) inpB.style.color = "#0f172a";
+
+        if (resCell) {
+          if (!Number.isNaN(sA) && !Number.isNaN(sB)) {
+            if (sA > sB) {
+              resCell.innerHTML = "<span style='background:#dcfce7;color:#15803d;padding:3px 8px;border-radius:999px;font-weight:800;font-size:12px;'>Team A</span>";
+              if (cellA) cellA.style.background = "#dcfce7";
+              if (cellB) cellB.style.background = "#fee2e2";
+              if (inpA) inpA.style.color = "#15803d";
+              if (inpB) inpB.style.color = "#b91c1c";
+            } else if (sB > sA) {
+              resCell.innerHTML = "<span style='background:#e0f2fe;color:#0369a1;padding:3px 8px;border-radius:999px;font-weight:800;font-size:12px;'>Team B</span>";
+              if (cellB) cellB.style.background = "#dcfce7";
+              if (cellA) cellA.style.background = "#fee2e2";
+              if (inpB) inpB.style.color = "#15803d";
+              if (inpA) inpA.style.color = "#b91c1c";
+            } else {
+              resCell.innerHTML = "<span style='background:#fef9c3;color:#a16207;padding:3px 8px;border-radius:999px;font-weight:800;font-size:12px;'>Hòa</span>";
+              if (cellA) cellA.style.background = "#fef9c3";
+              if (cellB) cellB.style.background = "#fef9c3";
+            }
+          } else {
+            resCell.innerHTML = "<span style='color:#64748b;'>-</span>";
+          }
+        }
+      }
     }
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-OPEN-FUNCS] ▲▲▲ */
 /* ▼▼▼ KHỐI [MINIGAME1-OPEN-TAB] ▼▼▼ BẮT ĐẦU */
@@ -1680,41 +1695,13 @@
       syncOpen2MatchesFromRoster(false);
 
       const matches = miniGame1Open2Matches;
-      let winA = 0, winB = 0, scoreAAll = 0, scoreBAll = 0, playedCount = 0;
-
-      const allOpen2Vdvs = Array.from(new Set([
-        ...mini1Open2RosterA.map(x => x.name),
-        ...mini1Open2RosterB.map(x => x.name)
-      ].filter(Boolean)));
-      const open2Stats = {};
-      allOpen2Vdvs.forEach(v => { open2Stats[v] = { played: 0, winK: 0, loseK: 0, total: 0 }; });
-
-      matches.forEach(m => {
-        const sA = parseInt(m.scoreA);
-        const sB = parseInt(m.scoreB);
-        if (!isNaN(sA) && !isNaN(sB)) {
-          playedCount++;
-          scoreAAll += sA;
-          scoreBAll += sB;
-          if (sA > sB) winA++;
-          else if (sB > sA) winB++;
-
-          const { winAmt, loseAmt } = getMiniKeoValues(mini1Open2KeoMode, m);
-          const isHam = (sA === 0 || sB === 0);
-          const effWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
-          const effLose = isHam ? loseAmt * 2 : loseAmt;
-          const pairA = [m.a1, m.a2].filter(Boolean);
-          const pairB = [m.b1, m.b2].filter(Boolean);
-          if (sA > sB) {
-            pairA.forEach(v => { if (open2Stats[v]) { open2Stats[v].played++; open2Stats[v].winK += effWin; open2Stats[v].total += effWin; } });
-            pairB.forEach(v => { if (open2Stats[v]) { open2Stats[v].played++; open2Stats[v].loseK += effLose; open2Stats[v].total += effLose; } });
-          } else if (sB > sA) {
-            pairB.forEach(v => { if (open2Stats[v]) { open2Stats[v].played++; open2Stats[v].winK += effWin; open2Stats[v].total += effWin; } });
-            pairA.forEach(v => { if (open2Stats[v]) { open2Stats[v].played++; open2Stats[v].loseK += effLose; open2Stats[v].total += effLose; } });
-          }
-        }
-      });
-
+      const comp = computeOpenStats(
+        matches,
+        mini1Open2RosterA.map(x => x.name),
+        mini1Open2RosterB.map(x => x.name),
+        mini1Open2KeoMode
+      );
+      const winA = comp.winA, winB = comp.winB, scoreAAll = comp.scoreAAll, scoreBAll = comp.scoreBAll, playedCount = comp.playedCount;
       const diffA = scoreAAll - scoreBAll;
       const diffB = scoreBAll - scoreAAll;
       const isAllDone = playedCount === matches.length && matches.length > 0;
@@ -1767,12 +1754,12 @@
       };
 
       const scheduleRowsHtml = matches.map((m, idx) => {
-        const sA = parseInt(m.scoreA);
-        const sB = parseInt(m.scoreB);
+        const sA = parseScoreVal(m.scoreA);
+        const sB = parseScoreVal(m.scoreB);
         let resText = "<span style='color:#64748b;'>-</span>";
         let scoreABg = "#ffffff", scoreBBg = "#ffffff", scoreAColor = "#0f172a", scoreBColor = "#0f172a";
 
-        if (!isNaN(sA) && !isNaN(sB)) {
+        if (!Number.isNaN(sA) && !Number.isNaN(sB)) {
           if (sA > sB) {
             resText = "<span style='background:#dcfce7;color:#15803d;padding:3px 8px;border-radius:999px;font-weight:800;font-size:12px;'>Team A</span>";
             scoreABg = "#dcfce7"; scoreAColor = "#15803d";
@@ -1795,7 +1782,7 @@
           : "";
 
         return `
-          <tr>
+          <tr data-open2-match-idx="${idx}">
             <td style="text-align:center;font-weight:700;">${m.code || `M${String(idx + 1).padStart(2, '0')}`}</td>
             <td style="text-align:center;font-weight:700;background:#f1f5f9;">${m.round}</td>
             <td style="text-align:center;">${m.court}</td>
@@ -1805,27 +1792,27 @@
             <td style="font-weight:700;color:#15803d;">${m.a2 || "-"}</td>
             <td style="font-weight:700;color:#0369a1;">${m.b1 || "-"}</td>
             <td style="font-weight:700;color:#0369a1;">${m.b2 || "-"}</td>
-            <td style="text-align:center;background:${scoreABg};">
-              <input type="number" min="0" value="${m.scoreA}"
+            <td data-open2-score-cell="A" style="text-align:center;background:${scoreABg};">
+              <input type="number" min="0" data-open2-score="1" data-open2-side="A" value="${m.scoreA}"
                 oninput="handleOpen2ScoreInput(${idx}, 'scoreA', this.value)"
                 onchange="updateOpenField('open2', ${idx}, 'scoreA', this.value)"
                 style="width:56px;text-align:center;font-weight:800;color:${scoreAColor};background:transparent;border:1px solid #cbd5e1;border-radius:6px;padding:3px;" />
             </td>
-            <td style="text-align:center;background:${scoreBBg};">
-              <input type="number" min="0" value="${m.scoreB}"
+            <td data-open2-score-cell="B" style="text-align:center;background:${scoreBBg};">
+              <input type="number" min="0" data-open2-score="1" data-open2-side="B" value="${m.scoreB}"
                 oninput="handleOpen2ScoreInput(${idx}, 'scoreB', this.value)"
                 onchange="updateOpenField('open2', ${idx}, 'scoreB', this.value)"
                 style="width:56px;text-align:center;font-weight:800;color:${scoreBColor};background:transparent;border:1px solid #cbd5e1;border-radius:6px;padding:3px;" />
             </td>
             ${keoCell}
-            <td style="text-align:center;font-weight:700;">${resText}</td>
+            <td data-open2-result="1" style="text-align:center;font-weight:700;">${resText}</td>
           </tr>
         `;
       }).join('');
 
       let sumBringBack = 0, sumThucThu = 0, sumAmThucTe = 0;
-      const fundRowsHtml = allOpen2Vdvs.map(v => {
-        const st = open2Stats[v] || { played: 0, winK: 0, loseK: 0, total: 0 };
+      const fundRowsHtml = comp.allVdvs.map(v => {
+        const st = comp.stats[v] || { played: 0, winK: 0, loseK: 0, total: 0 };
         const payKey = `open2_${v}`;
         const isPaid = mini1Open2Payment[payKey] || false;
         let bringBack = 0;
@@ -2054,20 +2041,8 @@
       const payPrefix = cfg.payPrefix;
       const titleVal = titlesConfig[cfg.titleKey] || cfg.defaultLabel;
 
-      let winA = 0, winB = 0, scoreAAll = 0, scoreBAll = 0, playedCount = 0;
-
-      matchesList.forEach(m => {
-        let sA = parseInt(m.scoreA);
-        let sB = parseInt(m.scoreB);
-        if (!isNaN(sA) && !isNaN(sB)) {
-          playedCount++;
-          scoreAAll += sA;
-          scoreBAll += sB;
-          if (sA > sB) winA++;
-          else if (sB > sA) winB++;
-        }
-      });
-
+      const comp = computeOpenStats(matchesList, teamA, teamB, keoMode);
+      const winA = comp.winA, winB = comp.winB, scoreAAll = comp.scoreAAll, scoreBAll = comp.scoreBAll, playedCount = comp.playedCount;
       const totalM = matchesList.length;
       const isCompletedAll = (playedCount === totalM && totalM > 0);
       let statusA = "", statusB = "";
@@ -2083,37 +2058,11 @@
         statusB = isCompletedAll ? "🤝 HÒA CHUNG CUỘC" : "🤝 TẠM HÒA";
       }
 
-      const allOpenVdvs = Array.from(new Set([...teamA, ...teamB]));
-      const openStats = {};
-      allOpenVdvs.forEach(v => { openStats[v] = { played: 0, winK: 0, loseK: 0, total: 0 }; });
-
-      matchesList.forEach(m => {
-        let sA = parseInt(m.scoreA);
-        let sB = parseInt(m.scoreB);
-        let { winAmt, loseAmt } = getMiniKeoValues(keoMode, m);
-
-        if (!isNaN(sA) && !isNaN(sB)) {
-          let teamAPair = [m.a1, m.a2].filter(Boolean);
-          let teamBPair = [m.b1, m.b2].filter(Boolean);
-          let isHam = (sA === 0 || sB === 0);
-          let effWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
-          let effLose = isHam ? loseAmt * 2 : loseAmt;
-
-          if (sA > sB) {
-            teamAPair.forEach(v => { if (openStats[v]) { openStats[v].played++; openStats[v].winK += effWin; openStats[v].total += effWin; } });
-            teamBPair.forEach(v => { if (openStats[v]) { openStats[v].played++; openStats[v].loseK += effLose; openStats[v].total += effLose; } });
-          } else if (sB > sA) {
-            teamBPair.forEach(v => { if (openStats[v]) { openStats[v].played++; openStats[v].winK += effWin; openStats[v].total += effWin; } });
-            teamAPair.forEach(v => { if (openStats[v]) { openStats[v].played++; openStats[v].loseK += effLose; openStats[v].total += effLose; } });
-          }
-        }
-      });
-
       let sumBringBack = 0, sumThucThu = 0, sumAmThucTe = 0;
       let summaryRowsHtml = "";
 
-      allOpenVdvs.forEach(v => {
-        const st = openStats[v];
+      comp.allVdvs.forEach(v => {
+        const st = comp.stats[v];
         if (st && st.played > 0) {
           const payKey = `${payPrefix}_${v}`;
           const isPaid = paymentObj[payKey] || false;
@@ -2125,11 +2074,8 @@
           if (st.total < 0) { sumAmThucTe += st.total; if (isPaid) sumThucThu += Math.abs(st.total); }
 
           let noteText = "";
-          if (st.total < 0) {
-            noteText = isPaid ? "Đã nộp" : "Chưa nộp";
-          } else if (st.total > 0) {
-            noteText = isPaid ? "Đã nhận" : "Chưa nhận quỹ";
-          }
+          if (st.total < 0) noteText = isPaid ? "Đã nộp" : "Chưa nộp";
+          else if (st.total > 0) noteText = isPaid ? "Đã nhận" : "Chưa nhận quỹ";
 
           const checkboxClass = isAdminVerified ? "checkbox-cell admin-active" : "checkbox-cell";
 
@@ -2173,12 +2119,12 @@
         renderKeoSelectDropdown: renderKeoSelectDropdown(keoMode, cfg.changeKeoFnName),
         freeKeoHeader: (keoMode === 'free' ? '<th style="width:100px;" class="th-money">MỆNH GIÁ</th>' : ''),
         matches_rows: (teamA.length > 0 && teamB.length > 0 ? matchesList.map((m, idx) => {
-          let sA = parseInt(m.scoreA);
-          let sB = parseInt(m.scoreB);
+          let sA = parseScoreVal(m.scoreA);
+          let sB = parseScoreVal(m.scoreB);
           let resText = "-";
           let matchStatusHtml = renderComponent(`minigame1.${partPrefix}-span-5`);
 
-          if (!isNaN(sA) && !isNaN(sB)) {
+          if (!Number.isNaN(sA) && !Number.isNaN(sB)) {
             matchStatusHtml = renderComponent(`minigame1.${partPrefix}-span-6`);
             if (sA > sB) resText = "<span class='number-pos'>Đội A</span>";
             else if (sB > sA) resText = "<span style='color:#0284c7; font-weight:bold;'>Đội B</span>";

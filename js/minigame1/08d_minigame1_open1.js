@@ -35,6 +35,8 @@
     let mini1Open1KeoMode = "default";
     let mini1Open1Payment = {};
     let miniGame1Open1Matches = cloneMiniMatches(DEFAULT_OPEN1_MATCHES);
+    let lastOpen1Container = null;
+    let lastOpen1TotalsByKey = {};
 
     function ensureOpen1Matches() {
       if (!Array.isArray(miniGame1Open1Matches) || miniGame1Open1Matches.length === 0) {
@@ -56,28 +58,76 @@
       return false;
     }
 
+    function getOpen1NoteText(totalVal, isPaid) {
+      if (totalVal < 0) return isPaid ? "Đã nộp" : "Chưa nộp";
+      if (totalVal > 0) return isPaid ? "Đã nhận" : "Chưa nhận quỹ";
+      return isPaid ? "Đã xác nhận" : "Hòa / Không phát sinh";
+    }
+
+    function syncOpen1RowDom(container, payKey, isPaid) {
+      if (!container || !payKey) return;
+      const targets = container.querySelectorAll(`[data-pay-key="${payKey}"], [data-key="${payKey}"]`);
+      targets.forEach((el) => {
+        const input = el.matches('input[type="checkbox"]') ? el : el.querySelector('input[type="checkbox"]');
+        if (input) input.checked = isPaid;
+        el.classList.toggle('checked', isPaid);
+        const row = el.closest('tr') || el.parentElement;
+        if (!row) return;
+        const total = Number(lastOpen1TotalsByKey[payKey] ?? row.dataset.total ?? 0);
+        const noteEl = row.querySelector('[data-role="note"], .note-cell, td.col-note, td:last-child');
+        if (noteEl) noteEl.textContent = getOpen1NoteText(total, isPaid);
+        const actualEl = row.querySelector('[data-role="thuc-te"], .thuc-te-cell, .actual-cell');
+        if (actualEl) actualEl.textContent = isPaid ? (total > 0 ? `+${total}` : String(total)) : '';
+      });
+    }
+
     function toggleOpen1Payment(payKey, checkedValue) {
+      if (!payKey) return;
       if (typeof isAdminVerified !== "undefined" && !isAdminVerified) return;
       ensureOpen1Matches();
       const current = Boolean(mini1Open1Payment[payKey]);
-      mini1Open1Payment[payKey] = typeof checkedValue === "boolean" ? checkedValue : !current;
+      const nextPaid = typeof checkedValue === "boolean" ? checkedValue : !current;
+      mini1Open1Payment[payKey] = nextPaid;
       if (typeof persistOpenLocal === "function") persistOpenLocal('open1');
       if (typeof triggerSyncSave === "function") triggerSyncSave();
-      if (typeof renderCurrentTab === "function") renderCurrentTab();
+
+      if (lastOpen1Container) {
+        syncOpen1RowDom(lastOpen1Container, payKey, nextPaid);
+        renderMiniGame1Open1Tab(lastOpen1Container);
+      } else if (typeof renderCurrentTab === "function") {
+        renderCurrentTab();
+      }
     }
+    window.toggleOpen1Payment = toggleOpen1Payment;
 
     function bindOpen1PaymentEvents(container) {
       if (!container) return;
-      const checkboxes = container.querySelectorAll('input[type="checkbox"][data-pay-key], [data-pay-key] input[type="checkbox"]');
-      checkboxes.forEach((input) => {
-        if (input.dataset.open1Bound === "1") return;
-        input.dataset.open1Bound = "1";
-        const host = input.closest('[data-pay-key]');
-        const payKey = input.dataset.payKey || (host ? host.dataset.payKey : '');
-        if (!payKey) return;
-        input.addEventListener('change', (e) => {
-          toggleOpen1Payment(payKey, e.target.checked);
-        });
+      lastOpen1Container = container;
+      if (container.dataset.open1Delegated === "1") return;
+      container.dataset.open1Delegated = "1";
+
+      container.addEventListener('change', (e) => {
+        const input = e.target.closest('input[type="checkbox"]');
+        if (!input) return;
+        const host = input.closest('[data-pay-key], [data-key]') || input;
+        const payKey = input.dataset.payKey || input.dataset.key || host.dataset.payKey || host.dataset.key || '';
+        if (!payKey || !payKey.startsWith('open1_')) return;
+        e.stopPropagation();
+        toggleOpen1Payment(payKey, input.checked);
+      });
+
+      container.addEventListener('click', (e) => {
+        const cell = e.target.closest('.checkbox-cell[data-pay-key], .checkbox-cell[data-key], [data-pay-key].checkbox-cell');
+        if (!cell) return;
+        if (typeof isAdminVerified !== "undefined" && !isAdminVerified) return;
+        const input = cell.querySelector('input[type="checkbox"]');
+        const payKey = cell.dataset.payKey || cell.dataset.key || (input && (input.dataset.payKey || input.dataset.key)) || '';
+        if (!payKey || !payKey.startsWith('open1_')) return;
+        if (e.target === input) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const nextChecked = input ? !input.checked : !Boolean(mini1Open1Payment[payKey]);
+        toggleOpen1Payment(payKey, nextChecked);
       });
     }
 
@@ -90,6 +140,8 @@
 
     function renderMiniGame1Open1Tab(container) {
       ensureOpen1Matches();
+      lastOpen1Container = container;
+      lastOpen1TotalsByKey = {};
       const comp = computeOpenStats(miniGame1Open1Matches, mini1Open1TeamA, mini1Open1TeamB, mini1Open1KeoMode);
       const { winA, winB, scoreAAll, scoreBAll, playedCount } = comp;
       const totalM = miniGame1Open1Matches.length;
@@ -103,6 +155,7 @@
         if (st && st.played > 0) {
           const payKey = `open1_${v}`;
           const isPaid = getOpen1PaymentState(payKey, v);
+          lastOpen1TotalsByKey[payKey] = st.total;
           const vIndex = vdvs.indexOf(v);
           const vColor = vIndex !== -1 ? VDV_COLORS[vIndex % VDV_COLORS.length] : '#1e293b';
           let bringBack = 0;
@@ -115,9 +168,7 @@
             sumThucTeChecked += Math.abs(st.total);
             sumThucTeSignedChecked += st.total;
           }
-          const noteText = st.total < 0
-            ? (isPaid ? "Đã nộp" : "Chưa nộp")
-            : (st.total > 0 ? (isPaid ? "Đã nhận" : "Chưa nhận quỹ") : (isPaid ? "Đã xác nhận" : "Hòa / Không phát sinh"));
+          const noteText = getOpen1NoteText(st.total, isPaid);
           const checkboxClass = isAdminVerified ? "checkbox-cell admin-active" : "checkbox-cell";
           summaryRowsHtml += renderComponent('minigame1.open1-tab-tr-1', {
             vColor, v, st_played: st.played,

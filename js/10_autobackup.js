@@ -17,7 +17,10 @@
     }
 
     const db = firebase.firestore();
-    db.settings({ experimentalAutoDetectLongPolling: true });
+    db.settings({
+      experimentalAutoDetectLongPolling: true,
+      merge: undefined
+    });
 
     const docRef = db.collection("clubs").doc("cmtd_main_data");
 
@@ -26,17 +29,22 @@
     const APP_LOCAL_KEY = "cmtd_main_state_v1";
     const BROADCAST_CHANNEL_NAME = "cmtd_firestore_sync_v1";
     const OPEN2_DIRTY_WINDOW_MS = 2500;
-    const SAVE_DEBOUNCE_MS = 450;
+    const SAVE_DEBOUNCE_MS = 600;
+    const MAX_RETRY_DELAY_MS = 20000;
 
     window.__open2DirtyUntil = window.__open2DirtyUntil || 0;
     window.__open2LastSavedAt = window.__open2LastSavedAt || 0;
 
     let saveDebounceTimer = null;
+    let retryTimer = null;
+    let retryAttempt = 0;
     let isSavingToCloud = false;
     let hasPendingCloudSave = false;
+    let lastSavedFingerprint = "";
     let unsubscribeFirestore = null;
     let pendingRemoteRender = false;
     let syncChannel = null;
+    let didBootstrapEmptyDoc = false;
 
     window.markOpen2Dirty = function () {
       const now = Date.now();
@@ -50,6 +58,39 @@
       if (statusEl) {
         statusEl.className = className;
         statusEl.innerHTML = text;
+      }
+    }
+
+    function sanitizeForFirestore(value, seen = new WeakSet()) {
+      if (value === undefined) return null;
+      if (value === null || typeof value === "boolean" || typeof value === "string") return value;
+      if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+      if (Array.isArray(value)) {
+        return value.map(item => sanitizeForFirestore(item, seen));
+      }
+      if (typeof value === "object") {
+        if (seen.has(value)) return null;
+        seen.add(value);
+        const out = {};
+        Object.keys(value).forEach((k) => {
+          const v = value[k];
+          if (typeof v === "function") return;
+          out[k] = sanitizeForFirestore(v, seen);
+        });
+        seen.delete(value);
+        return out;
+      }
+      return String(value);
+    }
+
+    function computePayloadFingerprint(payload) {
+      try {
+        const clone = Object.assign({}, payload);
+        delete clone.updatedAt;
+        delete clone.mini1Open2UpdatedAt;
+        return JSON.stringify(clone);
+      } catch (e) {
+        return String(Date.now());
       }
     }
 
@@ -149,7 +190,6 @@
         generateDynamicSub2Matches();
       }
 
-      // Đồng bộ độc lập Mini Game Open 1 (Tất Niên 2026)
       if (Array.isArray(data.mini1Open1TeamA)) mini1Open1TeamA = data.mini1Open1TeamA.slice();
       if (Array.isArray(data.mini1Open1TeamB)) mini1Open1TeamB = data.mini1Open1TeamB.slice();
       if (data.mini1Open1KeoMode) mini1Open1KeoMode = data.mini1Open1KeoMode;
@@ -162,7 +202,6 @@
           : data.miniGame1Open1Matches.slice();
       }
 
-      // Đồng bộ độc lập Mini Game Open 2
       const isOpen2Dirty = Date.now() < (window.__open2DirtyUntil || 0);
       const localOpen2 = safeReadOpen2Local();
       const remoteUpdatedAt = Number(data.mini1Open2UpdatedAt || data.updatedAt || 0);
@@ -276,6 +315,8 @@
         { includeMetadataChanges: true },
         (doc) => {
           if (!doc || !doc.exists) {
+            if (didBootstrapEmptyDoc) return;
+            didBootstrapEmptyDoc = true;
             const localSnap = safeReadAppLocal();
             if (localSnap && Array.isArray(localSnap.dates) && localSnap.dates.length > 0) {
               applyDataSnapshot(localSnap, { force: true, render: true });
@@ -287,24 +328,34 @@
             return;
           }
 
+          didBootstrapEmptyDoc = true;
+
           if (doc.metadata && doc.metadata.hasPendingWrites) {
             setCloudStatus("cloud-status cloud-syncing", "⏳ Đang gửi lên Firestore...");
             return;
           }
 
           const data = doc.data() || {};
+          retryAttempt = 0;
+          if (retryTimer) {
+            clearTimeout(retryTimer);
+            retryTimer = null;
+          }
           applyDataSnapshot(data, { render: true });
           setCloudStatus("cloud-status cloud-online", "☁️ Tự Động Lưu (Firestore Online)");
         },
         (error) => {
-          console.error("Firestore error:", error);
-          setCloudStatus("cloud-status cloud-error", "⚠ Mất kết nối Cloud (dùng bản máy)");
+          console.error("Firestore snapshot error:", error);
+          const isOnline = typeof navigator === "undefined" ? true : navigator.onLine;
+          setCloudStatus(
+            "cloud-status cloud-error",
+            isOnline ? "⚠ Lỗi kết nối Cloud (đang thử lại...)" : "⚠ Mất mạng (đã lưu máy)"
+          );
           const localSnap = safeReadAppLocal();
-          if (localSnap) {
+          if (localSnap && !currentTab) {
             applyDataSnapshot(localSnap, { force: true, render: true });
-          } else if (!currentTab) {
-            initDefaultFirestore();
           }
+          scheduleRetrySave();
         }
       );
     }
@@ -360,7 +411,7 @@
       const teamA2 = open2RosterA.length ? open2RosterA.map(x => x.name) : mini1Open2TeamA;
       const teamB2 = open2RosterB.length ? open2RosterB.map(x => x.name) : mini1Open2TeamB;
 
-      return {
+      return sanitizeForFirestore({
         updatedAt: nowTs,
         players, vdvs, dates, matchesData, dateKeoMode, paymentStatus,
         miniGame1Content, miniGame2Content, titlesConfig,
@@ -377,10 +428,20 @@
         miniGame1Matches,
         mini2PairsA, mini2PairsB, mini2MatchesA, mini2MatchesB, mini2Knockout,
         mini2Tour1Content, mini2Tour2Content, mini2KeoMode, mini2Payment
-      };
+      });
     }
 
-    async function flushCloudSave() {
+    function scheduleRetrySave() {
+      if (retryTimer) return;
+      retryAttempt = Math.min(retryAttempt + 1, 5);
+      const delay = Math.min(1500 * Math.pow(2, retryAttempt - 1), MAX_RETRY_DELAY_MS);
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        flushCloudSave({ forceWrite: true });
+      }, delay);
+    }
+
+    async function flushCloudSave(opts = {}) {
       if (isSavingToCloud) {
         hasPendingCloudSave = true;
         return;
@@ -389,6 +450,7 @@
       hasPendingCloudSave = false;
 
       const payload = buildPayload();
+      const fingerprint = computePayloadFingerprint(payload);
 
       try {
         localStorage.setItem(APP_LOCAL_KEY, JSON.stringify(payload));
@@ -411,12 +473,37 @@
         } catch (e) {}
       }
 
+      if (!opts.forceWrite && fingerprint && fingerprint === lastSavedFingerprint) {
+        setCloudStatus("cloud-status cloud-online", "☁️ Tự Động Lưu (Firestore Online)");
+        isSavingToCloud = false;
+        return;
+      }
+
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        setCloudStatus("cloud-status cloud-syncing", "📴 Ngoại tuyến (đã lưu máy, chờ mạng)");
+        scheduleRetrySave();
+        isSavingToCloud = false;
+        return;
+      }
+
       try {
+        const approxBytes = new Blob([JSON.stringify(payload)]).size;
+        if (approxBytes > 950000) {
+          console.warn("Payload Firestore gần chạm giới hạn 1MB:", approxBytes);
+        }
         await docRef.set(payload, { merge: true });
+        lastSavedFingerprint = fingerprint;
+        retryAttempt = 0;
+        if (retryTimer) {
+          clearTimeout(retryTimer);
+          retryTimer = null;
+        }
         setCloudStatus("cloud-status cloud-online", "☁️ Tự Động Lưu (Firestore Online)");
       } catch (err) {
         console.error("Lỗi khi tự động lưu dữ liệu:", err);
-        setCloudStatus("cloud-status cloud-error", "⚠ Lỗi kết nối tự động lưu (đã lưu máy)");
+        const code = err && err.code ? ` (${err.code})` : "";
+        setCloudStatus("cloud-status cloud-error", `⚠ Lỗi kết nối tự động lưu${code} - thử lại...`);
+        scheduleRetrySave();
       } finally {
         isSavingToCloud = false;
         if (hasPendingCloudSave) {
@@ -454,7 +541,6 @@
 
       document.addEventListener("click", closeAllDropdowns);
 
-      // Nạp nhanh bản local trước để mở app không trắng trang
       const localSnap = safeReadAppLocal();
       if (localSnap) {
         applyDataSnapshot(localSnap, { force: true, render: true });
@@ -467,6 +553,12 @@
       }, 3500);
 
       listenToFirestore();
+
+      window.addEventListener("online", () => {
+        setCloudStatus("cloud-status cloud-syncing", "☁️ Có mạng lại, đang đồng bộ...");
+        listenToFirestore();
+        flushCloudSave({ forceWrite: true });
+      });
 
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "hidden") {

@@ -24,6 +24,7 @@
     let autoBackupMemory = null;
     const OPEN2_LOCAL_KEY = "cmtd_mini1_open2_v3";
     const APP_LOCAL_KEY = "cmtd_main_state_v1";
+    const DELETED_DATES_KEY = "cmtd_deleted_dates_v1";
     const BROADCAST_CHANNEL_NAME = "cmtd_firestore_sync_v1";
     const OPEN2_DIRTY_WINDOW_MS = 2500;
     const SAVE_DEBOUNCE_MS = 600;
@@ -31,6 +32,7 @@
 
     window.__open2DirtyUntil = window.__open2DirtyUntil || 0;
     window.__open2LastSavedAt = window.__open2LastSavedAt || 0;
+    window.__cmtdDeletedDates = window.__cmtdDeletedDates || [];
 
     let saveDebounceTimer = null;
     let retryTimer = null;
@@ -42,6 +44,84 @@
     let pendingRemoteRender = false;
     let syncChannel = null;
     let didBootstrapEmptyDoc = false;
+    let pendingFirestoreDeletes = {};
+
+    function readDeletedDatesLocal() {
+      try {
+        const raw = localStorage.getItem(DELETED_DATES_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr.filter(d => typeof d === "string" && d.trim()) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function writeDeletedDatesLocal(list) {
+      const clean = Array.from(new Set((list || []).filter(d => typeof d === "string" && d.trim())));
+      window.__cmtdDeletedDates = clean;
+      if (typeof deletedDates !== "undefined") {
+        deletedDates = clean.slice();
+      }
+      try {
+        localStorage.setItem(DELETED_DATES_KEY, JSON.stringify(clean));
+      } catch (e) {}
+      return clean;
+    }
+
+    function purgeDateFromState(dateStr) {
+      if (!dateStr) return;
+      if (typeof dates !== "undefined" && Array.isArray(dates)) {
+        dates = dates.filter(d => d !== dateStr);
+      }
+      if (typeof matchesData !== "undefined" && matchesData && typeof matchesData === "object") {
+        delete matchesData[dateStr];
+      }
+      if (typeof dateKeoMode !== "undefined" && dateKeoMode && typeof dateKeoMode === "object") {
+        delete dateKeoMode[dateStr];
+      }
+      if (typeof paymentStatus !== "undefined" && paymentStatus && typeof paymentStatus === "object") {
+        delete paymentStatus[dateStr];
+        Object.keys(paymentStatus).forEach(k => {
+          if (k.startsWith(`btc_yesno_${dateStr}_`)) delete paymentStatus[k];
+        });
+      }
+      if (autoBackupMemory && typeof autoBackupMemory === "object") {
+        if (Array.isArray(autoBackupMemory.dates)) {
+          autoBackupMemory.dates = autoBackupMemory.dates.filter(d => d !== dateStr);
+        }
+        if (autoBackupMemory.matchesData) delete autoBackupMemory.matchesData[dateStr];
+        if (autoBackupMemory.dateKeoMode) delete autoBackupMemory.dateKeoMode[dateStr];
+        if (autoBackupMemory.paymentStatus) {
+          delete autoBackupMemory.paymentStatus[dateStr];
+          Object.keys(autoBackupMemory.paymentStatus).forEach(k => {
+            if (k.startsWith(`btc_yesno_${dateStr}_`)) delete autoBackupMemory.paymentStatus[k];
+          });
+        }
+      }
+      const delField = firebase.firestore.FieldValue.delete();
+      pendingFirestoreDeletes[`matchesData.${dateStr}`] = delField;
+      pendingFirestoreDeletes[`dateKeoMode.${dateStr}`] = delField;
+      pendingFirestoreDeletes[`paymentStatus.${dateStr}`] = delField;
+    }
+
+    window.markDateDeleted = function (dateStr) {
+      if (!dateStr) return;
+      const next = writeDeletedDatesLocal([...readDeletedDatesLocal(), ...(window.__cmtdDeletedDates || []), dateStr]);
+      purgeDateFromState(dateStr);
+      if (typeof ensureDatesMenuRendered === "function") ensureDatesMenuRendered();
+      saveDataToFirestore();
+      return next;
+    };
+
+    window.clearDeletedDate = function (dateStr) {
+      if (!dateStr) return;
+      const current = [...readDeletedDatesLocal(), ...(window.__cmtdDeletedDates || [])];
+      const next = writeDeletedDatesLocal(current.filter(d => d !== dateStr));
+      delete pendingFirestoreDeletes[`matchesData.${dateStr}`];
+      delete pendingFirestoreDeletes[`dateKeoMode.${dateStr}`];
+      delete pendingFirestoreDeletes[`paymentStatus.${dateStr}`];
+      return next;
+    };
 
     window.markOpen2Dirty = function () {
       const now = Date.now();
@@ -134,19 +214,28 @@
       activeEl.addEventListener("blur", onBlur, { once: true });
     }
 
-    function mergeDatesPreserveNonEmpty(incomingDates, incomingMatches, currentDates, currentMatches) {
+    function mergeDatesPreserveNonEmpty(incomingDates, incomingMatches, currentDates, currentMatches, deletedSet) {
+      const del = deletedSet || new Set();
       const set = new Set();
-      const hasIncomingDates = Array.isArray(incomingDates) && incomingDates.length > 0;
-      const hasCurrentDates = Array.isArray(currentDates) && currentDates.length > 0;
 
-      if (hasIncomingDates) incomingDates.forEach(d => d && set.add(d));
-      if (hasCurrentDates) currentDates.forEach(d => d && set.add(d));
+      const addValid = (list) => {
+        if (!Array.isArray(list)) return;
+        list.forEach(d => {
+          const key = typeof d === "string" ? d.trim() : "";
+          if (key && !del.has(key)) set.add(key);
+        });
+      };
 
-      const matchSources = [incomingMatches, currentMatches];
-      matchSources.forEach(src => {
+      addValid(incomingDates);
+      addValid(currentDates);
+
+      [incomingMatches, currentMatches].forEach(src => {
         if (src && typeof src === "object") {
           Object.keys(src).forEach(k => {
-            if (k && Array.isArray(src[k]) && src[k].length > 0) set.add(k);
+            const key = k ? k.trim() : "";
+            if (key && !del.has(key) && Array.isArray(src[k]) && src[k].length > 0) {
+              set.add(key);
+            }
           });
         }
       });
@@ -161,6 +250,13 @@
     function applyDataSnapshot(data, opts = {}) {
       if (!data || typeof data !== "object") return;
 
+      const mergedDeleted = writeDeletedDatesLocal([
+        ...readDeletedDatesLocal(),
+        ...(Array.isArray(data.deletedDates) ? data.deletedDates : []),
+        ...(window.__cmtdDeletedDates || [])
+      ]);
+      const deletedSet = new Set(mergedDeleted);
+
       if (Array.isArray(data.players) && data.players.length > 0) {
         players = data.players;
       } else if (Array.isArray(data.vdvs) && data.vdvs.length > 0) {
@@ -173,33 +269,32 @@
       }
       if (typeof updateNavbarTitles === "function") updateNavbarTitles();
 
-      // Bảo vệ matchesData, dateKeoMode, paymentStatus & dates: không ghi đè bằng object/mảng rỗng
       const prevMatches = (typeof matchesData === "object" && matchesData) ? matchesData : {};
       const incomingMatches = (data.matchesData && typeof data.matchesData === "object") ? data.matchesData : {};
-      if (Object.keys(incomingMatches).length > 0) {
-        matchesData = Object.assign({}, prevMatches, incomingMatches);
-      } else if (Object.keys(prevMatches).length === 0) {
-        matchesData = {};
-      }
+      const nextMatches = {};
+      Object.keys(prevMatches).forEach(k => { if (!deletedSet.has(k)) nextMatches[k] = prevMatches[k]; });
+      Object.keys(incomingMatches).forEach(k => { if (!deletedSet.has(k)) nextMatches[k] = incomingMatches[k]; });
+      matchesData = nextMatches;
 
       const prevKeo = (typeof dateKeoMode === "object" && dateKeoMode) ? dateKeoMode : {};
       const incomingKeo = (data.dateKeoMode && typeof data.dateKeoMode === "object") ? data.dateKeoMode : {};
-      if (Object.keys(incomingKeo).length > 0) {
-        dateKeoMode = Object.assign({}, prevKeo, incomingKeo);
-      }
+      const nextKeo = {};
+      Object.keys(prevKeo).forEach(k => { if (!deletedSet.has(k)) nextKeo[k] = prevKeo[k]; });
+      Object.keys(incomingKeo).forEach(k => { if (!deletedSet.has(k)) nextKeo[k] = incomingKeo[k]; });
+      dateKeoMode = nextKeo;
 
       const prevPay = (typeof paymentStatus === "object" && paymentStatus) ? paymentStatus : {};
       const incomingPay = (data.paymentStatus && typeof data.paymentStatus === "object") ? data.paymentStatus : {};
-      if (Object.keys(incomingPay).length > 0) {
-        paymentStatus = Object.assign({}, prevPay, incomingPay);
-      }
+      const nextPay = Object.assign({}, prevPay, incomingPay);
+      deletedSet.forEach(d => {
+        delete nextPay[d];
+        Object.keys(nextPay).forEach(k => {
+          if (k.startsWith(`btc_yesno_${d}_`)) delete nextPay[k];
+        });
+      });
+      paymentStatus = nextPay;
 
-      const mergedDates = mergeDatesPreserveNonEmpty(data.dates, incomingMatches, dates, matchesData);
-      if (mergedDates.length > 0) {
-        dates = mergedDates;
-      } else if (Array.isArray(data.dates)) {
-        dates = data.dates.slice();
-      }
+      dates = mergeDatesPreserveNonEmpty(data.dates, matchesData, dates, matchesData, deletedSet);
 
       miniGame1Content = data.miniGame1Content || miniGame1Content;
       miniGame2Content = data.miniGame2Content || miniGame2Content;
@@ -302,7 +397,9 @@
       if (!mini2MatchesB || mini2MatchesB.length === 0) generateMini2MatchesForGroup("B");
 
       try {
-        const stored = Object.assign({}, data, { dates, matchesData, dateKeoMode, paymentStatus });
+        const stored = Object.assign({}, data, {
+          dates, matchesData, dateKeoMode, paymentStatus, deletedDates: mergedDeleted
+        });
         autoBackupMemory = JSON.parse(JSON.stringify(stored));
         localStorage.setItem(APP_LOCAL_KEY, JSON.stringify(stored));
       } catch (e) {}
@@ -413,12 +510,15 @@
     function initDefaultFirestore() {
       const nowObj = new Date();
       const todayStr = `${nowObj.getDate()}/${nowObj.getMonth() + 1}/${nowObj.getFullYear().toString().substr(-2)}`;
-      dates = [todayStr];
+      const deletedSet = new Set(readDeletedDatesLocal());
+      dates = deletedSet.has(todayStr) ? [] : [todayStr];
       matchesData = {};
-      matchesData[todayStr] = [
-        { id: 1, keoType: "normal", c1_p1: "Trí Đỏ", c1_p2: "Long Diễn", c2_p1: "Tuấn La", c2_p2: "Thành Sóc", score1: "11", score2: "9", customWin: 5, customLose: -15 }
-      ];
-      dateKeoMode[todayStr] = "default";
+      if (!deletedSet.has(todayStr)) {
+        matchesData[todayStr] = [
+          { id: 1, keoType: "normal", c1_p1: "Trí Đỏ", c1_p2: "Long Diễn", c2_p1: "Tuấn La", c2_p2: "Thành Sóc", score1: "11", score2: "9", customWin: 5, customLose: -15 }
+        ];
+        dateKeoMode[todayStr] = "default";
+      }
       if (typeof createDefaultKnockout === "function") {
         mini2Knockout = createDefaultKnockout();
       }
@@ -435,7 +535,7 @@
       }
       generateMini2MatchesForGroup("A");
       generateMini2MatchesForGroup("B");
-      currentTab = todayStr;
+      currentTab = dates[0] || "tonghop";
 
       if (typeof syncVdvsFromPlayers === "function") syncVdvsFromPlayers();
       if (typeof ensureDatesMenuRendered === "function") ensureDatesMenuRendered();
@@ -450,6 +550,12 @@
         mini2Knockout = mergeKnockoutData(mini2Knockout, {});
       }
 
+      const deletedList = writeDeletedDatesLocal([
+        ...readDeletedDatesLocal(),
+        ...(window.__cmtdDeletedDates || [])
+      ]);
+      const deletedSet = new Set(deletedList);
+
       const nowTs = Date.now();
       const open2UpdatedAt = Math.max(nowTs, Number(window.__open2LastSavedAt || 0));
       const open2RosterA = Array.isArray(window.mini1Open2RosterA) ? window.mini1Open2RosterA : [];
@@ -461,13 +567,38 @@
       const teamA2 = open2RosterA.length ? open2RosterA.map(x => x.name) : mini1Open2TeamA;
       const teamB2 = open2RosterB.length ? open2RosterB.map(x => x.name) : mini1Open2TeamB;
 
-      const safeDates = mergeDatesPreserveNonEmpty(dates, matchesData, autoBackupMemory && autoBackupMemory.dates, autoBackupMemory && autoBackupMemory.matchesData);
+      const safeDates = mergeDatesPreserveNonEmpty(
+        dates,
+        matchesData,
+        autoBackupMemory && autoBackupMemory.dates,
+        autoBackupMemory && autoBackupMemory.matchesData,
+        deletedSet
+      );
+
+      const safeMatches = {};
+      if (matchesData && typeof matchesData === "object") {
+        Object.keys(matchesData).forEach(k => { if (!deletedSet.has(k)) safeMatches[k] = matchesData[k]; });
+      }
+      const safeKeo = {};
+      if (dateKeoMode && typeof dateKeoMode === "object") {
+        Object.keys(dateKeoMode).forEach(k => { if (!deletedSet.has(k)) safeKeo[k] = dateKeoMode[k]; });
+      }
+      const safePay = Object.assign({}, paymentStatus || {});
+      deletedSet.forEach(d => {
+        delete safePay[d];
+        Object.keys(safePay).forEach(k => {
+          if (k.startsWith(`btc_yesno_${d}_`)) delete safePay[k];
+        });
+      });
 
       return sanitizeForFirestore({
         updatedAt: nowTs,
+        deletedDates: deletedList,
         players, vdvs,
         dates: safeDates,
-        matchesData, dateKeoMode, paymentStatus,
+        matchesData: safeMatches,
+        dateKeoMode: safeKeo,
+        paymentStatus: safePay,
         miniGame1Content, miniGame2Content, titlesConfig,
         mini1TeamA, mini1TeamB, mini1KeoMode, mini1Payment,
         mini1Sub1TeamA, mini1Sub1TeamB, mini1Sub1KeoMode, mini1Sub1Payment, miniGame1Sub1Matches,
@@ -527,7 +658,7 @@
         } catch (e) {}
       }
 
-      if (!opts.forceWrite && fingerprint && fingerprint === lastSavedFingerprint) {
+      if (!opts.forceWrite && fingerprint && fingerprint === lastSavedFingerprint && Object.keys(pendingFirestoreDeletes).length === 0) {
         setCloudStatus("cloud-status cloud-online", "☁️ Tự Động Lưu (Firestore Online)");
         isSavingToCloud = false;
         return;
@@ -541,11 +672,14 @@
       }
 
       try {
-        const approxBytes = new Blob([JSON.stringify(payload)]).size;
-        if (approxBytes > 950000) {
-          console.warn("Payload Firestore gần chạm giới hạn 1MB:", approxBytes);
-        }
+        const deletesToApply = Object.assign({}, pendingFirestoreDeletes);
+        pendingFirestoreDeletes = {};
+
         await docRef.set(payload, { merge: true });
+        if (Object.keys(deletesToApply).length > 0) {
+          await docRef.update(deletesToApply);
+        }
+
         lastSavedFingerprint = fingerprint;
         retryAttempt = 0;
         if (retryTimer) {

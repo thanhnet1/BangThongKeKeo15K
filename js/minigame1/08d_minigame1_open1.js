@@ -35,8 +35,6 @@
     let mini1Open1KeoMode = "default";
     let mini1Open1Payment = {};
     let miniGame1Open1Matches = cloneMiniMatches(DEFAULT_OPEN1_MATCHES);
-    let lastOpen1Container = null;
-    let lastOpen1TotalsByKey = {};
 
     function ensureOpen1Matches() {
       if (!Array.isArray(miniGame1Open1Matches) || miniGame1Open1Matches.length === 0) {
@@ -47,90 +45,6 @@
       }
     }
 
-    function getOpen1PaymentState(payKey, vdvName) {
-      if (!mini1Open1Payment || typeof mini1Open1Payment !== "object") return false;
-      if (Object.prototype.hasOwnProperty.call(mini1Open1Payment, payKey)) {
-        return Boolean(mini1Open1Payment[payKey]);
-      }
-      if (vdvName && Object.prototype.hasOwnProperty.call(mini1Open1Payment, vdvName)) {
-        return Boolean(mini1Open1Payment[vdvName]);
-      }
-      return false;
-    }
-
-    function getOpen1NoteText(totalVal, isPaid) {
-      if (totalVal < 0) return isPaid ? "Đã nộp" : "Chưa nộp";
-      if (totalVal > 0) return isPaid ? "Đã nhận" : "Chưa nhận quỹ";
-      return isPaid ? "Đã xác nhận" : "Hòa / Không phát sinh";
-    }
-
-    function syncOpen1RowDom(container, payKey, isPaid) {
-      if (!container || !payKey) return;
-      const targets = container.querySelectorAll(`[data-pay-key="${payKey}"], [data-key="${payKey}"]`);
-      targets.forEach((el) => {
-        const input = el.matches('input[type="checkbox"]') ? el : el.querySelector('input[type="checkbox"]');
-        if (input) input.checked = isPaid;
-        el.classList.toggle('checked', isPaid);
-        const row = el.closest('tr') || el.parentElement;
-        if (!row) return;
-        const total = Number(lastOpen1TotalsByKey[payKey] ?? row.dataset.total ?? 0);
-        const noteEl = row.querySelector('[data-role="note"], .note-cell, td.col-note, td:last-child');
-        if (noteEl) noteEl.textContent = getOpen1NoteText(total, isPaid);
-        const actualEl = row.querySelector('[data-role="thuc-te"], .thuc-te-cell, .actual-cell');
-        if (actualEl) actualEl.textContent = isPaid ? (total > 0 ? `+${total}` : String(total)) : '';
-      });
-    }
-
-    function toggleOpen1Payment(payKey, checkedValue) {
-      if (!payKey) return;
-      if (typeof isAdminVerified !== "undefined" && !isAdminVerified) return;
-      ensureOpen1Matches();
-      const current = Boolean(mini1Open1Payment[payKey]);
-      const nextPaid = typeof checkedValue === "boolean" ? checkedValue : !current;
-      mini1Open1Payment[payKey] = nextPaid;
-      if (typeof persistOpenLocal === "function") persistOpenLocal('open1');
-      if (typeof triggerSyncSave === "function") triggerSyncSave();
-
-      if (lastOpen1Container) {
-        syncOpen1RowDom(lastOpen1Container, payKey, nextPaid);
-        renderMiniGame1Open1Tab(lastOpen1Container);
-      } else if (typeof renderCurrentTab === "function") {
-        renderCurrentTab();
-      }
-    }
-    window.toggleOpen1Payment = toggleOpen1Payment;
-
-    function bindOpen1PaymentEvents(container) {
-      if (!container) return;
-      lastOpen1Container = container;
-      if (container.dataset.open1Delegated === "1") return;
-      container.dataset.open1Delegated = "1";
-
-      container.addEventListener('change', (e) => {
-        const input = e.target.closest('input[type="checkbox"]');
-        if (!input) return;
-        const host = input.closest('[data-pay-key], [data-key]') || input;
-        const payKey = input.dataset.payKey || input.dataset.key || host.dataset.payKey || host.dataset.key || '';
-        if (!payKey || !payKey.startsWith('open1_')) return;
-        e.stopPropagation();
-        toggleOpen1Payment(payKey, input.checked);
-      });
-
-      container.addEventListener('click', (e) => {
-        const cell = e.target.closest('.checkbox-cell[data-pay-key], .checkbox-cell[data-key], [data-pay-key].checkbox-cell');
-        if (!cell) return;
-        if (typeof isAdminVerified !== "undefined" && !isAdminVerified) return;
-        const input = cell.querySelector('input[type="checkbox"]');
-        const payKey = cell.dataset.payKey || cell.dataset.key || (input && (input.dataset.payKey || input.dataset.key)) || '';
-        if (!payKey || !payKey.startsWith('open1_')) return;
-        if (e.target === input) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const nextChecked = input ? !input.checked : !Boolean(mini1Open1Payment[payKey]);
-        toggleOpen1Payment(payKey, nextChecked);
-      });
-    }
-
     function changeOpen1KeoMode(mode) {
       mini1Open1KeoMode = mode;
       persistOpenLocal('open1');
@@ -138,10 +52,210 @@
       renderCurrentTab();
     }
 
+    function toggleOpen1Payment(payKey) {
+      if (typeof isAdminVerified !== "undefined" && !isAdminVerified) {
+        alert("🔒 Tính năng này đang bị khóa. Vui lòng nhập mật khẩu ở mục 'Mở Admin' hoặc bấm nút 'Đăng Nhập Admin' ở góc trên.");
+        return;
+      }
+      ensureOpen1Matches();
+      mini1Open1Payment[payKey] = !mini1Open1Payment[payKey];
+      persistOpenLocal('open1');
+      triggerSyncSave();
+      renderCurrentTab();
+    }
+    window.toggleOpen1Payment = toggleOpen1Payment;
+
+    function getOpen1BtcYesNo() {
+      ensureOpen1Matches();
+      return mini1Open1Payment["open1_btc_yesno"] === "YES" ? "YES" : "NO";
+    }
+
+    function handleOpen1BtcYesNoChange(selectEl) {
+      if (typeof isAdminVerified !== "undefined" && !isAdminVerified) {
+        alert("🔒 Tính năng này đang bị khóa. Vui lòng nhập mật khẩu ở mục 'Mở Admin' hoặc bấm nút 'Đăng Nhập Admin' ở góc trên.");
+        renderCurrentTab();
+        return;
+      }
+      ensureOpen1Matches();
+      mini1Open1Payment["open1_btc_yesno"] = (selectEl && selectEl.value === "YES") ? "YES" : "NO";
+      persistOpenLocal('open1');
+      triggerSyncSave();
+      renderCurrentTab();
+    }
+    window.handleOpen1BtcYesNoChange = handleOpen1BtcYesNoChange;
+
+    function buildOpen1TraditionalSummaryHtml(comp) {
+      let sumBringBack = 0;
+      let sumThucThu = 0;
+      let negAfterBringBackSum = 0;
+      let summaryRowsHtml = "";
+
+      const allNames = Array.from(new Set([...(comp.allVdvs || []), ...mini1Open1TeamA, ...mini1Open1TeamB]));
+
+      allNames.forEach((v) => {
+        const st = comp.stats[v] || { played: 0, winK: 0, loseK: 0, total: 0 };
+        const winCount = (typeof st.winCount === "number") ? st.winCount : (st.winK > 0 ? 1 : 0);
+        const loseCount = (typeof st.loseCount === "number") ? st.loseCount : (st.loseK < 0 ? 1 : 0);
+
+        if (st.played > 0) {
+          const payKey = `open1_${v}`;
+          const isPaid = !!(mini1Open1Payment && mini1Open1Payment[payKey]);
+          const vIndex = vdvs.indexOf(v);
+          const vColor = vIndex !== -1 ? VDV_COLORS[vIndex % VDV_COLORS.length] : "#1e293b";
+
+          let bringBack = 0;
+          if (st.played >= 4 && st.total > 0) {
+            bringBack = st.total;
+            sumBringBack += bringBack;
+          }
+
+          const adjustedNegTotal = st.total < 0 ? Math.min(0, st.total + bringBack) : 0;
+          negAfterBringBackSum += Math.abs(adjustedNegTotal);
+
+          if (isPaid) {
+            if (st.total < 0) {
+              sumThucThu += Math.abs(adjustedNegTotal);
+            } else if (st.total > 0) {
+              sumThucThu -= st.total;
+            }
+          }
+
+          let noteText = "-";
+          let noteStyle = "color:#94a3b8;";
+          if (st.total < 0) {
+            noteText = isPaid ? "Đã nộp" : "Chưa nộp";
+            noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#dc2626; font-weight:700;";
+          } else if (st.total > 0) {
+            noteText = isPaid ? "Đã nhận" : "Chưa nhận";
+            noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#0284c7; font-weight:700;";
+          }
+
+          const totalClass = st.total < 0 ? "number-neg" : (st.total > 0 ? "number-pos" : "number-zero");
+          const totalText = st.total > 0 ? `+${st.total}` : `${st.total}`;
+          const checkboxClass = (typeof isAdminVerified !== "undefined" && isAdminVerified)
+            ? "checkbox-cell admin-active"
+            : "checkbox-cell";
+          const titleAttr = (typeof isAdminVerified !== "undefined" && isAdminVerified)
+            ? ""
+            : "Cần đăng nhập Admin";
+
+          summaryRowsHtml += `
+            <tr>
+              <td class="text-left font-extrabold" style="color:${vColor};">${v}</td>
+              <td class="text-center font-bold">${st.played}</td>
+              <td class="text-center">${winCount > 0 ? winCount : ""}</td>
+              <td class="text-center">${loseCount > 0 ? loseCount : ""}</td>
+              <td class="text-center font-bold ${bringBack > 0 ? "number-pos" : "text-slate-400"}">${bringBack > 0 ? `+${bringBack}` : "-"}</td>
+              <td class="text-center font-extrabold ${totalClass}">${totalText}</td>
+              <td class="text-center text-slate-400">-</td>
+              <td class="text-center ${checkboxClass}" title="${titleAttr}">
+                <input type="checkbox" ${isPaid ? "checked" : ""} onchange="toggleOpen1Payment('${escAbsentJs ? escAbsentJs(payKey) : payKey}')" class="cursor-pointer" />
+              </td>
+              <td class="text-center text-[11px]" style="${noteStyle}">${noteText}</td>
+            </tr>
+          `;
+        }
+      });
+
+      if (!summaryRowsHtml) {
+        summaryRowsHtml = `<tr><td colspan="9" class="py-2.5 px-2 text-center text-slate-400 italic text-[11px]">Chưa có dữ liệu thống kê.</td></tr>`;
+      }
+
+      const btcThuVeValue = -negAfterBringBackSum;
+      const isYes = getOpen1BtcYesNo() === "YES";
+      const isYesColor = isYes ? "#16a34a" : "#dc2626";
+      const bringBackText = sumBringBack > 0 ? `+${sumBringBack}` : "-";
+      const bringBackColor = sumBringBack > 0 ? "#059669" : "#94a3b8";
+      const btcThuVeColor = btcThuVeValue < 0 ? "#dc2626" : "#0f172a";
+
+      return `
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mt-3 sum-table-container">
+          <div class="px-3 py-1.5 bg-slate-100/90 text-slate-800 border-b border-slate-200 flex items-center justify-between">
+            <span class="text-[11px] font-black uppercase tracking-wide">
+              <i class="fa-solid fa-square-poll-vertical text-slate-700 mr-1"></i>TỔNG HỢP KÈO TRUYỀN THỐNG
+            </span>
+            <span class="text-[10px] font-bold text-slate-500">OPEN 1</span>
+          </div>
+
+          <div class="w-full sum-table-container">
+            <table class="day-summary-table sum-table-responsive">
+              <colgroup>
+                <col style="width:17%;" />
+                <col style="width:7.5%;" />
+                <col style="width:7.5%;" />
+                <col style="width:8.5%;" />
+                <col style="width:10%;" />
+                <col style="width:10.5%;" />
+                <col style="width:9.5%;" />
+                <col style="width:8.5%;" />
+                <col style="width:21%;" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th class="text-left">PICK THỦ</th>
+                  <th class="text-center">TRẬN</th>
+                  <th class="text-center">WIN</th>
+                  <th class="text-center">LOSE</th>
+                  <th class="text-center">BỎ TÚI</th>
+                  <th class="text-center">TỔNG</th>
+                  <th class="text-center">NGHỈ</th>
+                  <th class="text-center">THỰC</th>
+                  <th class="text-center">NOTE</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${summaryRowsHtml}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="bg-slate-50 border-t border-slate-200 overflow-x-auto">
+            <table class="cmtd-btc-foot-table min-w-[540px]">
+              <colgroup>
+                <col style="width:17%;" />
+                <col style="width:7.5%;" />
+                <col style="width:7.5%;" />
+                <col style="width:8.5%;" />
+                <col style="width:10%;" />
+                <col style="width:10.5%;" />
+                <col style="width:9.5%;" />
+                <col style="width:8.5%;" />
+                <col style="width:21%;" />
+              </colgroup>
+              <tbody>
+                <tr>
+                  <td class="text-left text-slate-900 uppercase">TỔNG BTC THU VỀ</td>
+                  <td class="text-center text-slate-400">-</td>
+                  <td class="text-center text-slate-400">-</td>
+                  <td class="text-center text-slate-400">-</td>
+                  <td class="text-center" style="color:${bringBackColor};">${bringBackText}</td>
+                  <td class="text-center" style="color:${btcThuVeColor};">${btcThuVeValue}</td>
+                  <td class="text-center text-slate-400">-</td>
+                  <td class="text-center text-slate-400">-</td>
+                  <td class="text-center">
+                    <div class="inline-flex items-center justify-center gap-1">
+                      <span class="inline-block w-3 h-3 rounded-full shrink-0" style="background:${isYesColor};"></span>
+                      <select onchange="handleOpen1BtcYesNoChange(this)" style="color:${isYesColor};" class="text-[10px] sm:text-[11px] font-extrabold bg-white border border-slate-300 rounded px-1.5 py-0.5 cursor-pointer">
+                        <option value="YES" ${isYes ? "selected" : ""}>CÓ</option>
+                        <option value="NO" ${!isYes ? "selected" : ""}>KHÔNG</option>
+                      </select>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="px-2.5 sm:px-3 py-2.5 bg-white border-t border-slate-200 flex items-center justify-between text-xs sm:text-sm font-black">
+            <span class="text-slate-900 uppercase tracking-tight">TỔNG BTC THỰC THU:</span>
+            <span class="text-slate-900">${sumThucThu}</span>
+          </div>
+        </div>
+      `;
+    }
+
     function renderMiniGame1Open1Tab(container) {
       ensureOpen1Matches();
-      lastOpen1Container = container;
-      lastOpen1TotalsByKey = {};
       const comp = computeOpenStats(miniGame1Open1Matches, mini1Open1TeamA, mini1Open1TeamB, mini1Open1KeoMode);
       const { winA, winB, scoreAAll, scoreBAll, playedCount } = comp;
       const totalM = miniGame1Open1Matches.length;
@@ -149,26 +263,18 @@
       const statusA = winA > winB ? (isCompletedAll ? "🏆 THẮNG CHUNG CUỘC" : "🟢 TẠM DẪN TRƯỚC") : (winB > winA ? (isCompletedAll ? "❌ THUA CHUNG CUỘC" : "🔴 TẠM BỊ DẪN") : (isCompletedAll ? "🤝 HÒA CHUNG CUỘC" : "🤝 TẠM HÒA"));
       const statusB = winB > winA ? (isCompletedAll ? "🏆 THẮNG CHUNG CUỘC" : "🟢 TẠM DẪN TRƯỚC") : (winA > winB ? (isCompletedAll ? "❌ THUA CHUNG CUỘC" : "🔴 TẠM BỊ DẪN") : (isCompletedAll ? "🤝 HÒA CHUNG CUỘC" : "🤝 TẠM HÒA"));
 
-      let sumBringBack = 0, sumThucThu = 0, sumAmThucTe = 0, sumThucTeChecked = 0, sumThucTeSignedChecked = 0, summaryRowsHtml = "";
+      let sumBringBack = 0, sumThucThu = 0, sumAmThucTe = 0, summaryRowsHtml = "";
       comp.allVdvs.forEach(v => {
         const st = comp.stats[v];
         if (st && st.played > 0) {
           const payKey = `open1_${v}`;
-          const isPaid = getOpen1PaymentState(payKey, v);
-          lastOpen1TotalsByKey[payKey] = st.total;
+          const isPaid = mini1Open1Payment[payKey] || false;
           const vIndex = vdvs.indexOf(v);
           const vColor = vIndex !== -1 ? VDV_COLORS[vIndex % VDV_COLORS.length] : '#1e293b';
           let bringBack = 0;
           if (st.played >= 4 && st.total > 0) { bringBack = st.total; sumBringBack += bringBack; }
-          if (st.total < 0) {
-            sumAmThucTe += st.total;
-            if (isPaid) sumThucThu += Math.abs(st.total);
-          }
-          if (isPaid) {
-            sumThucTeChecked += Math.abs(st.total);
-            sumThucTeSignedChecked += st.total;
-          }
-          const noteText = getOpen1NoteText(st.total, isPaid);
+          if (st.total < 0) { sumAmThucTe += st.total; if (isPaid) sumThucThu += Math.abs(st.total); }
+          const noteText = st.total < 0 ? (isPaid ? "Đã nộp" : "Chưa nộp") : (st.total > 0 ? (isPaid ? "Đã nhận" : "Chưa nhận quỹ") : "");
           const checkboxClass = isAdminVerified ? "checkbox-cell admin-active" : "checkbox-cell";
           summaryRowsHtml += renderComponent('minigame1.open1-tab-tr-1', {
             vColor, v, st_played: st.played,
@@ -177,7 +283,6 @@
             if_bringBack_0: (bringBack > 0 ? `+${bringBack}` : ''),
             if_st_total_0_class: (st.total < 0 ? 'number-neg' : (st.total > 0 ? 'number-pos' : 'number-zero')),
             st_total: (st.total > 0 ? `+${st.total}` : st.total),
-            st_thuc_te: (isPaid ? (st.total > 0 ? `+${st.total}` : st.total) : ''),
             checkboxClass, if_isPaid: (isPaid ? 'checked' : ''), payKey,
             if_isAdminVerified: (isAdminVerified ? '' : 'Cần đăng nhập Admin'), noteText
           });
@@ -186,6 +291,7 @@
 
       const btcThuVeCalculated = sumAmThucTe + sumBringBack;
       const quyCon = sumThucThu - Math.abs(btcThuVeCalculated);
+      const traditionalSummaryHtml = buildOpen1TraditionalSummaryHtml(comp);
 
       const html = renderComponent('minigame1.open1-tab', {
         titlesConfig_subOpen: titlesConfig.subOpen1 || "Minigame Tất Niên 2026",
@@ -228,10 +334,18 @@
         sumBringBack: sumBringBack > 0 ? `+${sumBringBack}` : sumBringBack,
         btcThuVeCalculated: btcThuVeCalculated > 0 ? `+${btcThuVeCalculated}` : btcThuVeCalculated,
         sumThucThu,
-        sumThucTeChecked,
-        sumThucTeSignedChecked: sumThucTeSignedChecked > 0 ? `+${sumThucTeSignedChecked}` : sumThucTeSignedChecked,
         quyCon: quyCon > 0 ? `+${quyCon}` : quyCon
       });
-      container.innerHTML = colorizeHamText(html);
-      bindOpen1PaymentEvents(container);
+
+      const rendered = colorizeHamText(html);
+      const marker = 'TỔNG HỢP KÈO';
+      const markerIdx = rendered.indexOf(marker);
+      if (markerIdx !== -1) {
+        const blockStart = rendered.lastIndexOf('<div', markerIdx);
+        if (blockStart !== -1) {
+          container.innerHTML = rendered.slice(0, blockStart) + traditionalSummaryHtml;
+          return;
+        }
+      }
+      container.innerHTML = rendered + traditionalSummaryHtml;
     }

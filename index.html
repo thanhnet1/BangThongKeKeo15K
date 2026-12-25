@@ -274,7 +274,7 @@
 
   </div>
 
-  <!-- Các tệp JS đã tách từ main.js (10 module theo thứ tự phụ thuộc, 10_autobackup.js đặt cuối để chạy window.onload) -->
+  <!-- Các tệp JS theo thứ tự phụ thuộc (08_minigame1.js tách thành các module con trong js/minigame1/) -->
   <script src="js/01_core.js"></script>
   <script src="js/02_admin.js"></script>
   <script src="js/03_pickthu.js"></script>
@@ -283,6 +283,20 @@
   <script src="js/06_tonghop.js"></script>
   <script src="js/07_minigame_common.js"></script>
   <script src="js/08_minigame1.js"></script>
+  <script src="js/minigame1/08a_minigame1_team.js"></script>
+  <script src="js/minigame1/08b_minigame1_sub1.js"></script>
+  <script src="js/minigame1/08c_minigame1_sub2.js"></script>
+  <script src="js/minigame1/08d_minigame1_open1.js"></script>
+  <script src="js/minigame1/08e_minigame1_open2.js"></script>
+  <script>
+    if (typeof registerMiniGame1Tab === "function") {
+      if (typeof renderMiniGame1Tab === "function") registerMiniGame1Tab("team", renderMiniGame1Tab);
+      if (typeof renderMiniGame1Sub1Tab === "function") registerMiniGame1Tab("sub1", renderMiniGame1Sub1Tab);
+      if (typeof renderMiniGame1Sub2Tab === "function") registerMiniGame1Tab("sub2", renderMiniGame1Sub2Tab);
+      if (typeof renderMiniGame1Open1Tab === "function") registerMiniGame1Tab("open1", renderMiniGame1Open1Tab);
+      if (typeof renderMiniGame1Open2Tab === "function") registerMiniGame1Tab("open2", renderMiniGame1Open2Tab);
+    }
+  </script>
   <script src="js/09_minigame2.js"></script>
   <script src="js/10_autobackup.js"></script>
 </body>

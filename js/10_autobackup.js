@@ -17,10 +17,7 @@
     }
 
     const db = firebase.firestore();
-    db.settings({
-      experimentalAutoDetectLongPolling: true,
-      merge: undefined
-    });
+    db.settings({ experimentalAutoDetectLongPolling: true });
 
     const docRef = db.collection("clubs").doc("cmtd_main_data");
 
@@ -137,6 +134,30 @@
       activeEl.addEventListener("blur", onBlur, { once: true });
     }
 
+    function mergeDatesPreserveNonEmpty(incomingDates, incomingMatches, currentDates, currentMatches) {
+      const set = new Set();
+      const hasIncomingDates = Array.isArray(incomingDates) && incomingDates.length > 0;
+      const hasCurrentDates = Array.isArray(currentDates) && currentDates.length > 0;
+
+      if (hasIncomingDates) incomingDates.forEach(d => d && set.add(d));
+      if (hasCurrentDates) currentDates.forEach(d => d && set.add(d));
+
+      const matchSources = [incomingMatches, currentMatches];
+      matchSources.forEach(src => {
+        if (src && typeof src === "object") {
+          Object.keys(src).forEach(k => {
+            if (k && Array.isArray(src[k]) && src[k].length > 0) set.add(k);
+          });
+        }
+      });
+
+      const merged = Array.from(set);
+      if (typeof parseDateKeyToTimestamp === "function") {
+        merged.sort((a, b) => parseDateKeyToTimestamp(b) - parseDateKeyToTimestamp(a));
+      }
+      return merged;
+    }
+
     function applyDataSnapshot(data, opts = {}) {
       if (!data || typeof data !== "object") return;
 
@@ -152,10 +173,34 @@
       }
       if (typeof updateNavbarTitles === "function") updateNavbarTitles();
 
-      dates = Array.isArray(data.dates) ? data.dates : [];
-      matchesData = (data.matchesData && typeof data.matchesData === "object") ? data.matchesData : {};
-      dateKeoMode = (data.dateKeoMode && typeof data.dateKeoMode === "object") ? data.dateKeoMode : {};
-      paymentStatus = (data.paymentStatus && typeof data.paymentStatus === "object") ? data.paymentStatus : {};
+      // Bảo vệ matchesData, dateKeoMode, paymentStatus & dates: không ghi đè bằng object/mảng rỗng
+      const prevMatches = (typeof matchesData === "object" && matchesData) ? matchesData : {};
+      const incomingMatches = (data.matchesData && typeof data.matchesData === "object") ? data.matchesData : {};
+      if (Object.keys(incomingMatches).length > 0) {
+        matchesData = Object.assign({}, prevMatches, incomingMatches);
+      } else if (Object.keys(prevMatches).length === 0) {
+        matchesData = {};
+      }
+
+      const prevKeo = (typeof dateKeoMode === "object" && dateKeoMode) ? dateKeoMode : {};
+      const incomingKeo = (data.dateKeoMode && typeof data.dateKeoMode === "object") ? data.dateKeoMode : {};
+      if (Object.keys(incomingKeo).length > 0) {
+        dateKeoMode = Object.assign({}, prevKeo, incomingKeo);
+      }
+
+      const prevPay = (typeof paymentStatus === "object" && paymentStatus) ? paymentStatus : {};
+      const incomingPay = (data.paymentStatus && typeof data.paymentStatus === "object") ? data.paymentStatus : {};
+      if (Object.keys(incomingPay).length > 0) {
+        paymentStatus = Object.assign({}, prevPay, incomingPay);
+      }
+
+      const mergedDates = mergeDatesPreserveNonEmpty(data.dates, incomingMatches, dates, matchesData);
+      if (mergedDates.length > 0) {
+        dates = mergedDates;
+      } else if (Array.isArray(data.dates)) {
+        dates = data.dates.slice();
+      }
+
       miniGame1Content = data.miniGame1Content || miniGame1Content;
       miniGame2Content = data.miniGame2Content || miniGame2Content;
 
@@ -257,8 +302,9 @@
       if (!mini2MatchesB || mini2MatchesB.length === 0) generateMini2MatchesForGroup("B");
 
       try {
-        autoBackupMemory = JSON.parse(JSON.stringify(data));
-        localStorage.setItem(APP_LOCAL_KEY, JSON.stringify(data));
+        const stored = Object.assign({}, data, { dates, matchesData, dateKeoMode, paymentStatus });
+        autoBackupMemory = JSON.parse(JSON.stringify(stored));
+        localStorage.setItem(APP_LOCAL_KEY, JSON.stringify(stored));
       } catch (e) {}
 
       const validTabs = [
@@ -273,7 +319,11 @@
           : (dates[0] || "tonghop");
       }
 
-      if (typeof renderDatesMenu === "function") renderDatesMenu();
+      if (typeof ensureDatesMenuRendered === "function") {
+        ensureDatesMenuRendered();
+      } else if (typeof renderDatesMenu === "function") {
+        renderDatesMenu();
+      }
 
       if (opts.render !== false) {
         scheduleRenderWhenIdle();
@@ -388,7 +438,7 @@
       currentTab = todayStr;
 
       if (typeof syncVdvsFromPlayers === "function") syncVdvsFromPlayers();
-      if (typeof renderDatesMenu === "function") renderDatesMenu();
+      if (typeof ensureDatesMenuRendered === "function") ensureDatesMenuRendered();
       if (typeof updateNavbarTitles === "function") updateNavbarTitles();
       renderCurrentTab();
       saveDataToFirestore();
@@ -411,9 +461,13 @@
       const teamA2 = open2RosterA.length ? open2RosterA.map(x => x.name) : mini1Open2TeamA;
       const teamB2 = open2RosterB.length ? open2RosterB.map(x => x.name) : mini1Open2TeamB;
 
+      const safeDates = mergeDatesPreserveNonEmpty(dates, matchesData, autoBackupMemory && autoBackupMemory.dates, autoBackupMemory && autoBackupMemory.matchesData);
+
       return sanitizeForFirestore({
         updatedAt: nowTs,
-        players, vdvs, dates, matchesData, dateKeoMode, paymentStatus,
+        players, vdvs,
+        dates: safeDates,
+        matchesData, dateKeoMode, paymentStatus,
         miniGame1Content, miniGame2Content, titlesConfig,
         mini1TeamA, mini1TeamB, mini1KeoMode, mini1Payment,
         mini1Sub1TeamA, mini1Sub1TeamB, mini1Sub1KeoMode, mini1Sub1Payment, miniGame1Sub1Matches,

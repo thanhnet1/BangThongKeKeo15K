@@ -72,60 +72,6 @@
     window.mini1Open2Payment = mini1Open2Payment;
     window.miniGame1Open2Matches = miniGame1Open2Matches;
 
-    function open2EscapeJs(str) {
-      return String(str == null ? "" : str).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-    }
-
-    function open2EscapeHtml(str) {
-      return String(str == null ? "" : str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function open2ColorizeHam(htmlStr) {
-      return typeof colorizeHamText === "function" ? colorizeHamText(htmlStr) : String(htmlStr || "");
-    }
-
-    function open2IsAdmin() {
-      return typeof isAdminVerified !== "undefined" ? Boolean(isAdminVerified) : false;
-    }
-
-    function getOpen2SummaryTitle() {
-      if (mini1Open2Payment && typeof mini1Open2Payment.open2_summary_title === "string" && mini1Open2Payment.open2_summary_title.trim()) {
-        return mini1Open2Payment.open2_summary_title.trim();
-      }
-      if (typeof titlesConfig !== "undefined" && titlesConfig && typeof titlesConfig.subOpen2 === "string" && titlesConfig.subOpen2.trim()) {
-        return titlesConfig.subOpen2.trim();
-      }
-      return "Mini Game Open 2";
-    }
-
-    function updateOpen2SummaryTitle(nextTitle) {
-      const trimmed = String(nextTitle || "").trim();
-      if (!trimmed) return;
-      if (!mini1Open2Payment || typeof mini1Open2Payment !== "object") mini1Open2Payment = {};
-      mini1Open2Payment.open2_summary_title = trimmed;
-      window.mini1Open2Payment = mini1Open2Payment;
-      if (typeof titlesConfig !== "undefined" && titlesConfig) {
-        titlesConfig.subOpen2 = trimmed;
-      }
-      persistOpen2Local();
-      if (typeof triggerSyncSave === "function") triggerSyncSave();
-      if (typeof renderCurrentTab === "function") renderCurrentTab();
-    }
-    window.updateOpen2SummaryTitle = updateOpen2SummaryTitle;
-
-    function editOpen2SummaryTitle() {
-      const current = getOpen2SummaryTitle();
-      const next = prompt("Đổi tên bảng Tổng hợp kết quả Open 2:", current);
-      if (next !== null && next.trim() !== "" && next.trim() !== current) {
-        updateOpen2SummaryTitle(next.trim());
-      }
-    }
-    window.editOpen2SummaryTitle = editOpen2SummaryTitle;
-
     function applyExternalOpen2Roster(team, rosterArr) {
       if (!Array.isArray(rosterArr) || rosterArr.length === 0) return;
       const base = team === 'A' ? DEFAULT_OPEN2_ROSTER_A : DEFAULT_OPEN2_ROSTER_B;
@@ -186,7 +132,7 @@
         Object.assign(m, {
           id: tpl.id, code: `M${String(tpl.id).padStart(2, '0')}`, round: tpl.round, court: tpl.court,
           category: tpl.category, group: `Lượt ${tpl.round}`, pairLabel: tpl.pairLabel, r1: tpl.r1, r2: tpl.r2,
-          a1: mapA[tpl.r1] || "", a2: mapA[tpl.r2] || "", b1: mapB[t.r1] || "", b2: mapB[t.r2] || ""
+          a1: mapA[tpl.r1] || "", a2: mapA[tpl.r2] || "", b1: mapB[tpl.r1] || "", b2: mapB[tpl.r2] || ""
         });
       });
       window.miniGame1Open2Matches = miniGame1Open2Matches;
@@ -203,7 +149,7 @@
           teamA: mini1Open2TeamA, teamB: mini1Open2TeamB, keoMode: mini1Open2KeoMode,
           payment: mini1Open2Payment, matches: miniGame1Open2Matches
         }));
-        if (typeof persistOpenLocal === 'function') persistOpenLocal('open2');
+        persistOpenLocal('open2');
       } catch (e) {}
     }
 
@@ -231,14 +177,12 @@
       const oldName = roster[index].name;
       const trimmed = (val || "").trim();
       roster[index].name = trimmed;
-      if (trimmed && typeof players !== "undefined" && Array.isArray(players) && Array.isArray(vdvs) && !vdvs.includes(trimmed)) {
+      if (trimmed && Array.isArray(vdvs) && !vdvs.includes(trimmed)) {
         players.push({ id: players.length + 1, name: trimmed, gender: roster[index].rankKey.startsWith("nữ") ? "Nữ" : "Nam" });
-        if (typeof syncVdvsFromPlayers === "function") syncVdvsFromPlayers();
+        syncVdvsFromPlayers();
       }
       if (oldName && mini1Open2Payment[`open2_${oldName}`] !== undefined && trimmed) mini1Open2Payment[`open2_${trimmed}`] = mini1Open2Payment[`open2_${oldName}`];
-      syncOpen2MatchesFromRoster(false); persistOpen2Local();
-      if (typeof triggerSyncSave === "function") triggerSyncSave();
-      if (typeof renderCurrentTab === "function") renderCurrentTab();
+      syncOpen2MatchesFromRoster(false); persistOpen2Local(); triggerSyncSave(); renderCurrentTab();
     }
 
     function editOpen2RosterPrompt(team, index) {
@@ -254,9 +198,7 @@
       if (targetIdx < 0 || targetIdx >= roster.length) return;
       [roster[index].name, roster[targetIdx].name] = [roster[targetIdx].name, roster[index].name];
       [roster[index].color, roster[targetIdx].color] = [roster[targetIdx].color, roster[index].color];
-      syncOpen2MatchesFromRoster(false); persistOpen2Local();
-      if (typeof triggerSyncSave === "function") triggerSyncSave();
-      if (typeof renderCurrentTab === "function") renderCurrentTab();
+      syncOpen2MatchesFromRoster(false); persistOpen2Local(); triggerSyncSave(); renderCurrentTab();
     }
 
     function clearOpen2Roster(team, index) {
@@ -264,9 +206,7 @@
       if (!roster[index]) return;
       if (!confirm(`Xóa tên VĐV ${roster[index].name || "(trống)"} khỏi ${roster[index].rankLabel} (Team ${team})?`)) return;
       roster[index].name = "";
-      syncOpen2MatchesFromRoster(false); persistOpen2Local();
-      if (typeof triggerSyncSave === "function") triggerSyncSave();
-      if (typeof renderCurrentTab === "function") renderCurrentTab();
+      syncOpen2MatchesFromRoster(false); persistOpen2Local(); triggerSyncSave(); renderCurrentTab();
     }
 
     function resetOpen2Roster() {
@@ -274,43 +214,29 @@
       mini1Open2RosterA = DEFAULT_OPEN2_ROSTER_A.map(x => Object.assign({}, x));
       mini1Open2RosterB = DEFAULT_OPEN2_ROSTER_B.map(x => Object.assign({}, x));
       mini1Open2Payment = {};
-      window.mini1Open2Payment = mini1Open2Payment;
-      syncOpen2MatchesFromRoster(true); persistOpen2Local();
-      if (typeof triggerSyncSave === "function") triggerSyncSave();
-      if (typeof renderCurrentTab === "function") renderCurrentTab();
+      syncOpen2MatchesFromRoster(true); persistOpen2Local(); triggerSyncSave(); renderCurrentTab();
     }
 
     function changeOpen2KeoMode(mode) {
       mini1Open2KeoMode = mode; window.mini1Open2KeoMode = mode;
-      persistOpen2Local();
-      if (typeof triggerSyncSave === "function") triggerSyncSave();
-      if (typeof renderCurrentTab === "function") renderCurrentTab();
+      persistOpen2Local(); triggerSyncSave(); renderCurrentTab();
     }
 
     function updateOpen2MatchKeo(idx, field, val) {
-      if (miniGame1Open2Matches[idx]) {
-        miniGame1Open2Matches[idx][field] = Number(val);
-        persistOpen2Local();
-        if (typeof triggerSyncSave === "function") triggerSyncSave();
-        if (typeof renderCurrentTab === "function") renderCurrentTab();
-      }
+      if (miniGame1Open2Matches[idx]) { miniGame1Open2Matches[idx][field] = Number(val); persistOpen2Local(); triggerSyncSave(); renderCurrentTab(); }
     }
 
     function updateOpen2Field(idx, field, val) {
       if (miniGame1Open2Matches[idx]) {
         miniGame1Open2Matches[idx][field] = val === "" ? "" : String(val).trim();
-        persistOpen2Local();
-        if (typeof triggerSyncSave === "function") triggerSyncSave();
-        if (typeof renderCurrentTab === "function") renderCurrentTab();
+        persistOpen2Local(); triggerSyncSave(); renderCurrentTab();
       }
     }
 
     function toggleOpen2Payment(payKey) {
-      if (!open2IsAdmin()) return alert("🔒 Tính năng này đang bị khóa. Vui lòng bấm nút 'Đăng Nhập Admin' ở góc trên để mở khóa.");
+      if (!isAdminVerified) return alert("🔒 Tính năng này đang bị khóa. Vui lòng bấm nút 'Đăng Nhập Admin' ở góc trên để mở khóa.");
       mini1Open2Payment[payKey] = !mini1Open2Payment[payKey];
-      persistOpen2Local();
-      if (typeof triggerSyncSave === "function") triggerSyncSave();
-      if (typeof renderCurrentTab === "function") renderCurrentTab();
+      persistOpen2Local(); triggerSyncSave(); renderCurrentTab();
     }
     window.toggleOpen2Payment = toggleOpen2Payment;
 
@@ -320,66 +246,24 @@
     }
 
     function handleOpen2BtcYesNoChange(selectEl) {
-      if (!open2IsAdmin()) {
+      if (!isAdminVerified) {
         alert("🔒 Tính năng này đang bị khóa. Vui lòng bấm nút 'Đăng Nhập Admin' ở góc trên để mở khóa.");
-        if (typeof renderCurrentTab === "function") renderCurrentTab();
+        renderCurrentTab();
         return;
       }
       if (!mini1Open2Payment || typeof mini1Open2Payment !== "object") mini1Open2Payment = {};
       mini1Open2Payment["open2_btc_yesno"] = (selectEl && selectEl.value === "YES") ? "YES" : "NO";
       persistOpen2Local();
-      if (typeof triggerSyncSave === "function") triggerSyncSave();
-      if (typeof renderCurrentTab === "function") renderCurrentTab();
+      triggerSyncSave();
+      renderCurrentTab();
     }
     window.handleOpen2BtcYesNoChange = handleOpen2BtcYesNoChange;
-
-    function handleOpen2ScoreInput(idx, field, val) {
-      if (!miniGame1Open2Matches[idx]) return;
-      miniGame1Open2Matches[idx][field] = val === "" ? "" : String(Math.max(0, parseInt(val, 10) || 0));
-      persistOpen2Local();
-      if (typeof triggerSyncSave === "function") triggerSyncSave();
-
-      const row = document.querySelector(`tr[data-open2-match-idx="${idx}"]`);
-      if (!row) return;
-      const m = miniGame1Open2Matches[idx];
-      const sA = parseScoreVal(m.scoreA), sB = parseScoreVal(m.scoreB);
-      const resCell = row.querySelector('[data-open2-result="1"]');
-      const cellA = row.querySelector('[data-open2-score-cell="A"]');
-      const cellB = row.querySelector('[data-open2-score-cell="B"]');
-      const inpA = row.querySelector('input[data-open2-side="A"]');
-      const inpB = row.querySelector('input[data-open2-side="B"]');
-      if (cellA) cellA.style.background = "#ffffff"; if (cellB) cellB.style.background = "#ffffff";
-      if (inpA) inpA.style.color = "#0f172a"; if (inpB) inpB.style.color = "#0f172a";
-      if (!resCell) return;
-      if (!Number.isNaN(sA) && !Number.isNaN(sB)) {
-        if (sA > sB) {
-          resCell.innerHTML = "<span style='background:#dcfce7;color:#15803d;padding:3px 8px;border-radius:999px;font-weight:800;font-size:12px;'>Team A</span>";
-          if (cellA) cellA.style.background = "#dcfce7"; if (cellB) cellB.style.background = "#fee2e2";
-          if (inpA) inpA.style.color = "#15803d"; if (inpB) inpB.style.color = "#b91c1c";
-        } else if (sB > sA) {
-          resCell.innerHTML = "<span style='background:#e0f2fe;color:#0369a1;padding:3px 8px;border-radius:999px;font-weight:800;font-size:12px;'>Team B</span>";
-          if (cellB) cellB.style.background = "#dcfce7"; if (cellA) cellA.style.background = "#fee2e2";
-          if (inpB) inpB.style.color = "#15803d"; if (inpA) inpA.style.color = "#b91c1c";
-        } else {
-          resCell.innerHTML = "<span style='background:#fef9c3;color:#a16207;padding:3px 8px;border-radius:999px;font-weight:800;font-size:12px;'>Hòa</span>";
-          if (cellA) cellA.style.background = "#fef9c3"; if (cellB) cellB.style.background = "#fef9c3";
-        }
-      } else {
-        resCell.innerHTML = "<span style='color:#64748b;'>-</span>";
-      }
-    }
 
     function buildOpen2TraditionalSummaryHtml(comp) {
       let sumBringBack = 0;
       let sumThucThu = 0;
       let negAfterBringBackSum = 0;
       let summaryRowsHtml = "";
-
-      const vdvList = (typeof vdvs !== "undefined" && Array.isArray(vdvs)) ? vdvs : [];
-      const colorList = (typeof VDV_COLORS !== "undefined" && Array.isArray(VDV_COLORS) && VDV_COLORS.length > 0)
-        ? VDV_COLORS
-        : ["#1e293b"];
-      const adminOk = open2IsAdmin();
 
       const allNames = Array.from(new Set([
         ...(comp.allVdvs || []),
@@ -395,8 +279,8 @@
         if (st.played > 0) {
           const payKey = `open2_${v}`;
           const isPaid = !!(mini1Open2Payment && mini1Open2Payment[payKey]);
-          const vIndex = vdvList.indexOf(v);
-          const vColor = vIndex !== -1 ? colorList[vIndex % colorList.length] : "#1e293b";
+          const vIndex = Array.isArray(vdvs) ? vdvs.indexOf(v) : -1;
+          const vColor = vIndex !== -1 ? VDV_COLORS[vIndex % VDV_COLORS.length] : "#1e293b";
 
           let bringBack = 0;
           if (st.played >= 4 && st.total > 0) {
@@ -427,13 +311,13 @@
 
           const totalClass = st.total < 0 ? "number-neg" : (st.total > 0 ? "number-pos" : "number-zero");
           const totalText = st.total > 0 ? `+${st.total}` : `${st.total}`;
-          const checkboxClass = adminOk ? "checkbox-cell admin-active" : "checkbox-cell";
-          const titleAttr = adminOk ? "" : "Cần đăng nhập Admin";
-          const safeKey = open2EscapeJs(payKey);
+          const checkboxClass = isAdminVerified ? "checkbox-cell admin-active" : "checkbox-cell";
+          const titleAttr = isAdminVerified ? "" : "Cần đăng nhập Admin";
+          const safeKey = typeof escAbsentJs === "function" ? escAbsentJs(payKey) : payKey;
 
           summaryRowsHtml += `
             <tr>
-              <td class="text-left font-extrabold" style="color:${vColor};">${open2EscapeHtml(v)}</td>
+              <td class="text-left font-extrabold" style="color:${vColor};">${v}</td>
               <td class="text-center font-bold">${st.played}</td>
               <td class="text-center">${winCount > 0 ? winCount : ""}</td>
               <td class="text-center">${loseCount > 0 ? loseCount : ""}</td>
@@ -546,6 +430,41 @@
       `;
     }
 
+    function handleOpen2ScoreInput(idx, field, val) {
+      if (!miniGame1Open2Matches[idx]) return;
+      miniGame1Open2Matches[idx][field] = val === "" ? "" : String(Math.max(0, parseInt(val, 10) || 0));
+      persistOpen2Local(); triggerSyncSave();
+
+      const row = document.querySelector(`tr[data-open2-match-idx="${idx}"]`);
+      if (!row) return;
+      const m = miniGame1Open2Matches[idx];
+      const sA = parseScoreVal(m.scoreA), sB = parseScoreVal(m.scoreB);
+      const resCell = row.querySelector('[data-open2-result="1"]');
+      const cellA = row.querySelector('[data-open2-score-cell="A"]');
+      const cellB = row.querySelector('[data-open2-score-cell="B"]');
+      const inpA = row.querySelector('input[data-open2-side="A"]');
+      const inpB = row.querySelector('input[data-open2-side="B"]');
+      if (cellA) cellA.style.background = "#ffffff"; if (cellB) cellB.style.background = "#ffffff";
+      if (inpA) inpA.style.color = "#0f172a"; if (inpB) inpB.style.color = "#0f172a";
+      if (!resCell) return;
+      if (!Number.isNaN(sA) && !Number.isNaN(sB)) {
+        if (sA > sB) {
+          resCell.innerHTML = "<span style='background:#dcfce7;color:#15803d;padding:3px 8px;border-radius:999px;font-weight:800;font-size:12px;'>Team A</span>";
+          if (cellA) cellA.style.background = "#dcfce7"; if (cellB) cellB.style.background = "#fee2e2";
+          if (inpA) inpA.style.color = "#15803d"; if (inpB) inpB.style.color = "#b91c1c";
+        } else if (sB > sA) {
+          resCell.innerHTML = "<span style='background:#e0f2fe;color:#0369a1;padding:3px 8px;border-radius:999px;font-weight:800;font-size:12px;'>Team B</span>";
+          if (cellB) cellB.style.background = "#dcfce7"; if (cellA) cellA.style.background = "#fee2e2";
+          if (inpB) inpB.style.color = "#15803d"; if (inpA) inpA.style.color = "#b91c1c";
+        } else {
+          resCell.innerHTML = "<span style='background:#fef9c3;color:#a16207;padding:3px 8px;border-radius:999px;font-weight:800;font-size:12px;'>Hòa</span>";
+          if (cellA) cellA.style.background = "#fef9c3"; if (cellB) cellB.style.background = "#fef9c3";
+        }
+      } else {
+        resCell.innerHTML = "<span style='color:#64748b;'>-</span>";
+      }
+    }
+
     function renderMiniGame1Open2ExcelTab(container) {
       syncOpen2MatchesFromRoster(false);
       const matches = miniGame1Open2Matches;
@@ -555,13 +474,11 @@
       const isAllDone = playedCount === matches.length && matches.length > 0;
       const statusA = winA > winB ? (isAllDone ? "🏆 THẮNG CHUNG CUỘC" : "🟢 TẠM DẪN TRƯỚC") : (winB > winA ? (isAllDone ? "❌ THUA CHUNG CUỘC" : "🔴 TẠM BỊ DẪN") : "🤝 HÒA");
       const statusB = winB > winA ? (isAllDone ? "🏆 THẮNG CHUNG CUỘC" : "🟢 TẠM DẪN TRƯỚC") : (winA > winB ? (isAllDone ? "❌ THUA CHUNG CUỘC" : "🔴 TẠM BỊ DẪN") : "🤝 HÒA");
-      const summaryTitle = getOpen2SummaryTitle();
-      const safeSummaryTitle = open2EscapeHtml(summaryTitle);
 
       const renderRosterCard = (roster, teamKey, title, headerBg, dotColor) => {
         const rows = roster.map((item, idx) => {
           const c = item.color || (teamKey === 'A' ? '#15803d' : '#0369a1');
-          const safeName = open2EscapeHtml(item.name || "");
+          const safeName = (item.name || "").replace(/"/g, '&quot;');
           return `
             <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid #e2e8f0;background:${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};gap:8px;">
               <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
@@ -595,8 +512,8 @@
           <tr data-open2-match-idx="${idx}">
             <td style="text-align:center;font-weight:700;">${m.code}</td><td style="text-align:center;font-weight:700;background:#f1f5f9;">${m.round}</td>
             <td style="text-align:center;">${m.court}</td><td>${m.category}</td><td style="color:#475569;font-size:12px;">${m.pairLabel}</td>
-            <td style="font-weight:700;color:#15803d;">${open2EscapeHtml(m.a1 || "-")}</td><td style="font-weight:700;color:#15803d;">${open2EscapeHtml(m.a2 || "-")}</td>
-            <td style="font-weight:700;color:#0369a1;">${open2EscapeHtml(m.b1 || "-")}</td><td style="font-weight:700;color:#0369a1;">${open2EscapeHtml(m.b2 || "-")}</td>
+            <td style="font-weight:700;color:#15803d;">${m.a1 || "-"}</td><td style="font-weight:700;color:#15803d;">${m.a2 || "-"}</td>
+            <td style="font-weight:700;color:#0369a1;">${m.b1 || "-"}</td><td style="font-weight:700;color:#0369a1;">${m.b2 || "-"}</td>
             <td data-open2-score-cell="A" style="text-align:center;background:${scoreABg};"><input type="number" min="0" data-open2-side="A" value="${m.scoreA}" oninput="handleOpen2ScoreInput(${idx}, 'scoreA', this.value)" onchange="updateOpen2Field(${idx}, 'scoreA', this.value)" style="width:56px;text-align:center;font-weight:800;color:${scoreAColor};background:transparent;border:1px solid #cbd5e1;border-radius:6px;padding:3px;" /></td>
             <td data-open2-score-cell="B" style="text-align:center;background:${scoreBBg};"><input type="number" min="0" data-open2-side="B" value="${m.scoreB}" oninput="handleOpen2ScoreInput(${idx}, 'scoreB', this.value)" onchange="updateOpen2Field(${idx}, 'scoreB', this.value)" style="width:56px;text-align:center;font-weight:800;color:${scoreBColor};background:transparent;border:1px solid #cbd5e1;border-radius:6px;padding:3px;" /></td>
             ${keoCell}<td data-open2-result="1" style="text-align:center;font-weight:700;">${resText}</td>
@@ -616,7 +533,7 @@
           const total = maleCount + otherCount, ok = total === item.target;
           sumMale += maleCount; sumMixOrFemale += otherCount; sumTotal += total; sumTarget += item.target;
           const sideBadge = side === 'A' ? '<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:999px;font-weight:700;font-size:12px;">Team A</span>' : '<span style="background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:999px;font-weight:700;font-size:12px;">Team B</span>';
-          return `<tr style="background:${ok ? '#f0fdf4' : '#fef2f2'};"><td style="text-align:center;">${sideBadge}</td><td style="text-align:center;font-weight:700;color:${item.color};">${item.rankLabel}</td><td style="font-weight:700;color:${item.color};">${open2EscapeHtml(name || "-")}</td><td style="text-align:center;background:#eff6ff;color:#1d4ed8;font-weight:700;">${maleCount}</td><td style="text-align:center;background:#fdf4ff;color:#a21caf;font-weight:700;">${otherCount}</td><td style="text-align:center;font-weight:800;background:${ok ? '#dcfce7' : '#fee2e2'};color:${ok ? '#15803d' : '#b91c1c'};">${total}</td><td style="text-align:center;font-weight:700;">${item.target}</td><td style="text-align:center;"><span style="display:inline-block;padding:2px 10px;border-radius:999px;font-weight:800;font-size:12px;background:${ok ? '#16a34a' : '#dc2626'};color:#fff;">${ok ? 'Đạt' : 'Kiểm tra'}</span></td></tr>`;
+          return `<tr style="background:${ok ? '#f0fdf4' : '#fef2f2'};"><td style="text-align:center;">${sideBadge}</td><td style="text-align:center;font-weight:700;color:${item.color};">${item.rankLabel}</td><td style="font-weight:700;color:${item.color};">${name || "-"}</td><td style="text-align:center;background:#eff6ff;color:#1d4ed8;font-weight:700;">${maleCount}</td><td style="text-align:center;background:#fdf4ff;color:#a21caf;font-weight:700;">${otherCount}</td><td style="text-align:center;font-weight:800;background:${ok ? '#dcfce7' : '#fee2e2'};color:${ok ? '#15803d' : '#b91c1c'};">${total}</td><td style="text-align:center;font-weight:700;">${item.target}</td><td style="text-align:center;"><span style="display:inline-block;padding:2px 10px;border-radius:999px;font-weight:800;font-size:12px;background:${ok ? '#16a34a' : '#dc2626'};color:#fff;">${ok ? 'Đạt' : 'Kiểm tra'}</span></td></tr>`;
         }).join('');
         return { rows, sumMale, sumMixOrFemale, sumTotal, sumTarget };
       };
@@ -625,20 +542,14 @@
       const totalTurns = stA.sumTotal + stB.sumTotal;
       const keoDropdownHtml = typeof renderKeoSelectDropdown === 'function' ? renderKeoSelectDropdown(mini1Open2KeoMode, 'changeOpen2KeoMode') : "";
 
-      container.innerHTML = open2ColorizeHam(`
+      container.innerHTML = colorizeHamText(`
         <div class="card" style="padding:16px;">
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
-            <div>
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <h2 style="margin:0;">🏆 TỔNG HỢP KẾT QUẢ - ${safeSummaryTitle}</h2>
-                <button type="button" onclick="editOpen2SummaryTitle()" title="Đổi tên bảng tổng hợp kết quả Open 2" style="border:1px solid #cbd5e1;background:#f8fafc;color:#2563eb;border-radius:8px;padding:3px 8px;font-size:13px;font-weight:700;cursor:pointer;line-height:1.2;">✎</button>
-              </div>
-              <div style="color:#d97706;font-size:13px;font-weight:600;">Đã đấu: ${playedCount}/${matches.length} Trận (14 lượt × 2 sân)</div>
-            </div>
+            <div><h2 style="margin:0;">🏆 TỔNG HỢP KẾT QUẢ - ${titlesConfig.subOpen2 || "Mini Game Open 2"}</h2><div style="color:#d97706;font-size:13px;font-weight:600;">Đã đấu: ${playedCount}/${matches.length} Trận (14 lượt × 2 sân)</div></div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">${keoDropdownHtml}<button class="btn" onclick="resetOpen2Roster()">↺ Khôi phục VĐV &amp; 28 trận mặc định</button></div>
           </div>
           <div class="table-wrap" style="margin-bottom:18px;"><table class="data-table"><thead><tr style="background:#0f172a;color:#fff;"><th>TÊN ĐỘI</th><th style="text-align:center;">SỐ TRẬN THẮNG</th><th style="text-align:center;">TỔNG ĐIỂM GHI ĐƯỢC</th><th style="text-align:center;">HIỆU SỐ ĐIỂM</th><th style="text-align:center;">TRẠNG THÁI</th></tr></thead><tbody><tr style="background:#f0fdf4;"><td style="font-weight:800;"><span style="display:inline-block;width:9px;height:9px;border-radius:999px;background:#16a34a;margin-right:8px;"></span>TEAM A</td><td style="text-align:center;font-weight:800;">${winA}</td><td style="text-align:center;font-weight:800;">${scoreAAll}</td><td style="text-align:center;font-weight:800;color:${diffA >= 0 ? '#15803d' : '#dc2626'};">${diffA > 0 ? `+${diffA}` : diffA}</td><td style="text-align:center;font-weight:800;">${statusA}</td></tr><tr style="background:#eff6ff;"><td style="font-weight:800;"><span style="display:inline-block;width:9px;height:9px;border-radius:999px;background:#0284c7;margin-right:8px;"></span>TEAM B</td><td style="text-align:center;font-weight:800;">${winB}</td><td style="text-align:center;font-weight:800;">${scoreBAll}</td><td style="text-align:center;font-weight:800;color:${diffB >= 0 ? '#15803d' : '#dc2626'};">${diffB > 0 ? `+${diffB}` : diffB}</td><td style="text-align:center;font-weight:800;">${statusB}</td></tr></tbody></table></div>
-          <h3 style="margin-bottom:10px;">👥 DANH SÁCH VĐV - ${safeSummaryTitle}</h3>
+          <h3 style="margin-bottom:10px;">👥 DANH SÁCH VĐV - ${titlesConfig.subOpen2 || "Mini Game Open 2"}</h3>
           ${renderRosterCard(mini1Open2RosterA, 'A', 'DANH SÁCH TEAM A', '#15803d', '#16a34a')}
           ${renderRosterCard(mini1Open2RosterB, 'B', 'DANH SÁCH TEAM B', '#0369a1', '#0284c7')}
           <h3>2. Bảng Lịch Thi Đấu (${matches.length} trận / 14 lượt / 2 sân)</h3>

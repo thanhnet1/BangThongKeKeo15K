@@ -7,8 +7,13 @@
       return (matches || []).map((m, idx) => ({
         id: m.id !== undefined ? m.id : idx + 1,
         code: m.code || `M${String(idx + 1).padStart(2, '0')}`,
+        round: m.round,
+        court: m.court || "",
         category: m.category || "Đôi Nam Nữ",
         group: m.group || "",
+        pairLabel: m.pairLabel || "",
+        r1: m.r1 || "",
+        r2: m.r2 || "",
         a1: m.a1 || "",
         a2: m.a2 || "",
         scoreA: m.scoreA ?? "",
@@ -1121,7 +1126,7 @@
     let mini1Open1Payment = {};
     let miniGame1Open1Matches = cloneMiniMatches(DEFAULT_OPEN1_MATCHES);
 
-    /* --- Dữ liệu Open 2 theo file Excel 28 trận / 14 lượt / 2 sân --- */
+    /* --- Dữ liệu Open 2: 9 hạng/team (7 nam + 2 nữ), 28 trận / 14 lượt / 2 sân --- */
     const DEFAULT_OPEN2_ROSTER_A = [
       { rankKey: "nam1", rankLabel: "Nam 1", name: "Tiến Thọ", target: 7 },
       { rankKey: "nam2", rankLabel: "Nam 2", name: "Thanh Đàm", target: 7 },
@@ -1183,13 +1188,7 @@
     let mini1Open2TeamB = mini1Open2RosterB.map(x => x.name);
     let mini1Open2KeoMode = "default";
     let mini1Open2Payment = {};
-    let miniGame1Open2Matches = OPEN2_MATCH_TEMPLATE.map(t => ({
-      id: t.id, code: `M${String(t.id).padStart(2, '0')}`,
-      round: t.round, court: t.court, category: t.category, pairLabel: t.pairLabel,
-      r1: t.r1, r2: t.r2,
-      a1: "", a2: "", scoreA: "", scoreB: "", b1: "", b2: "",
-      customWin: 5, customLose: -15
-    }));
+    let miniGame1Open2Matches = [];
 
     const OPEN_STATE_MAP = {
       open1: {
@@ -1210,14 +1209,14 @@
       },
       open2: {
         getTeamA: () => mini1Open2TeamA,
-        setTeamA: (v) => { mini1Open2TeamA = v.slice(); },
+        setTeamA: (v) => { applyExternalOpen2Teams('A', v); },
         getTeamB: () => mini1Open2TeamB,
-        setTeamB: (v) => { mini1Open2TeamB = v.slice(); },
+        setTeamB: (v) => { applyExternalOpen2Teams('B', v); },
         getKeo: () => mini1Open2KeoMode,
         setKeo: (v) => { mini1Open2KeoMode = v; },
         getPayment: () => mini1Open2Payment,
         getMatches: () => miniGame1Open2Matches,
-        setMatches: (v) => { miniGame1Open2Matches = cloneMiniMatches(v); },
+        setMatches: (v) => { applyExternalOpen2Matches(v); },
         partPrefix: "open2-tab",
         payPrefix: "open2",
         titleKey: "subOpen2",
@@ -1227,7 +1226,33 @@
     };
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-OPEN-DATA] ▲▲▲ */
 /* ▼▼▼ KHỐI [MINIGAME1-OPEN-FUNCS] ▼▼▼ BẮT ĐẦU */
-    function syncOpen2MatchesFromRoster() {
+    function applyExternalOpen2Teams(team, list) {
+      if (!Array.isArray(list) || list.length === 0) return;
+      const base = team === 'A' ? DEFAULT_OPEN2_ROSTER_A : DEFAULT_OPEN2_ROSTER_B;
+      const nextRoster = base.map((item, idx) => Object.assign({}, item, {
+        name: (list[idx] !== undefined && String(list[idx]).trim() !== "") ? String(list[idx]).trim() : item.name
+      }));
+      if (team === 'A') {
+        mini1Open2RosterA = nextRoster;
+        mini1Open2TeamA = nextRoster.map(x => x.name);
+      } else {
+        mini1Open2RosterB = nextRoster;
+        mini1Open2TeamB = nextRoster.map(x => x.name);
+      }
+      syncOpen2MatchesFromRoster(false);
+    }
+
+    function applyExternalOpen2Matches(matches) {
+      if (!Array.isArray(matches) || matches.length < OPEN2_MATCH_TEMPLATE.length) {
+        syncOpen2MatchesFromRoster(true);
+        return;
+      }
+      const cloned = cloneMiniMatches(matches).slice(0, OPEN2_MATCH_TEMPLATE.length);
+      miniGame1Open2Matches = cloned;
+      syncOpen2MatchesFromRoster(false);
+    }
+
+    function syncOpen2MatchesFromRoster(forceRebuild = false) {
       const mapA = {};
       const mapB = {};
       mini1Open2RosterA.forEach(item => { mapA[item.rankKey] = item.name; });
@@ -1235,15 +1260,25 @@
       mini1Open2TeamA = mini1Open2RosterA.map(item => item.name);
       mini1Open2TeamB = mini1Open2RosterB.map(item => item.name);
 
-      if (!Array.isArray(miniGame1Open2Matches) || miniGame1Open2Matches.length !== OPEN2_MATCH_TEMPLATE.length) {
+      if (forceRebuild || !Array.isArray(miniGame1Open2Matches) || miniGame1Open2Matches.length !== OPEN2_MATCH_TEMPLATE.length) {
         miniGame1Open2Matches = OPEN2_MATCH_TEMPLATE.map(t => ({
-          id: t.id, code: `M${String(t.id).padStart(2, '0')}`,
-          round: t.round, court: t.court, category: t.category, pairLabel: t.pairLabel,
-          r1: t.r1, r2: t.r2,
-          a1: mapA[t.r1] || "", a2: mapA[t.r2] || "",
-          scoreA: "", scoreB: "",
-          b1: mapB[t.r1] || "", b2: mapB[t.r2] || "",
-          customWin: 5, customLose: -15
+          id: t.id,
+          code: `M${String(t.id).padStart(2, '0')}`,
+          round: t.round,
+          court: t.court,
+          category: t.category,
+          group: `Lượt ${t.round}`,
+          pairLabel: t.pairLabel,
+          r1: t.r1,
+          r2: t.r2,
+          a1: mapA[t.r1] || "",
+          a2: mapA[t.r2] || "",
+          scoreA: "",
+          scoreB: "",
+          b1: mapB[t.r1] || "",
+          b2: mapB[t.r2] || "",
+          customWin: 5,
+          customLose: -15
         }));
         return;
       }
@@ -1256,6 +1291,7 @@
         m.round = tpl.round;
         m.court = tpl.court;
         m.category = tpl.category;
+        m.group = `Lượt ${tpl.round}`;
         m.pairLabel = tpl.pairLabel;
         m.r1 = tpl.r1;
         m.r2 = tpl.r2;
@@ -1268,29 +1304,42 @@
 
     function persistOpen2Local() {
       try {
-        localStorage.setItem("cmtd_mini1_open2_v2", JSON.stringify({
+        localStorage.setItem("cmtd_mini1_open2_v3", JSON.stringify({
           rosterA: mini1Open2RosterA,
           rosterB: mini1Open2RosterB,
+          teamA: mini1Open2TeamA,
+          teamB: mini1Open2TeamB,
           keoMode: mini1Open2KeoMode,
           payment: mini1Open2Payment,
           matches: miniGame1Open2Matches
         }));
+        persistOpenLocal('open2');
       } catch (e) {}
     }
 
     function restoreOpen2Local() {
       try {
-        const raw = localStorage.getItem("cmtd_mini1_open2_v2");
-        if (!raw) return;
+        const raw = localStorage.getItem("cmtd_mini1_open2_v3");
+        if (!raw) {
+          syncOpen2MatchesFromRoster(true);
+          return;
+        }
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed.rosterA) && parsed.rosterA.length === 9) mini1Open2RosterA = parsed.rosterA;
-        if (Array.isArray(parsed.rosterB) && parsed.rosterB.length === 9) mini1Open2RosterB = parsed.rosterB;
+        if (Array.isArray(parsed.rosterA) && parsed.rosterA.length === 9) {
+          mini1Open2RosterA = parsed.rosterA.map((item, idx) => Object.assign({}, DEFAULT_OPEN2_ROSTER_A[idx], item));
+        }
+        if (Array.isArray(parsed.rosterB) && parsed.rosterB.length === 9) {
+          mini1Open2RosterB = parsed.rosterB.map((item, idx) => Object.assign({}, DEFAULT_OPEN2_ROSTER_B[idx], item));
+        }
         if (parsed.keoMode) mini1Open2KeoMode = parsed.keoMode;
         if (parsed.payment && typeof parsed.payment === 'object') mini1Open2Payment = parsed.payment;
         if (Array.isArray(parsed.matches) && parsed.matches.length === OPEN2_MATCH_TEMPLATE.length) {
-          miniGame1Open2Matches = parsed.matches;
+          miniGame1Open2Matches = cloneMiniMatches(parsed.matches);
         }
-      } catch (e) {}
+        syncOpen2MatchesFromRoster(false);
+      } catch (e) {
+        syncOpen2MatchesFromRoster(true);
+      }
     }
 
     function updateOpen2RosterName(team, index, val) {
@@ -1306,17 +1355,17 @@
       if (oldName && mini1Open2Payment[`open2_${oldName}`] !== undefined) {
         mini1Open2Payment[`open2_${trimmed}`] = mini1Open2Payment[`open2_${oldName}`];
       }
-      syncOpen2MatchesFromRoster();
+      syncOpen2MatchesFromRoster(false);
       persistOpen2Local();
       saveDataToFirestore();
       renderCurrentTab();
     }
 
     function resetOpen2Roster() {
-      if (!confirm("Khôi phục danh sách VĐV mặc định của Team A & Team B cho Mini Game Open 2?")) return;
+      if (!confirm("Khôi phục danh sách VĐV mặc định & 28 trận chuẩn của Mini Game Open 2?")) return;
       mini1Open2RosterA = DEFAULT_OPEN2_ROSTER_A.map(x => Object.assign({}, x));
       mini1Open2RosterB = DEFAULT_OPEN2_ROSTER_B.map(x => Object.assign({}, x));
-      syncOpen2MatchesFromRoster();
+      syncOpen2MatchesFromRoster(true);
       persistOpen2Local();
       saveDataToFirestore();
       renderCurrentTab();
@@ -1324,7 +1373,7 @@
 
     function ensureOpenMatches(openKey) {
       if (openKey === 'open2') {
-        syncOpen2MatchesFromRoster();
+        syncOpen2MatchesFromRoster(false);
         return;
       }
       const cfg = OPEN_STATE_MAP[openKey];
@@ -1491,7 +1540,7 @@
     }
 
     function addOpenVdv(openKey, team) {
-      if (openKey === 'open2') return alert("Open 2 dùng 9 hạng cố định/team (7 nam + 2 nữ). Hãy sửa tên trực tiếp ở bảng Mở Team.");
+      if (openKey === 'open2') return alert("Open 2 dùng 9 hạng cố định/team (7 nam + 2 nữ). Hãy sửa tên trực tiếp ở bảng Danh sách VĐV.");
       const cfg = OPEN_STATE_MAP[openKey];
       if (!cfg) return;
       const vdvName = prompt(`Nhập tên VĐV thêm vào Team ${team}:`);
@@ -1603,10 +1652,18 @@
 /* ▲▲▲ KẾT THÚC KHỐI [MINIGAME1-OPEN-FUNCS] ▲▲▲ */
 /* ▼▼▼ KHỐI [MINIGAME1-OPEN-TAB] ▼▼▼ BẮT ĐẦU */
     function renderMiniGame1Open2ExcelTab(container) {
-      syncOpen2MatchesFromRoster();
+      syncOpen2MatchesFromRoster(false);
 
       const matches = miniGame1Open2Matches;
       let winA = 0, winB = 0, scoreAAll = 0, scoreBAll = 0, playedCount = 0;
+
+      const allOpen2Vdvs = Array.from(new Set([
+        ...mini1Open2RosterA.map(x => x.name),
+        ...mini1Open2RosterB.map(x => x.name)
+      ].filter(Boolean)));
+      const open2Stats = {};
+      allOpen2Vdvs.forEach(v => { open2Stats[v] = { played: 0, winK: 0, loseK: 0, total: 0 }; });
+
       matches.forEach(m => {
         const sA = parseInt(m.scoreA);
         const sB = parseInt(m.scoreB);
@@ -1616,6 +1673,20 @@
           scoreBAll += sB;
           if (sA > sB) winA++;
           else if (sB > sA) winB++;
+
+          const { winAmt, loseAmt } = getMiniKeoValues(mini1Open2KeoMode, m);
+          const isHam = (sA === 0 || sB === 0);
+          const effWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
+          const effLose = isHam ? loseAmt * 2 : loseAmt;
+          const pairA = [m.a1, m.a2].filter(Boolean);
+          const pairB = [m.b1, m.b2].filter(Boolean);
+          if (sA > sB) {
+            pairA.forEach(v => { if (open2Stats[v]) { open2Stats[v].played++; open2Stats[v].winK += effWin; open2Stats[v].total += effWin; } });
+            pairB.forEach(v => { if (open2Stats[v]) { open2Stats[v].played++; open2Stats[v].loseK += effLose; open2Stats[v].total += effLose; } });
+          } else if (sB > sA) {
+            pairB.forEach(v => { if (open2Stats[v]) { open2Stats[v].played++; open2Stats[v].winK += effWin; open2Stats[v].total += effWin; } });
+            pairA.forEach(v => { if (open2Stats[v]) { open2Stats[v].played++; open2Stats[v].loseK += effLose; open2Stats[v].total += effLose; } });
+          }
         }
       });
 
@@ -1627,13 +1698,13 @@
             <td>
               <input type="text" value="${itemA.name.replace(/"/g, '&quot;')}"
                 onchange="updateOpen2RosterName('A', ${i}, this.value)"
-                style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-weight:600;" />
+                style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-weight:600;color:#15803d;" />
             </td>
             <td style="text-align:center;font-weight:700;">${itemB.rankLabel}</td>
             <td>
               <input type="text" value="${itemB.name.replace(/"/g, '&quot;')}"
                 onchange="updateOpen2RosterName('B', ${i}, this.value)"
-                style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-weight:600;" />
+                style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-weight:600;color:#0369a1;" />
             </td>
           </tr>
         `;
@@ -1657,6 +1728,7 @@
 
         return `
           <tr>
+            <td style="text-align:center;font-weight:700;">${m.code || `M${String(idx + 1).padStart(2, '0')}`}</td>
             <td style="text-align:center;font-weight:700;">${m.round}</td>
             <td style="text-align:center;">${m.court}</td>
             <td>${m.category}</td>
@@ -1733,6 +1805,34 @@
         `);
       }
 
+      let sumBringBack = 0, sumThucThu = 0, sumAmThucTe = 0;
+      const fundRowsHtml = allOpen2Vdvs.map(v => {
+        const st = open2Stats[v] || { played: 0, winK: 0, loseK: 0, total: 0 };
+        const payKey = `open2_${v}`;
+        const isPaid = mini1Open2Payment[payKey] || false;
+        let bringBack = 0;
+        if (st.played >= 4 && st.total > 0) { bringBack = st.total; sumBringBack += bringBack; }
+        if (st.total < 0) { sumAmThucTe += st.total; if (isPaid) sumThucThu += Math.abs(st.total); }
+        const noteText = st.total < 0 ? (isPaid ? "Đã nộp" : "Chưa nộp") : (st.total > 0 ? (isPaid ? "Đã nhận" : "Chưa nhận quỹ") : "-");
+        return `
+          <tr>
+            <td style="font-weight:700;">${v}</td>
+            <td style="text-align:center;">${st.played}</td>
+            <td style="text-align:right;" class="number-pos">${st.winK > 0 ? `+${st.winK}` : ''}</td>
+            <td style="text-align:right;" class="number-neg">${st.loseK < 0 ? st.loseK : ''}</td>
+            <td style="text-align:right;" class="number-pos">${bringBack > 0 ? `+${bringBack}` : ''}</td>
+            <td style="text-align:right;font-weight:700;" class="${st.total < 0 ? 'number-neg' : (st.total > 0 ? 'number-pos' : 'number-zero')}">${st.total > 0 ? `+${st.total}` : st.total}</td>
+            <td style="text-align:center;">
+              <input type="checkbox" ${isPaid ? 'checked' : ''} onclick="toggleOpenPayment('open2', '${payKey}')" />
+            </td>
+            <td style="text-align:center;">${noteText}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const btcThuVeCalculated = sumAmThucTe + sumBringBack;
+      const quyCon = sumThucThu - Math.abs(btcThuVeCalculated);
+
       const keoDropdownHtml = typeof renderKeoSelectDropdown === 'function'
         ? renderKeoSelectDropdown(mini1Open2KeoMode, 'changeOpen2KeoMode')
         : "";
@@ -1742,11 +1842,11 @@
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
             <div>
               <h2 style="margin:0;">${titlesConfig.subOpen2 || "Mini Game Open 2"}</h2>
-              <div style="color:#475569;font-size:13px;">28 trận | 14 lượt × 2 sân | Không lặp cặp đôi nam | Tự động cập nhật theo danh sách VĐV</div>
+              <div style="color:#475569;font-size:13px;">Team A: ${mini1Open2TeamA.length} VĐV | Team B: ${mini1Open2TeamB.length} VĐV | ${matches.length} trận (14 lượt × 2 sân)</div>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
               ${keoDropdownHtml}
-              <button class="btn" onclick="resetOpen2Roster()">↺ Khôi phục VĐV mặc định</button>
+              <button class="btn" onclick="resetOpen2Roster()">↺ Khôi phục VĐV &amp; 28 trận mặc định</button>
             </div>
           </div>
 
@@ -1756,7 +1856,7 @@
             <div class="stat-pill">Tổng điểm: Team A <b>${scoreAAll}</b> – <b>${scoreBAll}</b> Team B</div>
           </div>
 
-          <h3>1. Mở Team &amp; Danh sách VĐV theo hạng (sửa tên tự động cập nhật toàn bộ lịch)</h3>
+          <h3>1. Danh sách VĐV mỗi Team theo hạng (sửa tên tự động cập nhật 28 trận &amp; thống kê)</h3>
           <div class="table-wrap" style="margin-bottom:18px;">
             <table class="data-table">
               <thead>
@@ -1771,11 +1871,12 @@
             </table>
           </div>
 
-          <h3>2. Bảng Lịch Thi Đấu (28 trận / 14 lượt / 2 sân)</h3>
+          <h3>2. Bảng Lịch Thi Đấu (${matches.length} trận / 14 lượt / 2 sân)</h3>
           <div class="table-wrap" style="margin-bottom:18px;">
             <table class="data-table">
               <thead>
                 <tr>
+                  <th style="width:65px;text-align:center;">Mã</th>
                   <th style="width:60px;text-align:center;">Lượt</th>
                   <th style="width:75px;text-align:center;">Sân</th>
                   <th style="width:105px;">Nội dung</th>
@@ -1794,7 +1895,7 @@
             </table>
           </div>
 
-          <h3>3. Bảng Thống Kê Số Trận &amp; Rà Soát Lịch</h3>
+          <h3>3. Bảng Thống Kê Số Trận &amp; Mục Tiêu VĐV</h3>
           <div class="table-wrap" style="margin-bottom:18px;">
             <table class="data-table">
               <thead>
@@ -1820,13 +1921,39 @@
                   <td style="text-align:center;font-weight:800;">${stA.sumMixOrFemale + stB.sumMixOrFemale}</td>
                   <td style="text-align:center;font-weight:800;">${totalTurns}</td>
                   <td style="text-align:center;font-weight:800;">/ 4 = ${totalTurns / 4} trận</td>
-                  <td style="text-align:center;font-weight:800;">28 trận</td>
+                  <td style="text-align:center;font-weight:800;">${matches.length} trận</td>
                 </tr>
               </tfoot>
             </table>
           </div>
 
-          <h3>4. Rà soát VĐV thi đấu ở hai lượt liên tiếp</h3>
+          <h3>4. Tổng Hợp Kèo &amp; Quỹ BTC</h3>
+          <div class="table-wrap" style="margin-bottom:18px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>VĐV</th>
+                  <th style="width:80px;text-align:center;">Số trận</th>
+                  <th style="width:95px;text-align:right;">Thắng kèo</th>
+                  <th style="width:95px;text-align:right;">Thua kèo</th>
+                  <th style="width:105px;text-align:right;">Mang về</th>
+                  <th style="width:105px;text-align:right;">Tổng</th>
+                  <th style="width:85px;text-align:center;">Xác nhận</th>
+                  <th style="width:120px;text-align:center;">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>${fundRowsHtml}</tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="4" style="font-weight:800;">BTC thu về: ${btcThuVeCalculated > 0 ? `+${btcThuVeCalculated}` : btcThuVeCalculated} | Thực thu: ${sumThucThu}</td>
+                  <td style="text-align:right;font-weight:800;">${sumBringBack > 0 ? `+${sumBringBack}` : sumBringBack}</td>
+                  <td colspan="3" style="text-align:right;font-weight:800;">Quỹ còn: ${quyCon > 0 ? `+${quyCon}` : quyCon}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <h3>5. Rà soát VĐV thi đấu ở hai lượt liên tiếp</h3>
           <div class="table-wrap">
             <table class="data-table">
               <thead>
@@ -2030,7 +2157,6 @@
     ensureOpenMatches('open1');
     restoreOpenLocal('open1');
     restoreOpen2Local();
-    syncOpen2MatchesFromRoster();
 
     function changeOpen1KeoMode(mode) { setOpenKeoMode('open1', mode); }
     function changeOpen2KeoMode(mode) { setOpenKeoMode('open2', mode); }

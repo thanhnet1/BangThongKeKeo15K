@@ -148,6 +148,7 @@
     };
 
     let currentTab = "";
+    let deletedDates = [];
 
     const SYSTEM_TABS = new Set([
       "tonghop",
@@ -178,19 +179,33 @@
       return Number.isFinite(ts) ? ts : 0;
     }
 
+    function getDeletedDatesSet() {
+      const set = new Set();
+      if (Array.isArray(deletedDates)) {
+        deletedDates.forEach(d => { if (typeof d === 'string' && d.trim()) set.add(d.trim()); });
+      }
+      if (Array.isArray(window.__cmtdDeletedDates)) {
+        window.__cmtdDeletedDates.forEach(d => { if (typeof d === 'string' && d.trim()) set.add(d.trim()); });
+      }
+      return set;
+    }
+
     function getEffectiveDatesList() {
+      const deletedSet = getDeletedDatesSet();
       const set = new Set();
       if (typeof dates !== 'undefined' && Array.isArray(dates)) {
         dates.forEach(d => {
-          if (typeof d === 'string' && d.trim() && !SYSTEM_TABS.has(d.trim())) {
-            set.add(d.trim());
+          const key = typeof d === 'string' ? d.trim() : '';
+          if (key && !SYSTEM_TABS.has(key) && !deletedSet.has(key)) {
+            set.add(key);
           }
         });
       }
       if (typeof matchesData !== 'undefined' && matchesData && typeof matchesData === 'object') {
         Object.keys(matchesData).forEach(k => {
-          if (k && !SYSTEM_TABS.has(k) && Array.isArray(matchesData[k]) && matchesData[k].length > 0) {
-            set.add(k);
+          const key = k ? k.trim() : '';
+          if (key && !SYSTEM_TABS.has(key) && !deletedSet.has(key) && Array.isArray(matchesData[k]) && matchesData[k].length > 0) {
+            set.add(key);
           }
         });
       }
@@ -202,10 +217,7 @@
 
     function ensureDatesMenuRendered() {
       if (typeof dates !== 'undefined') {
-        const merged = getEffectiveDatesList();
-        if (merged.length > 0 && (!Array.isArray(dates) || dates.length === 0)) {
-          dates = merged.slice();
-        }
+        dates = getEffectiveDatesList();
       }
       if (typeof renderDatesMenu === 'function') {
         renderDatesMenu();

@@ -3,51 +3,109 @@
 // ==========================================================================
 /* ████████████████ MODULE SETTING · SETTING ████████████████ */
 /* ▼▼▼ KHỐI [SETTING-DATES] · Thêm / sửa tên / xóa ngày ▼▼▼ BẮT ĐẦU */
+    function isNonDateTab(tab) {
+      const nonDateTabs = [
+        "tonghop", "players",
+        "minigame1", "minigame1_sub1", "minigame1_sub2", "minigame1_open1", "minigame1_open2",
+        "minigame2", "minigame2_tour1", "minigame2_tour2"
+      ];
+      return !tab || nonDateTabs.includes(tab);
+    }
+
+    function clearDateKeysFromPaymentStatus(dateStr) {
+      if (!dateStr || typeof paymentStatus !== "object" || !paymentStatus) return;
+      delete paymentStatus[dateStr];
+      delete paymentStatus[`btc_tonghop_${dateStr}`];
+      Object.keys(paymentStatus).forEach((k) => {
+        if (
+          k.startsWith(`btc_yesno_${dateStr}_`) ||
+          k.startsWith(`normal_stat_${dateStr}_`) ||
+          k.startsWith(`free_stat_${dateStr}_`) ||
+          k.startsWith(`day_main_${dateStr}_`) ||
+          k.startsWith(`${dateStr}_`)
+        ) {
+          delete paymentStatus[k];
+        }
+      });
+    }
+
     function addDateTab() {
       closeAllDropdowns();
-      const dateStr = prompt("Nhập ngày đấu mới (VD: 28/9/26):");
-      if (dateStr && !dates.includes(dateStr)) {
+      const rawDate = prompt("Nhập ngày đấu mới (VD: 28/9/26):");
+      const dateStr = rawDate ? rawDate.trim() : "";
+      if (!dateStr) return;
+
+      if (typeof window.clearDeletedDate === "function") {
+        window.clearDeletedDate(dateStr);
+      }
+
+      if (!dates.includes(dateStr)) {
         dates.push(dateStr);
         matchesData[dateStr] = Array.from({ length: 5 }, (_, i) => ({
           id: i + 1, keoType: "normal", c1_p1: "", c1_p2: "", c2_p1: "", c2_p2: "", score1: "", score2: "", customWin: 5, customLose: -15
         }));
         dateKeoMode[dateStr] = "default";
         currentTab = dateStr;
+        if (typeof ensureDatesMenuRendered === "function") ensureDatesMenuRendered();
         saveDataToFirestore();
+        if (typeof renderCurrentTab === "function") renderCurrentTab();
       }
     }
 
     function renameCurrentDate() {
       closeAllDropdowns();
-      const nonDateTabs = ["tonghop", "players", "minigame1", "minigame1_sub1", "minigame1_sub2", "minigame2", "minigame2_tour1", "minigame2_tour2"];
-      if (nonDateTabs.includes(currentTab)) return alert("⚠ Không thể đổi tên tab này!");
+      if (isNonDateTab(currentTab)) return alert("⚠ Không thể đổi tên tab này!");
       const oldDate = currentTab;
       const newDate = prompt(`Nhập tên mới cho ngày "${oldDate}":`, oldDate);
-      if (newDate && newDate.trim() !== "" && newDate !== oldDate) {
+      if (newDate && newDate.trim() !== "" && newDate.trim() !== oldDate) {
         const trimmed = newDate.trim();
         if (dates.includes(trimmed)) return alert("⚠ Tên ngày này đã tồn tại!");
+
+        if (typeof window.clearDeletedDate === "function") {
+          window.clearDeletedDate(trimmed);
+        }
+
         const idx = dates.indexOf(oldDate);
         if (idx !== -1) dates[idx] = trimmed;
         matchesData[trimmed] = matchesData[oldDate];
         dateKeoMode[trimmed] = dateKeoMode[oldDate];
-        delete matchesData[oldDate];
-        delete dateKeoMode[oldDate];
+        if (paymentStatus && Object.prototype.hasOwnProperty.call(paymentStatus, oldDate)) {
+          paymentStatus[trimmed] = paymentStatus[oldDate];
+        }
+
+        if (typeof window.markDateDeleted === "function") {
+          window.markDateDeleted(oldDate);
+        } else {
+          delete matchesData[oldDate];
+          delete dateKeoMode[oldDate];
+          clearDateKeysFromPaymentStatus(oldDate);
+        }
+
         currentTab = trimmed;
+        if (typeof ensureDatesMenuRendered === "function") ensureDatesMenuRendered();
         saveDataToFirestore();
+        if (typeof renderCurrentTab === "function") renderCurrentTab();
       }
     }
 
     function deleteCurrentDate() {
       closeAllDropdowns();
-      const nonDateTabs = ["tonghop", "players", "minigame1", "minigame1_sub1", "minigame1_sub2", "minigame2", "minigame2_tour1", "minigame2_tour2"];
-      if (nonDateTabs.includes(currentTab)) return alert("⚠ Không thể xóa tab này!");
+      if (isNonDateTab(currentTab)) return alert("⚠ Không thể xóa tab này!");
       const dateToDelete = currentTab;
       if (confirm(`❌ Bạn có chắc chắn muốn XÓA TOÀN BỘ dữ liệu ngày "${dateToDelete}"?`)) {
         dates = dates.filter(d => d !== dateToDelete);
         delete matchesData[dateToDelete];
         delete dateKeoMode[dateToDelete];
+        clearDateKeysFromPaymentStatus(dateToDelete);
+
+        if (typeof window.markDateDeleted === "function") {
+          window.markDateDeleted(dateToDelete);
+        }
+
         currentTab = getClosestOrCurrentDate(dates);
+        if (typeof ensureDatesMenuRendered === "function") ensureDatesMenuRendered();
         saveDataToFirestore();
+        if (typeof renderCurrentTab === "function") renderCurrentTab();
       }
     }
 /* ▲▲▲ KẾT THÚC KHỐI [SETTING-DATES] ▲▲▲ */
@@ -80,6 +138,7 @@
       closeAllDropdowns();
       const backupData = autoBackupMemory || {
         players, vdvs, dates, matchesData, dateKeoMode, paymentStatus,
+        deletedDates: window.__cmtdDeletedDates || [],
         miniGame1Content, miniGame2Content, titlesConfig, mini1TeamA, mini1TeamB, mini1KeoMode, mini1Payment, mini1Sub1TeamA, mini1Sub1TeamB, mini1Sub1KeoMode, mini1Sub1Payment, miniGame1Sub1Matches, mini1Sub2TeamA, mini1Sub2TeamB, mini1Sub2KeoMode, mini1Sub2Payment, miniGame1Sub2Matches,
         miniGame1Matches, mini2PairsA, mini2PairsB, mini2MatchesA, mini2MatchesB, mini2Knockout,
         mini2Tour1Content, mini2Tour2Content, mini2KeoMode, mini2Payment,
@@ -117,6 +176,12 @@
             if (data.matchesData) matchesData = data.matchesData;
             if (data.dateKeoMode) dateKeoMode = data.dateKeoMode;
             if (data.paymentStatus) paymentStatus = data.paymentStatus;
+            if (Array.isArray(data.deletedDates) && typeof window.clearDeletedDate === "function") {
+              (window.__cmtdDeletedDates || []).slice().forEach(d => window.clearDeletedDate(d));
+              data.deletedDates.forEach(d => {
+                if (typeof window.markDateDeleted === "function") window.markDateDeleted(d);
+              });
+            }
             if (data.miniGame1Content) miniGame1Content = data.miniGame1Content;
             if (data.miniGame2Content) miniGame2Content = data.miniGame2Content;
             if (data.titlesConfig) titlesConfig = Object.assign(titlesConfig, data.titlesConfig);
@@ -149,7 +214,9 @@
             syncVdvsFromPlayers();
             updateNavbarTitles();
             currentTab = getClosestOrCurrentDate(dates);
+            if (typeof ensureDatesMenuRendered === "function") ensureDatesMenuRendered();
             saveDataToFirestore();
+            if (typeof renderCurrentTab === "function") renderCurrentTab();
             alert("✅ Phục hồi dữ liệu thành công!");
           }
         } catch (err) {

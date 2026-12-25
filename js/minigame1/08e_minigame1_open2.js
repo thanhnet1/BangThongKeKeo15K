@@ -238,6 +238,197 @@
       mini1Open2Payment[payKey] = !mini1Open2Payment[payKey];
       persistOpen2Local(); triggerSyncSave(); renderCurrentTab();
     }
+    window.toggleOpen2Payment = toggleOpen2Payment;
+
+    function getOpen2BtcYesNo() {
+      if (!mini1Open2Payment || typeof mini1Open2Payment !== "object") return "NO";
+      return mini1Open2Payment["open2_btc_yesno"] === "YES" ? "YES" : "NO";
+    }
+
+    function handleOpen2BtcYesNoChange(selectEl) {
+      if (!isAdminVerified) {
+        alert("🔒 Tính năng này đang bị khóa. Vui lòng bấm nút 'Đăng Nhập Admin' ở góc trên để mở khóa.");
+        renderCurrentTab();
+        return;
+      }
+      if (!mini1Open2Payment || typeof mini1Open2Payment !== "object") mini1Open2Payment = {};
+      mini1Open2Payment["open2_btc_yesno"] = (selectEl && selectEl.value === "YES") ? "YES" : "NO";
+      persistOpen2Local();
+      triggerSyncSave();
+      renderCurrentTab();
+    }
+    window.handleOpen2BtcYesNoChange = handleOpen2BtcYesNoChange;
+
+    function buildOpen2TraditionalSummaryHtml(comp) {
+      let sumBringBack = 0;
+      let sumThucThu = 0;
+      let negAfterBringBackSum = 0;
+      let summaryRowsHtml = "";
+
+      const allNames = Array.from(new Set([
+        ...(comp.allVdvs || []),
+        ...mini1Open2RosterA.map(x => x.name).filter(Boolean),
+        ...mini1Open2RosterB.map(x => x.name).filter(Boolean)
+      ]));
+
+      allNames.forEach((v) => {
+        const st = comp.stats[v] || { played: 0, winK: 0, loseK: 0, total: 0 };
+        const winCount = (typeof st.winCount === "number") ? st.winCount : (st.winK > 0 ? 1 : 0);
+        const loseCount = (typeof st.loseCount === "number") ? st.loseCount : (st.loseK < 0 ? 1 : 0);
+
+        if (st.played > 0) {
+          const payKey = `open2_${v}`;
+          const isPaid = !!(mini1Open2Payment && mini1Open2Payment[payKey]);
+          const vIndex = Array.isArray(vdvs) ? vdvs.indexOf(v) : -1;
+          const vColor = vIndex !== -1 ? VDV_COLORS[vIndex % VDV_COLORS.length] : "#1e293b";
+
+          let bringBack = 0;
+          if (st.played >= 4 && st.total > 0) {
+            bringBack = st.total;
+            sumBringBack += bringBack;
+          }
+
+          const adjustedNegTotal = st.total < 0 ? Math.min(0, st.total + bringBack) : 0;
+          negAfterBringBackSum += Math.abs(adjustedNegTotal);
+
+          if (isPaid) {
+            if (st.total < 0) {
+              sumThucThu += Math.abs(adjustedNegTotal);
+            } else if (st.total > 0) {
+              sumThucThu -= st.total;
+            }
+          }
+
+          let noteText = "-";
+          let noteStyle = "color:#94a3b8;";
+          if (st.total < 0) {
+            noteText = isPaid ? "Đã nộp" : "Chưa nộp";
+            noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#dc2626; font-weight:700;";
+          } else if (st.total > 0) {
+            noteText = isPaid ? "Đã nhận" : "Chưa nhận";
+            noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#0284c7; font-weight:700;";
+          }
+
+          const totalClass = st.total < 0 ? "number-neg" : (st.total > 0 ? "number-pos" : "number-zero");
+          const totalText = st.total > 0 ? `+${st.total}` : `${st.total}`;
+          const checkboxClass = isAdminVerified ? "checkbox-cell admin-active" : "checkbox-cell";
+          const titleAttr = isAdminVerified ? "" : "Cần đăng nhập Admin";
+          const safeKey = typeof escAbsentJs === "function" ? escAbsentJs(payKey) : payKey;
+
+          summaryRowsHtml += `
+            <tr>
+              <td class="text-left font-extrabold" style="color:${vColor};">${v}</td>
+              <td class="text-center font-bold">${st.played}</td>
+              <td class="text-center">${winCount > 0 ? winCount : ""}</td>
+              <td class="text-center">${loseCount > 0 ? loseCount : ""}</td>
+              <td class="text-center font-bold ${bringBack > 0 ? "number-pos" : "text-slate-400"}">${bringBack > 0 ? `+${bringBack}` : "-"}</td>
+              <td class="text-center font-extrabold ${totalClass}">${totalText}</td>
+              <td class="text-center text-slate-400">-</td>
+              <td class="text-center ${checkboxClass}" title="${titleAttr}">
+                <input type="checkbox" ${isPaid ? "checked" : ""} onchange="toggleOpen2Payment('${safeKey}')" class="cursor-pointer" />
+              </td>
+              <td class="text-center text-[11px]" style="${noteStyle}">${noteText}</td>
+            </tr>
+          `;
+        }
+      });
+
+      if (!summaryRowsHtml) {
+        summaryRowsHtml = `<tr><td colspan="9" class="py-2.5 px-2 text-center text-slate-400 italic text-[11px]">Chưa có dữ liệu thống kê.</td></tr>`;
+      }
+
+      const btcThuVeValue = -negAfterBringBackSum;
+      const isYes = getOpen2BtcYesNo() === "YES";
+      const isYesColor = isYes ? "#16a34a" : "#dc2626";
+      const bringBackText = sumBringBack > 0 ? `+${sumBringBack}` : "-";
+      const bringBackColor = sumBringBack > 0 ? "#059669" : "#94a3b8";
+      const btcThuVeColor = btcThuVeValue < 0 ? "#dc2626" : "#0f172a";
+
+      return `
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mt-3 mb-4 sum-table-container">
+          <div class="px-3 py-1.5 bg-slate-100/90 text-slate-800 border-b border-slate-200 flex items-center justify-between">
+            <span class="text-[11px] font-black uppercase tracking-wide">
+              <i class="fa-solid fa-square-poll-vertical text-slate-700 mr-1"></i>TỔNG HỢP KÈO TRUYỀN THỐNG
+            </span>
+            <span class="text-[10px] font-bold text-slate-500">OPEN 2</span>
+          </div>
+
+          <div class="w-full sum-table-container">
+            <table class="day-summary-table sum-table-responsive">
+              <colgroup>
+                <col style="width:17%;" />
+                <col style="width:7.5%;" />
+                <col style="width:7.5%;" />
+                <col style="width:8.5%;" />
+                <col style="width:10%;" />
+                <col style="width:10.5%;" />
+                <col style="width:9.5%;" />
+                <col style="width:8.5%;" />
+                <col style="width:21%;" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th class="text-left">PICK THỦ</th>
+                  <th class="text-center">TRẬN</th>
+                  <th class="text-center">WIN</th>
+                  <th class="text-center">LOSE</th>
+                  <th class="text-center">BỎ TÚI</th>
+                  <th class="text-center">TỔNG</th>
+                  <th class="text-center">NGHỈ</th>
+                  <th class="text-center">THỰC</th>
+                  <th class="text-center">NOTE</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${summaryRowsHtml}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="bg-slate-50 border-t border-slate-200 overflow-x-auto">
+            <table class="cmtd-btc-foot-table min-w-[540px]">
+              <colgroup>
+                <col style="width:17%;" />
+                <col style="width:7.5%;" />
+                <col style="width:7.5%;" />
+                <col style="width:8.5%;" />
+                <col style="width:10%;" />
+                <col style="width:10.5%;" />
+                <col style="width:9.5%;" />
+                <col style="width:8.5%;" />
+                <col style="width:21%;" />
+              </colgroup>
+              <tbody>
+                <tr>
+                  <td class="text-left text-slate-900 uppercase">TỔNG BTC THU VỀ</td>
+                  <td class="text-center text-slate-400">-</td>
+                  <td class="text-center text-slate-400">-</td>
+                  <td class="text-center text-slate-400">-</td>
+                  <td class="text-center" style="color:${bringBackColor};">${bringBackText}</td>
+                  <td class="text-center" style="color:${btcThuVeColor};">${btcThuVeValue}</td>
+                  <td class="text-center text-slate-400">-</td>
+                  <td class="text-center text-slate-400">-</td>
+                  <td class="text-center">
+                    <div class="inline-flex items-center justify-center gap-1">
+                      <span class="inline-block w-3 h-3 rounded-full shrink-0" style="background:${isYesColor};"></span>
+                      <select onchange="handleOpen2BtcYesNoChange(this)" style="color:${isYesColor};" class="text-[10px] sm:text-[11px] font-extrabold bg-white border border-slate-300 rounded px-1.5 py-0.5 cursor-pointer">
+                        <option value="YES" ${isYes ? "selected" : ""}>CÓ</option>
+                        <option value="NO" ${!isYes ? "selected" : ""}>KHÔNG</option>
+                      </select>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="px-2.5 sm:px-3 py-2.5 bg-white border-t border-slate-200 flex items-center justify-between text-xs sm:text-sm font-black">
+            <span class="text-slate-900 uppercase tracking-tight">TỔNG BTC THỰC THU:</span>
+            <span class="text-slate-900">${sumThucThu}</span>
+          </div>
+        </div>
+      `;
+    }
 
     function handleOpen2ScoreInput(idx, field, val) {
       if (!miniGame1Open2Matches[idx]) return;
@@ -329,19 +520,7 @@
           </tr>`;
       }).join('');
 
-      let sumBringBack = 0, sumThucThu = 0, sumAmThucTe = 0;
-      const fundRowsHtml = comp.allVdvs.map(v => {
-        const st = comp.stats[v] || { played: 0, winK: 0, loseK: 0, total: 0 };
-        const payKey = `open2_${v}`; const isPaid = mini1Open2Payment[payKey] || false;
-        let bringBack = 0;
-        if (st.played >= 4 && st.total > 0) { bringBack = st.total; sumBringBack += bringBack; }
-        if (st.total < 0) { sumAmThucTe += st.total; if (isPaid) sumThucThu += Math.abs(st.total); }
-        const noteText = st.total < 0 ? (isPaid ? "Đã nộp" : "Chưa nộp") : (st.total > 0 ? (isPaid ? "Đã nhận" : "Chưa nhận quỹ") : "-");
-        return `<tr><td style="font-weight:700;">${v}</td><td style="text-align:center;">${st.played}</td><td style="text-align:right;" class="number-pos">${st.winK > 0 ? `+${st.winK}` : ''}</td><td style="text-align:right;" class="number-neg">${st.loseK < 0 ? st.loseK : ''}</td><td style="text-align:right;" class="number-pos">${bringBack > 0 ? `+${bringBack}` : ''}</td><td style="text-align:right;font-weight:700;" class="${st.total < 0 ? 'number-neg' : (st.total > 0 ? 'number-pos' : 'number-zero')}">${st.total > 0 ? `+${st.total}` : st.total}</td><td style="text-align:center;"><input type="checkbox" ${isPaid ? 'checked' : ''} onclick="toggleOpen2Payment('${payKey}')" /></td><td style="text-align:center;">${noteText}</td></tr>`;
-      }).join('');
-
-      const btcThuVeCalculated = sumAmThucTe + sumBringBack;
-      const quyCon = sumThucThu - Math.abs(btcThuVeCalculated);
+      const traditionalSummaryHtml = buildOpen2TraditionalSummaryHtml(comp);
 
       const buildTeamStats = (roster, side) => {
         let sumMale = 0, sumMixOrFemale = 0, sumTotal = 0, sumTarget = 0;
@@ -375,8 +554,8 @@
           ${renderRosterCard(mini1Open2RosterB, 'B', 'DANH SÁCH TEAM B', '#0369a1', '#0284c7')}
           <h3>2. Bảng Lịch Thi Đấu (${matches.length} trận / 14 lượt / 2 sân)</h3>
           <div class="table-wrap" style="margin-bottom:18px;"><table class="data-table"><thead><tr><th style="width:65px;text-align:center;">Mã</th><th style="width:60px;text-align:center;">Lượt</th><th style="width:75px;text-align:center;">Sân</th><th style="width:105px;">Nội dung</th><th>Cặp hạng</th><th>Team A – VĐV 1</th><th>Team A – VĐV 2</th><th>Team B – VĐV 1</th><th>Team B – VĐV 2</th><th style="width:76px;text-align:center;">Điểm A</th><th style="width:76px;text-align:center;">Điểm B</th>${mini1Open2KeoMode === 'free' ? '<th style="width:125px;">Kèo W/L</th>' : ''}<th style="width:110px;text-align:center;">Kết quả</th></tr></thead><tbody>${scheduleRowsHtml}</tbody></table></div>
-          <h3>3. Tổng Hợp Kèo &amp; Quỹ BTC</h3>
-          <div class="table-wrap" style="margin-bottom:18px;"><table class="data-table"><thead><tr><th>VĐV</th><th style="width:80px;text-align:center;">Số trận</th><th style="width:95px;text-align:right;">Thắng kèo</th><th style="width:95px;text-align:right;">Thua kèo</th><th style="width:105px;text-align:right;">Mang về</th><th style="width:105px;text-align:right;">Tổng</th><th style="width:85px;text-align:center;">Xác nhận</th><th style="width:120px;text-align:center;">Trạng thái</th></tr></thead><tbody>${fundRowsHtml}</tbody><tfoot><tr><td colspan="4" style="font-weight:800;">BTC thu về: ${btcThuVeCalculated > 0 ? `+${btcThuVeCalculated}` : btcThuVeCalculated} | Thực thu: ${sumThucThu}</td><td style="text-align:right;font-weight:800;">${sumBringBack > 0 ? `+${sumBringBack}` : sumBringBack}</td><td colspan="3" style="text-align:right;font-weight:800;">Quỹ còn: ${quyCon > 0 ? `+${quyCon}` : quyCon}</td></tr></tfoot></table></div>
+          <h3>3. Tổng Hợp Kèo Truyền Thống</h3>
+          ${traditionalSummaryHtml}
           <h3>4. Thống Kê Số Trận &amp; Mục Tiêu VĐV</h3>
           <div class="table-wrap"><table class="data-table"><thead><tr><th style="text-align:center;">Team</th><th style="width:90px;text-align:center;">Hạng</th><th>Tên VĐV</th><th style="width:90px;text-align:center;">Đôi nam</th><th style="width:125px;text-align:center;">Nam nữ / Đôi nữ</th><th style="width:100px;text-align:center;">Tổng trận</th><th style="width:85px;text-align:center;">Mục tiêu</th><th style="width:95px;text-align:center;">Kiểm tra</th></tr></thead><tbody>${stA.rows}${stB.rows}</tbody><tfoot><tr><td colspan="3" style="font-weight:800;">TỔNG LƯỢT VĐV</td><td style="text-align:center;font-weight:800;">${stA.sumMale + stB.sumMale}</td><td style="text-align:center;font-weight:800;">${stA.sumMixOrFemale + stB.sumMixOrFemale}</td><td style="text-align:center;font-weight:800;">${totalTurns}</td><td style="text-align:center;font-weight:800;">/ 4 = ${totalTurns / 4} trận</td><td style="text-align:center;font-weight:800;">${matches.length} trận</td></tr></tfoot></table></div>
         </div>

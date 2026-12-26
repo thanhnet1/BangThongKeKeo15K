@@ -4,21 +4,79 @@
 /* ████████████████ MODULE ADMIN · ADMIN ████████████████ */
 /* ▼▼▼ KHỐI [ADMIN-DATA] · Dữ liệu Admin: mật mã + trạng thái đăng nhập ▼▼▼ BẮT ĐẦU */
     const ADMIN_PASSCODE = "123456";
-    let isAdminVerified = false;
+    const ADMIN_SESSION_STORAGE_KEY = "cmtd_admin_session_v1";
+    const ADMIN_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 ngày
+
+    function readAdminSession() {
+      try {
+        const raw = localStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || parsed.verified !== true) return null;
+        const expiresAt = Number(parsed.expiresAt || 0);
+        if (expiresAt > 0 && Date.now() > expiresAt) {
+          localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+          return null;
+        }
+        return parsed;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function persistAdminSession(verified) {
+      try {
+        if (verified) {
+          localStorage.setItem(ADMIN_SESSION_STORAGE_KEY, JSON.stringify({
+            verified: true,
+            savedAt: Date.now(),
+            expiresAt: Date.now() + ADMIN_SESSION_TTL_MS
+          }));
+        } else {
+          localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+        }
+      } catch (err) {}
+    }
+
+    function setAdminVerifiedState(verified) {
+      isAdminVerified = !!verified;
+      persistAdminSession(isAdminVerified);
+    }
+
+    function clearAdminSession() {
+      setAdminVerifiedState(false);
+    }
+
+    let isAdminVerified = Boolean(readAdminSession());
+    window.isAdminVerified = isAdminVerified;
+
+    window.addEventListener("storage", (e) => {
+      if (e.key === ADMIN_SESSION_STORAGE_KEY) {
+        const nextVerified = Boolean(readAdminSession());
+        if (nextVerified !== isAdminVerified) {
+          isAdminVerified = nextVerified;
+          window.isAdminVerified = isAdminVerified;
+          updateAdminUIState();
+          if (typeof renderCurrentTab === "function") renderCurrentTab();
+        }
+      }
+    });
 /* ▲▲▲ KẾT THÚC KHỐI [ADMIN-DATA] ▲▲▲ */
 /* ▼▼▼ KHỐI [ADMIN-FUNCS] · Đăng nhập Admin, cập nhật giao diện khóa/mở, xác nhận BTC chuyển tổng ngày ▼▼▼ BẮT ĐẦU */
     function toggleAdminPermission() {
       if (!isAdminVerified) {
         const pass = prompt("🔑 Nhập mật khẩu Quản trị viên:");
         if (pass === ADMIN_PASSCODE) {
-          isAdminVerified = true;
+          setAdminVerifiedState(true);
+          window.isAdminVerified = true;
           alert("✅ Đã cấp quyền Quản trị viên thành công!");
         } else if (pass !== null) {
           alert("❌ Mật khẩu không đúng!");
         }
       } else {
         if (confirm("🔒 Bạn có muốn khóa lại quyền Quản trị viên không?")) {
-          isAdminVerified = false;
+          setAdminVerifiedState(false);
+          window.isAdminVerified = false;
           alert("🔒 Đã khóa quyền Quản trị viên.");
         }
       }
@@ -27,6 +85,9 @@
     }
 
     function updateAdminUIState() {
+      isAdminVerified = Boolean(readAdminSession()) || isAdminVerified;
+      window.isAdminVerified = isAdminVerified;
+
       const btn = document.getElementById("adminAuthBtn");
       const icon = document.getElementById("adminLockIcon");
       const text = document.getElementById("adminBtnText");
@@ -78,7 +139,8 @@
       if (!inputEl) return;
       const pass = inputEl.value.trim();
       if (pass === ADMIN_PASSCODE) {
-        isAdminVerified = true;
+        setAdminVerifiedState(true);
+        window.isAdminVerified = true;
         alert("✅ Đã mở khóa quyền Quản trị viên thành công!");
         updateAdminUIState();
         renderCurrentTab();

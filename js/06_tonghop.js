@@ -56,6 +56,32 @@
           font-weight: 800 !important;
           font-size: 9px !important;
         }
+        .cmtd-th-date-wrap {
+          display: inline-flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
+          line-height: 1.1;
+        }
+        .cmtd-th-del-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 1px 4px;
+          border-radius: 4px;
+          border: 1px solid rgba(220, 38, 38, 0.35);
+          background: rgba(254, 226, 226, 0.9);
+          color: #dc2626;
+          font-size: 8px;
+          font-weight: 900;
+          line-height: 1.1;
+          cursor: pointer;
+        }
+        .cmtd-th-del-btn:hover {
+          background: #dc2626;
+          color: #ffffff;
+        }
         @media (min-width: 640px) {
           .cmtd-tonghop-table th,
           .cmtd-tonghop-table td {
@@ -65,6 +91,10 @@
           }
           .cmtd-tonghop-val {
             font-size: 11.5px !important;
+          }
+          .cmtd-th-del-btn {
+            font-size: 9px;
+            padding: 1px 5px;
           }
         }
       `;
@@ -133,7 +163,7 @@
       })).join('');
     }
 /* ▲▲▲ KẾT THÚC KHỐI [TONGHOP-MENU] ▲▲▲ */
-/* ▼▼▼ KHỐI [TONGHOP-HELPER] · Đọc trạng thái CÓ/KHÔNG & giá trị chuyển về từ từng bảng ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [TONGHOP-HELPER] · Đọc trạng thái CÓ/KHÔNG, kiểm tra nội dung & xóa ngày ▼▼▼ BẮT ĐẦU */
     function getTongHopYesNoForDateAndTable(dateStr, tableKey) {
       if (typeof getTableYesNoOption === 'function') {
         return getTableYesNoOption(dateStr, tableKey);
@@ -163,6 +193,77 @@
         getTongHopYesNoForDateAndTable(dateStr, "free_stat") === "YES" ||
         getTongHopYesNoForDateAndTable(dateStr, "day_main") === "YES"
       );
+    }
+
+    function hasValidContentForTongHopDate(dateStr) {
+      if (!dateStr) return false;
+      const allMatches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
+      const hasScoredNormalMatch = allMatches.some(m => {
+        if (!m || m.keoType === "free") return false;
+        const s1 = parseInt(m.score1);
+        const s2 = parseInt(m.score2);
+        const hasPlayer = !!(m.c1_p1 || m.c1_p2 || m.c2_p1 || m.c2_p2);
+        return !isNaN(s1) && !isNaN(s2) && hasPlayer;
+      });
+      const fineMapDay = typeof getAbsentFineMap === 'function' ? getAbsentFineMap(dateStr) : {};
+      const hasAbsent = Object.keys(fineMapDay).length > 0;
+      const transferred = getTransferredValueForTongHopDate(dateStr);
+      return hasScoredNormalMatch || hasAbsent || transferred !== 0;
+    }
+
+    function escTongHopJs(str) {
+      return String(str == null ? '' : str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    function removeDateFromTongHop(dateStr) {
+      if (!isAdminVerified) {
+        alert("🔒 Tính năng này đang bị khóa. Vui lòng nhập mật khẩu ở mục 'Mở Admin' hoặc bấm nút 'Đăng Nhập Admin' ở góc trên.");
+        return;
+      }
+      if (!dateStr) return;
+      if (!confirm(`❌ Bạn có chắc chắn muốn XÓA TOÀN BỘ dữ liệu ngày "${dateStr}" khỏi Tổng hợp?`)) {
+        return;
+      }
+
+      dates = dates.filter(d => d !== dateStr);
+      if (matchesData && Object.prototype.hasOwnProperty.call(matchesData, dateStr)) {
+        delete matchesData[dateStr];
+      }
+      if (dateKeoMode && Object.prototype.hasOwnProperty.call(dateKeoMode, dateStr)) {
+        delete dateKeoMode[dateStr];
+      }
+      if (typeof clearDateKeysFromPaymentStatus === 'function') {
+        clearDateKeysFromPaymentStatus(dateStr);
+      } else if (paymentStatus && typeof paymentStatus === 'object') {
+        delete paymentStatus[dateStr];
+        delete paymentStatus[`btc_tonghop_${dateStr}`];
+        Object.keys(paymentStatus).forEach((k) => {
+          if (
+            k.startsWith(`btc_yesno_${dateStr}_`) ||
+            k.startsWith(`normal_stat_${dateStr}_`) ||
+            k.startsWith(`free_stat_${dateStr}_`) ||
+            k.startsWith(`day_main_${dateStr}_`) ||
+            k.startsWith(`${dateStr}_`)
+          ) {
+            delete paymentStatus[k];
+          }
+        });
+      }
+
+      if (typeof window.markDateDeleted === 'function') {
+        window.markDateDeleted(dateStr);
+      }
+
+      if (currentTab === dateStr) {
+        currentTab = 'tonghop';
+      }
+      if (typeof ensureDatesMenuRendered === 'function') {
+        ensureDatesMenuRendered();
+      } else {
+        renderDatesMenu();
+      }
+      saveDataToFirestore();
+      renderCurrentTab();
     }
 
     function getTransferredValueForTongHopDate(dateStr) {
@@ -206,7 +307,7 @@
         }
       });
 
-      let activeDates = dates.filter(d => hasAnyYesOptionForDate(d));
+      let activeDates = dates.filter(d => hasAnyYesOptionForDate(d) && hasValidContentForTongHopDate(d));
 
       if (activeDates.length === 0) {
         container.innerHTML = `<div class="cmtd-tonghop-wrap w-full max-w-full overflow-x-hidden">${renderComponent('tonghop.tab-head-div-1')}</div>`;
@@ -279,7 +380,13 @@
       let grandTotalAllDays = 0;
 
       let html = renderComponent('tonghop.tab-head', {
-        activeDates_rows: (activeDates.map(d => `<th>${d}</th>`).join(''))
+        activeDates_rows: (activeDates.map(d => {
+          const dJs = escTongHopJs(d);
+          const delBtn = isAdminVerified
+            ? `<button type="button" class="cmtd-th-del-btn" title="Xóa ngày ${d}" onclick="removeDateFromTongHop('${dJs}')">Xóa</button>`
+            : '';
+          return `<th><div class="cmtd-th-date-wrap"><span>${d}</span>${delBtn}</div></th>`;
+        }).join(''))
       });
 
       uniqueVdvs.forEach((v, index) => {

@@ -12,18 +12,14 @@
       appId: "1:648591152243:web:3343caf2da821373070606"
     };
 
-    if (typeof firebase !== "undefined" && !firebase.apps.length) {
+    if (!firebase.apps.length) {
       firebase.initializeApp(firebaseConfig);
     }
 
-    const db = (typeof firebase !== "undefined") ? firebase.firestore() : null;
-    if (db && typeof db.settings === "function") {
-      try {
-        db.settings({ experimentalAutoDetectLongPolling: true });
-      } catch (e) {}
-    }
+    const db = firebase.firestore();
+    db.settings({ experimentalAutoDetectLongPolling: true });
 
-    const docRef = db ? db.collection("clubs").doc("cmtd_main_data") : null;
+    const docRef = db.collection("clubs").doc("cmtd_main_data");
 
     let autoBackupMemory = null;
     const OPEN2_LOCAL_KEY = "cmtd_mini1_open2_v3";
@@ -32,20 +28,17 @@
     const OPEN2_DIRTY_WINDOW_MS = 2500;
     const SAVE_DEBOUNCE_MS = 600;
     const MAX_RETRY_DELAY_MS = 20000;
-    const SNAPSHOT_TIMEOUT_MS = 8000;
 
     window.__open2DirtyUntil = window.__open2DirtyUntil || 0;
     window.__open2LastSavedAt = window.__open2LastSavedAt || 0;
 
     let saveDebounceTimer = null;
     let retryTimer = null;
-    let snapshotWatchdogTimer = null;
     let retryAttempt = 0;
     let isSavingToCloud = false;
     let hasPendingCloudSave = false;
     let lastSavedFingerprint = "";
     let unsubscribeFirestore = null;
-    let hasReceivedSnapshot = false;
     let pendingRemoteRender = false;
     let syncChannel = null;
     let didBootstrapEmptyDoc = false;
@@ -64,7 +57,6 @@
         statusEl.innerHTML = text;
       }
     }
-    window.setCloudStatus = setCloudStatus;
 
     function sanitizeForFirestore(value, seen = new WeakSet()) {
       if (value === undefined) return null;
@@ -120,13 +112,12 @@
     function isUserTypingField() {
       const activeEl = document.activeElement;
       if (!activeEl) return false;
-      if (activeEl.dataset && (activeEl.dataset.open2Score === "1" || activeEl.dataset.open2Side)) return true;
+      if (activeEl.dataset && activeEl.dataset.open2Score === "1") return true;
       const tag = activeEl.tagName;
       return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || activeEl.isContentEditable;
     }
 
     function scheduleRenderWhenIdle() {
-      if (typeof renderCurrentTab !== "function") return;
       if (!isUserTypingField()) {
         pendingRemoteRender = false;
         renderCurrentTab();
@@ -177,11 +168,12 @@
       }
       if (typeof syncVdvsFromPlayers === "function") syncVdvsFromPlayers();
 
-      if (data.titlesConfig && typeof data.titlesConfig === "object" && typeof titlesConfig !== "undefined") {
+      if (data.titlesConfig && typeof data.titlesConfig === "object") {
         titlesConfig = Object.assign(titlesConfig, data.titlesConfig);
       }
       if (typeof updateNavbarTitles === "function") updateNavbarTitles();
 
+      // Bảo vệ matchesData, dateKeoMode, paymentStatus & dates: không ghi đè bằng object/mảng rỗng
       const prevMatches = (typeof matchesData === "object" && matchesData) ? matchesData : {};
       const incomingMatches = (data.matchesData && typeof data.matchesData === "object") ? data.matchesData : {};
       if (Object.keys(incomingMatches).length > 0) {
@@ -202,28 +194,27 @@
         paymentStatus = Object.assign({}, prevPay, incomingPay);
       }
 
-      const currentDatesRef = (typeof dates !== "undefined" && Array.isArray(dates)) ? dates : [];
-      const mergedDates = mergeDatesPreserveNonEmpty(data.dates, incomingMatches, currentDatesRef, matchesData);
+      const mergedDates = mergeDatesPreserveNonEmpty(data.dates, incomingMatches, dates, matchesData);
       if (mergedDates.length > 0) {
         dates = mergedDates;
       } else if (Array.isArray(data.dates)) {
         dates = data.dates.slice();
       }
 
-      if (typeof miniGame1Content !== "undefined") miniGame1Content = data.miniGame1Content || miniGame1Content;
-      if (typeof miniGame2Content !== "undefined") miniGame2Content = data.miniGame2Content || miniGame2Content;
+      miniGame1Content = data.miniGame1Content || miniGame1Content;
+      miniGame2Content = data.miniGame2Content || miniGame2Content;
 
-      if (data.mini1TeamA && typeof mini1TeamA !== "undefined") mini1TeamA = data.mini1TeamA.slice();
-      if (data.mini1TeamB && typeof mini1TeamB !== "undefined") mini1TeamB = data.mini1TeamB.slice();
-      if (data.mini1KeoMode && typeof mini1KeoMode !== "undefined") mini1KeoMode = data.mini1KeoMode;
-      if (data.mini1Payment && typeof mini1Payment !== "undefined") mini1Payment = Object.assign({}, data.mini1Payment);
+      if (data.mini1TeamA) mini1TeamA = data.mini1TeamA.slice();
+      if (data.mini1TeamB) mini1TeamB = data.mini1TeamB.slice();
+      if (data.mini1KeoMode) mini1KeoMode = data.mini1KeoMode;
+      if (data.mini1Payment) mini1Payment = Object.assign({}, data.mini1Payment);
 
-      if (data.mini1Sub1TeamA && typeof mini1Sub1TeamA !== "undefined") mini1Sub1TeamA = data.mini1Sub1TeamA.slice();
-      if (data.mini1Sub1TeamB && typeof mini1Sub1TeamB !== "undefined") mini1Sub1TeamB = data.mini1Sub1TeamB.slice();
-      if (data.mini1Sub1KeoMode && typeof mini1Sub1KeoMode !== "undefined") mini1Sub1KeoMode = data.mini1Sub1KeoMode;
-      if (data.mini1Sub1Payment && typeof mini1Sub1Payment !== "undefined") mini1Sub1Payment = Object.assign({}, data.mini1Sub1Payment);
+      if (data.mini1Sub1TeamA) mini1Sub1TeamA = data.mini1Sub1TeamA.slice();
+      if (data.mini1Sub1TeamB) mini1Sub1TeamB = data.mini1Sub1TeamB.slice();
+      if (data.mini1Sub1KeoMode) mini1Sub1KeoMode = data.mini1Sub1KeoMode;
+      if (data.mini1Sub1Payment) mini1Sub1Payment = Object.assign({}, data.mini1Sub1Payment);
 
-      if (Array.isArray(data.miniGame1Sub1Matches) && data.miniGame1Sub1Matches.length > 0 && typeof miniGame1Sub1Matches !== "undefined") {
+      if (Array.isArray(data.miniGame1Sub1Matches) && data.miniGame1Sub1Matches.length > 0) {
         miniGame1Sub1Matches = typeof cloneMiniMatches === "function"
           ? cloneMiniMatches(data.miniGame1Sub1Matches)
           : data.miniGame1Sub1Matches.slice();
@@ -231,12 +222,12 @@
         generateDynamicSub1Matches();
       }
 
-      if (data.mini1Sub2TeamA && typeof mini1Sub2TeamA !== "undefined") mini1Sub2TeamA = data.mini1Sub2TeamA.slice();
-      if (data.mini1Sub2TeamB && typeof mini1Sub2TeamB !== "undefined") mini1Sub2TeamB = data.mini1Sub2TeamB.slice();
-      if (data.mini1Sub2KeoMode && typeof mini1Sub2KeoMode !== "undefined") mini1Sub2KeoMode = data.mini1Sub2KeoMode;
-      if (data.mini1Sub2Payment && typeof mini1Sub2Payment !== "undefined") mini1Sub2Payment = Object.assign({}, data.mini1Sub2Payment);
+      if (data.mini1Sub2TeamA) mini1Sub2TeamA = data.mini1Sub2TeamA.slice();
+      if (data.mini1Sub2TeamB) mini1Sub2TeamB = data.mini1Sub2TeamB.slice();
+      if (data.mini1Sub2KeoMode) mini1Sub2KeoMode = data.mini1Sub2KeoMode;
+      if (data.mini1Sub2Payment) mini1Sub2Payment = Object.assign({}, data.mini1Sub2Payment);
 
-      if (Array.isArray(data.miniGame1Sub2Matches) && data.miniGame1Sub2Matches.length >= 17 && typeof miniGame1Sub2Matches !== "undefined") {
+      if (Array.isArray(data.miniGame1Sub2Matches) && data.miniGame1Sub2Matches.length >= 17) {
         miniGame1Sub2Matches = typeof cloneMiniMatches === "function"
           ? cloneMiniMatches(data.miniGame1Sub2Matches)
           : data.miniGame1Sub2Matches.slice();
@@ -244,13 +235,13 @@
         generateDynamicSub2Matches();
       }
 
-      if (Array.isArray(data.mini1Open1TeamA) && typeof mini1Open1TeamA !== "undefined") mini1Open1TeamA = data.mini1Open1TeamA.slice();
-      if (Array.isArray(data.mini1Open1TeamB) && typeof mini1Open1TeamB !== "undefined") mini1Open1TeamB = data.mini1Open1TeamB.slice();
-      if (data.mini1Open1KeoMode && typeof mini1Open1KeoMode !== "undefined") mini1Open1KeoMode = data.mini1Open1KeoMode;
-      if (data.mini1Open1Payment && typeof data.mini1Open1Payment === "object" && typeof mini1Open1Payment !== "undefined") {
+      if (Array.isArray(data.mini1Open1TeamA)) mini1Open1TeamA = data.mini1Open1TeamA.slice();
+      if (Array.isArray(data.mini1Open1TeamB)) mini1Open1TeamB = data.mini1Open1TeamB.slice();
+      if (data.mini1Open1KeoMode) mini1Open1KeoMode = data.mini1Open1KeoMode;
+      if (data.mini1Open1Payment && typeof data.mini1Open1Payment === "object") {
         mini1Open1Payment = Object.assign({}, data.mini1Open1Payment);
       }
-      if (Array.isArray(data.miniGame1Open1Matches) && data.miniGame1Open1Matches.length > 0 && typeof miniGame1Open1Matches !== "undefined") {
+      if (Array.isArray(data.miniGame1Open1Matches) && data.miniGame1Open1Matches.length > 0) {
         miniGame1Open1Matches = typeof cloneMiniMatches === "function"
           ? cloneMiniMatches(data.miniGame1Open1Matches)
           : data.miniGame1Open1Matches.slice();
@@ -263,58 +254,52 @@
 
       const shouldApplyOpen2 = opts.force || !isOpen2Dirty || remoteUpdatedAt > localUpdatedAt;
       if (shouldApplyOpen2) {
-        if (Array.isArray(data.mini1Open2RosterA) && data.mini1Open2RosterA.length === 9 && typeof window.applyExternalOpen2Roster === "function") {
-          window.applyExternalOpen2Roster("A", data.mini1Open2RosterA);
-        } else if (Array.isArray(data.mini1Open2TeamA) && typeof window.applyExternalOpen2Teams === "function") {
-          window.applyExternalOpen2Teams("A", data.mini1Open2TeamA);
+        if (Array.isArray(data.mini1Open2RosterA) && data.mini1Open2RosterA.length === 9 && typeof applyExternalOpen2Roster === "function") {
+          applyExternalOpen2Roster("A", data.mini1Open2RosterA);
+        } else if (Array.isArray(data.mini1Open2TeamA) && typeof applyExternalOpen2Teams === "function") {
+          applyExternalOpen2Teams("A", data.mini1Open2TeamA);
         }
 
-        if (Array.isArray(data.mini1Open2RosterB) && data.mini1Open2RosterB.length === 9 && typeof window.applyExternalOpen2Roster === "function") {
-          window.applyExternalOpen2Roster("B", data.mini1Open2RosterB);
-        } else if (Array.isArray(data.mini1Open2TeamB) && typeof window.applyExternalOpen2Teams === "function") {
-          window.applyExternalOpen2Teams("B", data.mini1Open2TeamB);
+        if (Array.isArray(data.mini1Open2RosterB) && data.mini1Open2RosterB.length === 9 && typeof applyExternalOpen2Roster === "function") {
+          applyExternalOpen2Roster("B", data.mini1Open2RosterB);
+        } else if (Array.isArray(data.mini1Open2TeamB) && typeof applyExternalOpen2Teams === "function") {
+          applyExternalOpen2Teams("B", data.mini1Open2TeamB);
         }
 
-        if (data.mini1Open2KeoMode) {
-          window.mini1Open2KeoMode = data.mini1Open2KeoMode;
-          if (typeof mini1Open2KeoMode !== "undefined") mini1Open2KeoMode = data.mini1Open2KeoMode;
-        }
+        if (data.mini1Open2KeoMode) mini1Open2KeoMode = data.mini1Open2KeoMode;
         if (data.mini1Open2Payment && typeof data.mini1Open2Payment === "object") {
-          window.mini1Open2Payment = Object.assign({}, data.mini1Open2Payment);
-          if (typeof mini1Open2Payment !== "undefined") mini1Open2Payment = Object.assign({}, data.mini1Open2Payment);
+          mini1Open2Payment = Object.assign({}, data.mini1Open2Payment);
         }
-        if (Array.isArray(data.miniGame1Open2Matches) && data.miniGame1Open2Matches.length >= 28 && typeof window.applyExternalOpen2Matches === "function") {
-          window.applyExternalOpen2Matches(data.miniGame1Open2Matches);
-        } else if (typeof window.restoreOpen2Local === "function") {
-          window.restoreOpen2Local();
+        if (Array.isArray(data.miniGame1Open2Matches) && data.miniGame1Open2Matches.length >= 28 && typeof applyExternalOpen2Matches === "function") {
+          applyExternalOpen2Matches(data.miniGame1Open2Matches);
+        } else if (typeof restoreOpen2Local === "function") {
+          restoreOpen2Local();
         }
         if (remoteUpdatedAt > 0) {
           window.__open2LastSavedAt = Math.max(window.__open2LastSavedAt || 0, remoteUpdatedAt);
         }
       }
 
-      if (Array.isArray(data.miniGame1Matches) && data.miniGame1Matches.length > 0 && typeof miniGame1Matches !== "undefined") {
+      if (Array.isArray(data.miniGame1Matches) && data.miniGame1Matches.length > 0) {
         miniGame1Matches = data.miniGame1Matches;
-      } else if (typeof DEFAULT_MINI1_DATA !== "undefined" && typeof miniGame1Matches !== "undefined") {
+      } else if (typeof DEFAULT_MINI1_DATA !== "undefined") {
         miniGame1Matches = DEFAULT_MINI1_DATA;
       }
 
-      if (data.mini2PairsA && typeof mini2PairsA !== "undefined") mini2PairsA = data.mini2PairsA;
-      if (data.mini2PairsB && typeof mini2PairsB !== "undefined") mini2PairsB = data.mini2PairsB;
-      if (data.mini2MatchesA && typeof mini2MatchesA !== "undefined") mini2MatchesA = data.mini2MatchesA;
-      if (data.mini2MatchesB && typeof mini2MatchesB !== "undefined") mini2MatchesB = data.mini2MatchesB;
-      if (typeof mergeKnockoutData === "function" && typeof mini2Knockout !== "undefined") {
+      if (data.mini2PairsA) mini2PairsA = data.mini2PairsA;
+      if (data.mini2PairsB) mini2PairsB = data.mini2PairsB;
+      if (data.mini2MatchesA) mini2MatchesA = data.mini2MatchesA;
+      if (data.mini2MatchesB) mini2MatchesB = data.mini2MatchesB;
+      if (typeof mergeKnockoutData === "function") {
         mini2Knockout = mergeKnockoutData(mini2Knockout, data.mini2Knockout || {});
       }
-      if (data.mini2Tour1Content && typeof mini2Tour1Content !== "undefined") mini2Tour1Content = data.mini2Tour1Content;
-      if (data.mini2Tour2Content && typeof mini2Tour2Content !== "undefined") mini2Tour2Content = data.mini2Tour2Content;
-      if (data.mini2KeoMode && typeof mini2KeoMode !== "undefined") mini2KeoMode = data.mini2KeoMode;
-      if (data.mini2Payment && typeof mini2Payment !== "undefined") mini2Payment = data.mini2Payment;
+      if (data.mini2Tour1Content) mini2Tour1Content = data.mini2Tour1Content;
+      if (data.mini2Tour2Content) mini2Tour2Content = data.mini2Tour2Content;
+      if (data.mini2KeoMode) mini2KeoMode = data.mini2KeoMode;
+      if (data.mini2Payment) mini2Payment = data.mini2Payment;
 
-      if (typeof generateMini2MatchesForGroup === "function") {
-        if (!mini2MatchesA || mini2MatchesA.length === 0) generateMini2MatchesForGroup("A");
-        if (!mini2MatchesB || mini2MatchesB.length === 0) generateMini2MatchesForGroup("B");
-      }
+      if (!mini2MatchesA || mini2MatchesA.length === 0) generateMini2MatchesForGroup("A");
+      if (!mini2MatchesB || mini2MatchesB.length === 0) generateMini2MatchesForGroup("B");
 
       try {
         const stored = Object.assign({}, data, { dates, matchesData, dateKeoMode, paymentStatus });
@@ -322,17 +307,16 @@
         localStorage.setItem(APP_LOCAL_KEY, JSON.stringify(stored));
       } catch (e) {}
 
-      const validDates = (typeof dates !== "undefined" && Array.isArray(dates)) ? dates : [];
       const validTabs = [
-        ...validDates,
+        ...dates,
         "tonghop", "players",
         "minigame1", "minigame1_sub1", "minigame1_sub2", "minigame1_open1", "minigame1_open2",
         "minigame2", "minigame2_tour1", "minigame2_tour2"
       ];
-      if (typeof currentTab !== "undefined" && (!currentTab || !validTabs.includes(currentTab))) {
+      if (!currentTab || !validTabs.includes(currentTab)) {
         currentTab = typeof getClosestOrCurrentDate === "function"
-          ? getClosestOrCurrentDate(validDates)
-          : (validDates[0] || "tonghop");
+          ? getClosestOrCurrentDate(dates)
+          : (dates[0] || "tonghop");
       }
 
       if (typeof ensureDatesMenuRendered === "function") {
@@ -371,50 +355,17 @@
       });
     }
 
-    function clearSnapshotWatchdog() {
-      if (snapshotWatchdogTimer) {
-        clearTimeout(snapshotWatchdogTimer);
-        snapshotWatchdogTimer = null;
-      }
-    }
-
-    function listenToFirestore(forceRestart = false) {
-      if (!docRef) {
-        setCloudStatus("cloud-status cloud-error", "⚠ Thiếu cấu hình Firestore (dùng bản máy)");
-        return;
-      }
-      if (unsubscribeFirestore && !forceRestart) {
-        return;
-      }
+    function listenToFirestore() {
       if (unsubscribeFirestore) {
-        try { unsubscribeFirestore(); } catch (e) {}
+        unsubscribeFirestore();
         unsubscribeFirestore = null;
       }
-
-      setCloudStatus("cloud-status cloud-syncing", "⏳ Đang kết nối Firestore...");
-      clearSnapshotWatchdog();
-      snapshotWatchdogTimer = setTimeout(() => {
-        if (!hasReceivedSnapshot) {
-          const isOnline = typeof navigator === "undefined" ? true : navigator.onLine;
-          setCloudStatus(
-            "cloud-status cloud-error",
-            isOnline ? "⚠ Kết nối Cloud chậm (đang thử lại...)" : "⚠ Ngoại tuyến (đã lưu máy)"
-          );
-          scheduleRetrySave();
-        }
-      }, SNAPSHOT_TIMEOUT_MS);
 
       unsubscribeFirestore = docRef.onSnapshot(
         { includeMetadataChanges: true },
         (doc) => {
-          hasReceivedSnapshot = true;
-          clearSnapshotWatchdog();
-
           if (!doc || !doc.exists) {
-            if (didBootstrapEmptyDoc) {
-              setCloudStatus("cloud-status cloud-online", "☁️ Tự Động Lưu (Firestore Online)");
-              return;
-            }
+            if (didBootstrapEmptyDoc) return;
             didBootstrapEmptyDoc = true;
             const localSnap = safeReadAppLocal();
             if (localSnap && Array.isArray(localSnap.dates) && localSnap.dates.length > 0) {
@@ -444,16 +395,14 @@
           setCloudStatus("cloud-status cloud-online", "☁️ Tự Động Lưu (Firestore Online)");
         },
         (error) => {
-          clearSnapshotWatchdog();
           console.error("Firestore snapshot error:", error);
           const isOnline = typeof navigator === "undefined" ? true : navigator.onLine;
-          const code = error && error.code ? ` (${error.code})` : "";
           setCloudStatus(
             "cloud-status cloud-error",
-            isOnline ? `⚠ Lỗi kết nối Cloud${code} - thử lại...` : "⚠ Mất mạng (đã lưu máy)"
+            isOnline ? "⚠ Lỗi kết nối Cloud (đang thử lại...)" : "⚠ Mất mạng (đã lưu máy)"
           );
           const localSnap = safeReadAppLocal();
-          if (localSnap && (typeof currentTab === "undefined" || !currentTab)) {
+          if (localSnap && !currentTab) {
             applyDataSnapshot(localSnap, { force: true, render: true });
           }
           scheduleRetrySave();
@@ -481,25 +430,23 @@
         ensureOpenMatches("open1");
         ensureOpenMatches("open2");
       }
-      if (typeof window.restoreOpen2Local === "function") {
-        window.restoreOpen2Local();
+      if (typeof restoreOpen2Local === "function") {
+        restoreOpen2Local();
       }
-      if (typeof generateMini2MatchesForGroup === "function") {
-        generateMini2MatchesForGroup("A");
-        generateMini2MatchesForGroup("B");
-      }
+      generateMini2MatchesForGroup("A");
+      generateMini2MatchesForGroup("B");
       currentTab = todayStr;
 
       if (typeof syncVdvsFromPlayers === "function") syncVdvsFromPlayers();
       if (typeof ensureDatesMenuRendered === "function") ensureDatesMenuRendered();
       if (typeof updateNavbarTitles === "function") updateNavbarTitles();
-      if (typeof renderCurrentTab === "function") renderCurrentTab();
+      renderCurrentTab();
       saveDataToFirestore();
     }
 
     function buildPayload() {
       if (typeof syncVdvsFromPlayers === "function") syncVdvsFromPlayers();
-      if (typeof mergeKnockoutData === "function" && typeof mini2Knockout !== "undefined") {
+      if (typeof mergeKnockoutData === "function") {
         mini2Knockout = mergeKnockoutData(mini2Knockout, {});
       }
 
@@ -508,67 +455,33 @@
       const open2RosterA = Array.isArray(window.mini1Open2RosterA) ? window.mini1Open2RosterA : [];
       const open2RosterB = Array.isArray(window.mini1Open2RosterB) ? window.mini1Open2RosterB : [];
       const open2Matches = typeof cloneMiniMatches === "function"
-        ? cloneMiniMatches(window.miniGame1Open2Matches || [])
-        : (window.miniGame1Open2Matches || []).slice();
+        ? cloneMiniMatches(miniGame1Open2Matches || [])
+        : (miniGame1Open2Matches || []).slice();
 
-      const teamA2 = open2RosterA.length ? open2RosterA.map(x => x.name) : (typeof mini1Open2TeamA !== "undefined" ? mini1Open2TeamA : []);
-      const teamB2 = open2RosterB.length ? open2RosterB.map(x => x.name) : (typeof mini1Open2TeamB !== "undefined" ? mini1Open2TeamB : []);
+      const teamA2 = open2RosterA.length ? open2RosterA.map(x => x.name) : mini1Open2TeamA;
+      const teamB2 = open2RosterB.length ? open2RosterB.map(x => x.name) : mini1Open2TeamB;
 
-      const safeDates = mergeDatesPreserveNonEmpty(
-        typeof dates !== "undefined" ? dates : [],
-        typeof matchesData !== "undefined" ? matchesData : {},
-        autoBackupMemory && autoBackupMemory.dates,
-        autoBackupMemory && autoBackupMemory.matchesData
-      );
+      const safeDates = mergeDatesPreserveNonEmpty(dates, matchesData, autoBackupMemory && autoBackupMemory.dates, autoBackupMemory && autoBackupMemory.matchesData);
 
       return sanitizeForFirestore({
         updatedAt: nowTs,
-        players: typeof players !== "undefined" ? players : [],
-        vdvs: typeof vdvs !== "undefined" ? vdvs : [],
+        players, vdvs,
         dates: safeDates,
-        matchesData: typeof matchesData !== "undefined" ? matchesData : {},
-        dateKeoMode: typeof dateKeoMode !== "undefined" ? dateKeoMode : {},
-        paymentStatus: typeof paymentStatus !== "undefined" ? paymentStatus : {},
-        miniGame1Content: typeof miniGame1Content !== "undefined" ? miniGame1Content : "",
-        miniGame2Content: typeof miniGame2Content !== "undefined" ? miniGame2Content : "",
-        titlesConfig: typeof titlesConfig !== "undefined" ? titlesConfig : {},
-        mini1TeamA: typeof mini1TeamA !== "undefined" ? mini1TeamA : [],
-        mini1TeamB: typeof mini1TeamB !== "undefined" ? mini1TeamB : [],
-        mini1KeoMode: typeof mini1KeoMode !== "undefined" ? mini1KeoMode : "default",
-        mini1Payment: typeof mini1Payment !== "undefined" ? mini1Payment : {},
-        mini1Sub1TeamA: typeof mini1Sub1TeamA !== "undefined" ? mini1Sub1TeamA : [],
-        mini1Sub1TeamB: typeof mini1Sub1TeamB !== "undefined" ? mini1Sub1TeamB : [],
-        mini1Sub1KeoMode: typeof mini1Sub1KeoMode !== "undefined" ? mini1Sub1KeoMode : "default",
-        mini1Sub1Payment: typeof mini1Sub1Payment !== "undefined" ? mini1Sub1Payment : {},
-        miniGame1Sub1Matches: typeof miniGame1Sub1Matches !== "undefined" ? miniGame1Sub1Matches : [],
-        mini1Sub2TeamA: typeof mini1Sub2TeamA !== "undefined" ? mini1Sub2TeamA : [],
-        mini1Sub2TeamB: typeof mini1Sub2TeamB !== "undefined" ? mini1Sub2TeamB : [],
-        mini1Sub2KeoMode: typeof mini1Sub2KeoMode !== "undefined" ? mini1Sub2KeoMode : "default",
-        mini1Sub2Payment: typeof mini1Sub2Payment !== "undefined" ? mini1Sub2Payment : {},
-        miniGame1Sub2Matches: typeof miniGame1Sub2Matches !== "undefined" ? miniGame1Sub2Matches : [],
-        mini1Open1TeamA: typeof mini1Open1TeamA !== "undefined" ? mini1Open1TeamA : [],
-        mini1Open1TeamB: typeof mini1Open1TeamB !== "undefined" ? mini1Open1TeamB : [],
-        mini1Open1KeoMode: typeof mini1Open1KeoMode !== "undefined" ? mini1Open1KeoMode : "default",
-        mini1Open1Payment: typeof mini1Open1Payment !== "undefined" ? mini1Open1Payment : {},
-        miniGame1Open1Matches: typeof miniGame1Open1Matches !== "undefined" ? miniGame1Open1Matches : [],
-        mini1Open2RosterA: open2RosterA,
-        mini1Open2RosterB: open2RosterB,
+        matchesData, dateKeoMode, paymentStatus,
+        miniGame1Content, miniGame2Content, titlesConfig,
+        mini1TeamA, mini1TeamB, mini1KeoMode, mini1Payment,
+        mini1Sub1TeamA, mini1Sub1TeamB, mini1Sub1KeoMode, mini1Sub1Payment, miniGame1Sub1Matches,
+        mini1Sub2TeamA, mini1Sub2TeamB, mini1Sub2KeoMode, mini1Sub2Payment, miniGame1Sub2Matches,
+        mini1Open1TeamA, mini1Open1TeamB, mini1Open1KeoMode, mini1Open1Payment, miniGame1Open1Matches,
+        mini1Open2RosterA, mini1Open2RosterB,
         mini1Open2TeamA: teamA2,
         mini1Open2TeamB: teamB2,
-        mini1Open2KeoMode: window.mini1Open2KeoMode || "default",
-        mini1Open2Payment: window.mini1Open2Payment || {},
+        mini1Open2KeoMode, mini1Open2Payment,
         miniGame1Open2Matches: open2Matches,
         mini1Open2UpdatedAt: open2UpdatedAt,
-        miniGame1Matches: typeof miniGame1Matches !== "undefined" ? miniGame1Matches : [],
-        mini2PairsA: typeof mini2PairsA !== "undefined" ? mini2PairsA : [],
-        mini2PairsB: typeof mini2PairsB !== "undefined" ? mini2PairsB : [],
-        mini2MatchesA: typeof mini2MatchesA !== "undefined" ? mini2MatchesA : [],
-        mini2MatchesB: typeof mini2MatchesB !== "undefined" ? mini2MatchesB : [],
-        mini2Knockout: typeof mini2Knockout !== "undefined" ? mini2Knockout : {},
-        mini2Tour1Content: typeof mini2Tour1Content !== "undefined" ? mini2Tour1Content : "",
-        mini2Tour2Content: typeof mini2Tour2Content !== "undefined" ? mini2Tour2Content : "",
-        mini2KeoMode: typeof mini2KeoMode !== "undefined" ? mini2KeoMode : "default",
-        mini2Payment: typeof mini2Payment !== "undefined" ? mini2Payment : {}
+        miniGame1Matches,
+        mini2PairsA, mini2PairsB, mini2MatchesA, mini2MatchesB, mini2Knockout,
+        mini2Tour1Content, mini2Tour2Content, mini2KeoMode, mini2Payment
       });
     }
 
@@ -578,7 +491,6 @@
       const delay = Math.min(1500 * Math.pow(2, retryAttempt - 1), MAX_RETRY_DELAY_MS);
       retryTimer = setTimeout(() => {
         retryTimer = null;
-        if (!hasReceivedSnapshot) listenToFirestore(true);
         flushCloudSave({ forceWrite: true });
       }, delay);
     }
@@ -602,8 +514,8 @@
           rosterB: payload.mini1Open2RosterB,
           teamA: payload.mini1Open2TeamA,
           teamB: payload.mini1Open2TeamB,
-          keoMode: payload.mini1Open2KeoMode,
-          payment: Object.assign({}, payload.mini1Open2Payment || {}),
+          keoMode: mini1Open2KeoMode,
+          payment: Object.assign({}, mini1Open2Payment || {}),
           matches: payload.miniGame1Open2Matches
         }));
         autoBackupMemory = JSON.parse(JSON.stringify(payload));
@@ -613,12 +525,6 @@
         try {
           syncChannel.postMessage({ type: "STATE_SYNC", payload });
         } catch (e) {}
-      }
-
-      if (!docRef) {
-        setCloudStatus("cloud-status cloud-error", "⚠ Thiếu Firestore (đã lưu máy)");
-        isSavingToCloud = false;
-        return;
       }
 
       if (!opts.forceWrite && fingerprint && fingerprint === lastSavedFingerprint) {
@@ -670,9 +576,6 @@
       }, SAVE_DEBOUNCE_MS);
     }
 
-    window.saveDataToFirestore = saveDataToFirestore;
-    window.flushCloudSave = flushCloudSave;
-    window.triggerSyncSave = saveDataToFirestore;
     window.autoBackupTick = function () {
       saveDataToFirestore();
     };
@@ -680,20 +583,17 @@
 
 /* ████████████████ MODULE CORE · LÕI HỆ THỐNG ████████████████ */
 /* ▼▼▼ KHỐI [CORE-INIT] · Khởi động: window.onload ▼▼▼ BẮT ĐẦU */
-    window.onload = async function () {
+    window.onload = async function() {
       try {
-        if (typeof loadComponents === "function") await loadComponents();
+        await loadComponents();
       } catch (err) {
         console.error(err);
-        setCloudStatus("cloud-status cloud-error", "⚠ Lỗi tải giao diện");
         return;
       }
-      if (typeof mountShell === "function") mountShell();
+      mountShell();
       setupBroadcastSync();
 
-      if (typeof closeAllDropdowns === "function") {
-        document.addEventListener("click", closeAllDropdowns);
-      }
+      document.addEventListener("click", closeAllDropdowns);
 
       const localSnap = safeReadAppLocal();
       if (localSnap) {
@@ -701,16 +601,16 @@
       }
 
       setTimeout(() => {
-        if ((typeof currentTab === "undefined" || !currentTab) && !autoBackupMemory) {
+        if (!currentTab && !autoBackupMemory) {
           initDefaultFirestore();
         }
       }, 3500);
 
-      listenToFirestore(false);
+      listenToFirestore();
 
       window.addEventListener("online", () => {
         setCloudStatus("cloud-status cloud-syncing", "☁️ Có mạng lại, đang đồng bộ...");
-        listenToFirestore(true);
+        listenToFirestore();
         flushCloudSave({ forceWrite: true });
       });
 
@@ -721,8 +621,8 @@
             saveDebounceTimer = null;
           }
           flushCloudSave();
-        } else if (!hasReceivedSnapshot) {
-          listenToFirestore(true);
+        } else {
+          listenToFirestore();
         }
       });
     };

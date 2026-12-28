@@ -12,116 +12,43 @@
       appId: "1:648591152243:web:3343caf2da821373070606"
     };
 
-    if (!firebase.apps.length) {
+    if (typeof firebase !== "undefined" && !firebase.apps.length) {
       firebase.initializeApp(firebaseConfig);
     }
 
-    const db = firebase.firestore();
-    db.settings({ experimentalAutoDetectLongPolling: true });
+    const db = (typeof firebase !== "undefined") ? firebase.firestore() : null;
+    if (db && typeof db.settings === "function") {
+      try {
+        db.settings({ experimentalAutoDetectLongPolling: true });
+      } catch (e) {}
+    }
 
-    const docRef = db.collection("clubs").doc("cmtd_main_data");
+    const docRef = db ? db.collection("clubs").doc("cmtd_main_data") : null;
 
     let autoBackupMemory = null;
     const OPEN2_LOCAL_KEY = "cmtd_mini1_open2_v3";
     const APP_LOCAL_KEY = "cmtd_main_state_v1";
-    const DELETED_DATES_KEY = "cmtd_deleted_dates_v1";
     const BROADCAST_CHANNEL_NAME = "cmtd_firestore_sync_v1";
     const OPEN2_DIRTY_WINDOW_MS = 2500;
     const SAVE_DEBOUNCE_MS = 600;
     const MAX_RETRY_DELAY_MS = 20000;
+    const SNAPSHOT_TIMEOUT_MS = 8000;
 
     window.__open2DirtyUntil = window.__open2DirtyUntil || 0;
     window.__open2LastSavedAt = window.__open2LastSavedAt || 0;
-    window.__cmtdDeletedDates = window.__cmtdDeletedDates || [];
 
     let saveDebounceTimer = null;
     let retryTimer = null;
+    let snapshotWatchdogTimer = null;
     let retryAttempt = 0;
     let isSavingToCloud = false;
     let hasPendingCloudSave = false;
     let lastSavedFingerprint = "";
     let unsubscribeFirestore = null;
+    let hasReceivedSnapshot = false;
     let pendingRemoteRender = false;
     let syncChannel = null;
     let didBootstrapEmptyDoc = false;
-    let pendingFirestoreDeletes = {};
-
-    function readDeletedDatesLocal() {
-      try {
-        const raw = localStorage.getItem(DELETED_DATES_KEY);
-        const arr = raw ? JSON.parse(raw) : [];
-        return Array.isArray(arr) ? arr.filter(d => typeof d === "string" && d.trim()) : [];
-      } catch (e) {
-        return [];
-      }
-    }
-
-    function writeDeletedDatesLocal(list) {
-      const clean = Array.from(new Set((list || []).filter(d => typeof d === "string" && d.trim())));
-      window.__cmtdDeletedDates = clean;
-      if (typeof deletedDates !== "undefined") {
-        deletedDates = clean.slice();
-      }
-      try {
-        localStorage.setItem(DELETED_DATES_KEY, JSON.stringify(clean));
-      } catch (e) {}
-      return clean;
-    }
-
-    function purgeDateFromState(dateStr) {
-      if (!dateStr) return;
-      if (typeof dates !== "undefined" && Array.isArray(dates)) {
-        dates = dates.filter(d => d !== dateStr);
-      }
-      if (typeof matchesData !== "undefined" && matchesData && typeof matchesData === "object") {
-        delete matchesData[dateStr];
-      }
-      if (typeof dateKeoMode !== "undefined" && dateKeoMode && typeof dateKeoMode === "object") {
-        delete dateKeoMode[dateStr];
-      }
-      if (typeof paymentStatus !== "undefined" && paymentStatus && typeof paymentStatus === "object") {
-        delete paymentStatus[dateStr];
-        Object.keys(paymentStatus).forEach(k => {
-          if (k.startsWith(`btc_yesno_${dateStr}_`)) delete paymentStatus[k];
-        });
-      }
-      if (autoBackupMemory && typeof autoBackupMemory === "object") {
-        if (Array.isArray(autoBackupMemory.dates)) {
-          autoBackupMemory.dates = autoBackupMemory.dates.filter(d => d !== dateStr);
-        }
-        if (autoBackupMemory.matchesData) delete autoBackupMemory.matchesData[dateStr];
-        if (autoBackupMemory.dateKeoMode) delete autoBackupMemory.dateKeoMode[dateStr];
-        if (autoBackupMemory.paymentStatus) {
-          delete autoBackupMemory.paymentStatus[dateStr];
-          Object.keys(autoBackupMemory.paymentStatus).forEach(k => {
-            if (k.startsWith(`btc_yesno_${dateStr}_`)) delete autoBackupMemory.paymentStatus[k];
-          });
-        }
-      }
-      const delField = firebase.firestore.FieldValue.delete();
-      pendingFirestoreDeletes[`matchesData.${dateStr}`] = delField;
-      pendingFirestoreDeletes[`dateKeoMode.${dateStr}`] = delField;
-      pendingFirestoreDeletes[`paymentStatus.${dateStr}`] = delField;
-    }
-
-    window.markDateDeleted = function (dateStr) {
-      if (!dateStr) return;
-      const next = writeDeletedDatesLocal([...readDeletedDatesLocal(), ...(window.__cmtdDeletedDates || []), dateStr]);
-      purgeDateFromState(dateStr);
-      if (typeof ensureDatesMenuRendered === "function") ensureDatesMenuRendered();
-      saveDataToFirestore();
-      return next;
-    };
-
-    window.clearDeletedDate = function (dateStr) {
-      if (!dateStr) return;
-      const current = [...readDeletedDatesLocal(), ...(window.__cmtdDeletedDates || [])];
-      const next = writeDeletedDatesLocal(current.filter(d => d !== dateStr));
-      delete pendingFirestoreDeletes[`matchesData.${dateStr}`];
-      delete pendingFirestoreDeletes[`dateKeoMode.${dateStr}`];
-      delete pendingFirestoreDeletes[`paymentStatus.${dateStr}`];
-      return next;
-    };
 
     window.markOpen2Dirty = function () {
       const now = Date.now();
@@ -137,6 +64,7 @@
         statusEl.innerHTML = text;
       }
     }
+    window.setCloudStatus = setCloudStatus;
 
     function sanitizeForFirestore(value, seen = new WeakSet()) {
       if (value === undefined) return null;
@@ -192,12 +120,13 @@
     function isUserTypingField() {
       const activeEl = document.activeElement;
       if (!activeEl) return false;
-      if (activeEl.dataset && activeEl.dataset.open2Score === "1") return true;
+      if (activeEl.dataset && (activeEl.dataset.open2Score === "1" || activeEl.dataset.open2Side)) return true;
       const tag = activeEl.tagName;
       return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || activeEl.isContentEditable;
     }
 
     function scheduleRenderWhenIdle() {
+      if (typeof renderCurrentTab !== "function") return;
       if (!isUserTypingField()) {
         pendingRemoteRender = false;
         renderCurrentTab();
@@ -214,28 +143,19 @@
       activeEl.addEventListener("blur", onBlur, { once: true });
     }
 
-    function mergeDatesPreserveNonEmpty(incomingDates, incomingMatches, currentDates, currentMatches, deletedSet) {
-      const del = deletedSet || new Set();
+    function mergeDatesPreserveNonEmpty(incomingDates, incomingMatches, currentDates, currentMatches) {
       const set = new Set();
+      const hasIncomingDates = Array.isArray(incomingDates) && incomingDates.length > 0;
+      const hasCurrentDates = Array.isArray(currentDates) && currentDates.length > 0;
 
-      const addValid = (list) => {
-        if (!Array.isArray(list)) return;
-        list.forEach(d => {
-          const key = typeof d === "string" ? d.trim() : "";
-          if (key && !del.has(key)) set.add(key);
-        });
-      };
+      if (hasIncomingDates) incomingDates.forEach(d => d && set.add(d));
+      if (hasCurrentDates) currentDates.forEach(d => d && set.add(d));
 
-      addValid(incomingDates);
-      addValid(currentDates);
-
-      [incomingMatches, currentMatches].forEach(src => {
+      const matchSources = [incomingMatches, currentMatches];
+      matchSources.forEach(src => {
         if (src && typeof src === "object") {
           Object.keys(src).forEach(k => {
-            const key = k ? k.trim() : "";
-            if (key && !del.has(key) && Array.isArray(src[k]) && src[k].length > 0) {
-              set.add(key);
-            }
+            if (k && Array.isArray(src[k]) && src[k].length > 0) set.add(k);
           });
         }
       });
@@ -250,13 +170,6 @@
     function applyDataSnapshot(data, opts = {}) {
       if (!data || typeof data !== "object") return;
 
-      const mergedDeleted = writeDeletedDatesLocal([
-        ...readDeletedDatesLocal(),
-        ...(Array.isArray(data.deletedDates) ? data.deletedDates : []),
-        ...(window.__cmtdDeletedDates || [])
-      ]);
-      const deletedSet = new Set(mergedDeleted);
-
       if (Array.isArray(data.players) && data.players.length > 0) {
         players = data.players;
       } else if (Array.isArray(data.vdvs) && data.vdvs.length > 0) {
@@ -264,52 +177,53 @@
       }
       if (typeof syncVdvsFromPlayers === "function") syncVdvsFromPlayers();
 
-      if (data.titlesConfig && typeof data.titlesConfig === "object") {
+      if (data.titlesConfig && typeof data.titlesConfig === "object" && typeof titlesConfig !== "undefined") {
         titlesConfig = Object.assign(titlesConfig, data.titlesConfig);
       }
       if (typeof updateNavbarTitles === "function") updateNavbarTitles();
 
       const prevMatches = (typeof matchesData === "object" && matchesData) ? matchesData : {};
       const incomingMatches = (data.matchesData && typeof data.matchesData === "object") ? data.matchesData : {};
-      const nextMatches = {};
-      Object.keys(prevMatches).forEach(k => { if (!deletedSet.has(k)) nextMatches[k] = prevMatches[k]; });
-      Object.keys(incomingMatches).forEach(k => { if (!deletedSet.has(k)) nextMatches[k] = incomingMatches[k]; });
-      matchesData = nextMatches;
+      if (Object.keys(incomingMatches).length > 0) {
+        matchesData = Object.assign({}, prevMatches, incomingMatches);
+      } else if (Object.keys(prevMatches).length === 0) {
+        matchesData = {};
+      }
 
       const prevKeo = (typeof dateKeoMode === "object" && dateKeoMode) ? dateKeoMode : {};
       const incomingKeo = (data.dateKeoMode && typeof data.dateKeoMode === "object") ? data.dateKeoMode : {};
-      const nextKeo = {};
-      Object.keys(prevKeo).forEach(k => { if (!deletedSet.has(k)) nextKeo[k] = prevKeo[k]; });
-      Object.keys(incomingKeo).forEach(k => { if (!deletedSet.has(k)) nextKeo[k] = incomingKeo[k]; });
-      dateKeoMode = nextKeo;
+      if (Object.keys(incomingKeo).length > 0) {
+        dateKeoMode = Object.assign({}, prevKeo, incomingKeo);
+      }
 
       const prevPay = (typeof paymentStatus === "object" && paymentStatus) ? paymentStatus : {};
       const incomingPay = (data.paymentStatus && typeof data.paymentStatus === "object") ? data.paymentStatus : {};
-      const nextPay = Object.assign({}, prevPay, incomingPay);
-      deletedSet.forEach(d => {
-        delete nextPay[d];
-        Object.keys(nextPay).forEach(k => {
-          if (k.startsWith(`btc_yesno_${d}_`)) delete nextPay[k];
-        });
-      });
-      paymentStatus = nextPay;
+      if (Object.keys(incomingPay).length > 0) {
+        paymentStatus = Object.assign({}, prevPay, incomingPay);
+      }
 
-      dates = mergeDatesPreserveNonEmpty(data.dates, matchesData, dates, matchesData, deletedSet);
+      const currentDatesRef = (typeof dates !== "undefined" && Array.isArray(dates)) ? dates : [];
+      const mergedDates = mergeDatesPreserveNonEmpty(data.dates, incomingMatches, currentDatesRef, matchesData);
+      if (mergedDates.length > 0) {
+        dates = mergedDates;
+      } else if (Array.isArray(data.dates)) {
+        dates = data.dates.slice();
+      }
 
-      miniGame1Content = data.miniGame1Content || miniGame1Content;
-      miniGame2Content = data.miniGame2Content || miniGame2Content;
+      if (typeof miniGame1Content !== "undefined") miniGame1Content = data.miniGame1Content || miniGame1Content;
+      if (typeof miniGame2Content !== "undefined") miniGame2Content = data.miniGame2Content || miniGame2Content;
 
-      if (data.mini1TeamA) mini1TeamA = data.mini1TeamA.slice();
-      if (data.mini1TeamB) mini1TeamB = data.mini1TeamB.slice();
-      if (data.mini1KeoMode) mini1KeoMode = data.mini1KeoMode;
-      if (data.mini1Payment) mini1Payment = Object.assign({}, data.mini1Payment);
+      if (data.mini1TeamA && typeof mini1TeamA !== "undefined") mini1TeamA = data.mini1TeamA.slice();
+      if (data.mini1TeamB && typeof mini1TeamB !== "undefined") mini1TeamB = data.mini1TeamB.slice();
+      if (data.mini1KeoMode && typeof mini1KeoMode !== "undefined") mini1KeoMode = data.mini1KeoMode;
+      if (data.mini1Payment && typeof mini1Payment !== "undefined") mini1Payment = Object.assign({}, data.mini1Payment);
 
-      if (data.mini1Sub1TeamA) mini1Sub1TeamA = data.mini1Sub1TeamA.slice();
-      if (data.mini1Sub1TeamB) mini1Sub1TeamB = data.mini1Sub1TeamB.slice();
-      if (data.mini1Sub1KeoMode) mini1Sub1KeoMode = data.mini1Sub1KeoMode;
-      if (data.mini1Sub1Payment) mini1Sub1Payment = Object.assign({}, data.mini1Sub1Payment);
+      if (data.mini1Sub1TeamA && typeof mini1Sub1TeamA !== "undefined") mini1Sub1TeamA = data.mini1Sub1TeamA.slice();
+      if (data.mini1Sub1TeamB && typeof mini1Sub1TeamB !== "undefined") mini1Sub1TeamB = data.mini1Sub1TeamB.slice();
+      if (data.mini1Sub1KeoMode && typeof mini1Sub1KeoMode !== "undefined") mini1Sub1KeoMode = data.mini1Sub1KeoMode;
+      if (data.mini1Sub1Payment && typeof mini1Sub1Payment !== "undefined") mini1Sub1Payment = Object.assign({}, data.mini1Sub1Payment);
 
-      if (Array.isArray(data.miniGame1Sub1Matches) && data.miniGame1Sub1Matches.length > 0) {
+      if (Array.isArray(data.miniGame1Sub1Matches) && data.miniGame1Sub1Matches.length > 0 && typeof miniGame1Sub1Matches !== "undefined") {
         miniGame1Sub1Matches = typeof cloneMiniMatches === "function"
           ? cloneMiniMatches(data.miniGame1Sub1Matches)
           : data.miniGame1Sub1Matches.slice();
@@ -317,12 +231,12 @@
         generateDynamicSub1Matches();
       }
 
-      if (data.mini1Sub2TeamA) mini1Sub2TeamA = data.mini1Sub2TeamA.slice();
-      if (data.mini1Sub2TeamB) mini1Sub2TeamB = data.mini1Sub2TeamB.slice();
-      if (data.mini1Sub2KeoMode) mini1Sub2KeoMode = data.mini1Sub2KeoMode;
-      if (data.mini1Sub2Payment) mini1Sub2Payment = Object.assign({}, data.mini1Sub2Payment);
+      if (data.mini1Sub2TeamA && typeof mini1Sub2TeamA !== "undefined") mini1Sub2TeamA = data.mini1Sub2TeamA.slice();
+      if (data.mini1Sub2TeamB && typeof mini1Sub2TeamB !== "undefined") mini1Sub2TeamB = data.mini1Sub2TeamB.slice();
+      if (data.mini1Sub2KeoMode && typeof mini1Sub2KeoMode !== "undefined") mini1Sub2KeoMode = data.mini1Sub2KeoMode;
+      if (data.mini1Sub2Payment && typeof mini1Sub2Payment !== "undefined") mini1Sub2Payment = Object.assign({}, data.mini1Sub2Payment);
 
-      if (Array.isArray(data.miniGame1Sub2Matches) && data.miniGame1Sub2Matches.length >= 17) {
+      if (Array.isArray(data.miniGame1Sub2Matches) && data.miniGame1Sub2Matches.length >= 17 && typeof miniGame1Sub2Matches !== "undefined") {
         miniGame1Sub2Matches = typeof cloneMiniMatches === "function"
           ? cloneMiniMatches(data.miniGame1Sub2Matches)
           : data.miniGame1Sub2Matches.slice();
@@ -330,13 +244,13 @@
         generateDynamicSub2Matches();
       }
 
-      if (Array.isArray(data.mini1Open1TeamA)) mini1Open1TeamA = data.mini1Open1TeamA.slice();
-      if (Array.isArray(data.mini1Open1TeamB)) mini1Open1TeamB = data.mini1Open1TeamB.slice();
-      if (data.mini1Open1KeoMode) mini1Open1KeoMode = data.mini1Open1KeoMode;
-      if (data.mini1Open1Payment && typeof data.mini1Open1Payment === "object") {
+      if (Array.isArray(data.mini1Open1TeamA) && typeof mini1Open1TeamA !== "undefined") mini1Open1TeamA = data.mini1Open1TeamA.slice();
+      if (Array.isArray(data.mini1Open1TeamB) && typeof mini1Open1TeamB !== "undefined") mini1Open1TeamB = data.mini1Open1TeamB.slice();
+      if (data.mini1Open1KeoMode && typeof mini1Open1KeoMode !== "undefined") mini1Open1KeoMode = data.mini1Open1KeoMode;
+      if (data.mini1Open1Payment && typeof data.mini1Open1Payment === "object" && typeof mini1Open1Payment !== "undefined") {
         mini1Open1Payment = Object.assign({}, data.mini1Open1Payment);
       }
-      if (Array.isArray(data.miniGame1Open1Matches) && data.miniGame1Open1Matches.length > 0) {
+      if (Array.isArray(data.miniGame1Open1Matches) && data.miniGame1Open1Matches.length > 0 && typeof miniGame1Open1Matches !== "undefined") {
         miniGame1Open1Matches = typeof cloneMiniMatches === "function"
           ? cloneMiniMatches(data.miniGame1Open1Matches)
           : data.miniGame1Open1Matches.slice();
@@ -349,71 +263,76 @@
 
       const shouldApplyOpen2 = opts.force || !isOpen2Dirty || remoteUpdatedAt > localUpdatedAt;
       if (shouldApplyOpen2) {
-        if (Array.isArray(data.mini1Open2RosterA) && data.mini1Open2RosterA.length === 9 && typeof applyExternalOpen2Roster === "function") {
-          applyExternalOpen2Roster("A", data.mini1Open2RosterA);
-        } else if (Array.isArray(data.mini1Open2TeamA) && typeof applyExternalOpen2Teams === "function") {
-          applyExternalOpen2Teams("A", data.mini1Open2TeamA);
+        if (Array.isArray(data.mini1Open2RosterA) && data.mini1Open2RosterA.length === 9 && typeof window.applyExternalOpen2Roster === "function") {
+          window.applyExternalOpen2Roster("A", data.mini1Open2RosterA);
+        } else if (Array.isArray(data.mini1Open2TeamA) && typeof window.applyExternalOpen2Teams === "function") {
+          window.applyExternalOpen2Teams("A", data.mini1Open2TeamA);
         }
 
-        if (Array.isArray(data.mini1Open2RosterB) && data.mini1Open2RosterB.length === 9 && typeof applyExternalOpen2Roster === "function") {
-          applyExternalOpen2Roster("B", data.mini1Open2RosterB);
-        } else if (Array.isArray(data.mini1Open2TeamB) && typeof applyExternalOpen2Teams === "function") {
-          applyExternalOpen2Teams("B", data.mini1Open2TeamB);
+        if (Array.isArray(data.mini1Open2RosterB) && data.mini1Open2RosterB.length === 9 && typeof window.applyExternalOpen2Roster === "function") {
+          window.applyExternalOpen2Roster("B", data.mini1Open2RosterB);
+        } else if (Array.isArray(data.mini1Open2TeamB) && typeof window.applyExternalOpen2Teams === "function") {
+          window.applyExternalOpen2Teams("B", data.mini1Open2TeamB);
         }
 
-        if (data.mini1Open2KeoMode) mini1Open2KeoMode = data.mini1Open2KeoMode;
+        if (data.mini1Open2KeoMode) {
+          window.mini1Open2KeoMode = data.mini1Open2KeoMode;
+          if (typeof mini1Open2KeoMode !== "undefined") mini1Open2KeoMode = data.mini1Open2KeoMode;
+        }
         if (data.mini1Open2Payment && typeof data.mini1Open2Payment === "object") {
-          mini1Open2Payment = Object.assign({}, data.mini1Open2Payment);
+          window.mini1Open2Payment = Object.assign({}, data.mini1Open2Payment);
+          if (typeof mini1Open2Payment !== "undefined") mini1Open2Payment = Object.assign({}, data.mini1Open2Payment);
         }
-        if (Array.isArray(data.miniGame1Open2Matches) && data.miniGame1Open2Matches.length >= 28 && typeof applyExternalOpen2Matches === "function") {
-          applyExternalOpen2Matches(data.miniGame1Open2Matches);
-        } else if (typeof restoreOpen2Local === "function") {
-          restoreOpen2Local();
+        if (Array.isArray(data.miniGame1Open2Matches) && data.miniGame1Open2Matches.length >= 28 && typeof window.applyExternalOpen2Matches === "function") {
+          window.applyExternalOpen2Matches(data.miniGame1Open2Matches);
+        } else if (typeof window.restoreOpen2Local === "function") {
+          window.restoreOpen2Local();
         }
         if (remoteUpdatedAt > 0) {
           window.__open2LastSavedAt = Math.max(window.__open2LastSavedAt || 0, remoteUpdatedAt);
         }
       }
 
-      if (Array.isArray(data.miniGame1Matches) && data.miniGame1Matches.length > 0) {
+      if (Array.isArray(data.miniGame1Matches) && data.miniGame1Matches.length > 0 && typeof miniGame1Matches !== "undefined") {
         miniGame1Matches = data.miniGame1Matches;
-      } else if (typeof DEFAULT_MINI1_DATA !== "undefined") {
+      } else if (typeof DEFAULT_MINI1_DATA !== "undefined" && typeof miniGame1Matches !== "undefined") {
         miniGame1Matches = DEFAULT_MINI1_DATA;
       }
 
-      if (data.mini2PairsA) mini2PairsA = data.mini2PairsA;
-      if (data.mini2PairsB) mini2PairsB = data.mini2PairsB;
-      if (data.mini2MatchesA) mini2MatchesA = data.mini2MatchesA;
-      if (data.mini2MatchesB) mini2MatchesB = data.mini2MatchesB;
-      if (typeof mergeKnockoutData === "function") {
+      if (data.mini2PairsA && typeof mini2PairsA !== "undefined") mini2PairsA = data.mini2PairsA;
+      if (data.mini2PairsB && typeof mini2PairsB !== "undefined") mini2PairsB = data.mini2PairsB;
+      if (data.mini2MatchesA && typeof mini2MatchesA !== "undefined") mini2MatchesA = data.mini2MatchesA;
+      if (data.mini2MatchesB && typeof mini2MatchesB !== "undefined") mini2MatchesB = data.mini2MatchesB;
+      if (typeof mergeKnockoutData === "function" && typeof mini2Knockout !== "undefined") {
         mini2Knockout = mergeKnockoutData(mini2Knockout, data.mini2Knockout || {});
       }
-      if (data.mini2Tour1Content) mini2Tour1Content = data.mini2Tour1Content;
-      if (data.mini2Tour2Content) mini2Tour2Content = data.mini2Tour2Content;
-      if (data.mini2KeoMode) mini2KeoMode = data.mini2KeoMode;
-      if (data.mini2Payment) mini2Payment = data.mini2Payment;
+      if (data.mini2Tour1Content && typeof mini2Tour1Content !== "undefined") mini2Tour1Content = data.mini2Tour1Content;
+      if (data.mini2Tour2Content && typeof mini2Tour2Content !== "undefined") mini2Tour2Content = data.mini2Tour2Content;
+      if (data.mini2KeoMode && typeof mini2KeoMode !== "undefined") mini2KeoMode = data.mini2KeoMode;
+      if (data.mini2Payment && typeof mini2Payment !== "undefined") mini2Payment = data.mini2Payment;
 
-      if (!mini2MatchesA || mini2MatchesA.length === 0) generateMini2MatchesForGroup("A");
-      if (!mini2MatchesB || mini2MatchesB.length === 0) generateMini2MatchesForGroup("B");
+      if (typeof generateMini2MatchesForGroup === "function") {
+        if (!mini2MatchesA || mini2MatchesA.length === 0) generateMini2MatchesForGroup("A");
+        if (!mini2MatchesB || mini2MatchesB.length === 0) generateMini2MatchesForGroup("B");
+      }
 
       try {
-        const stored = Object.assign({}, data, {
-          dates, matchesData, dateKeoMode, paymentStatus, deletedDates: mergedDeleted
-        });
+        const stored = Object.assign({}, data, { dates, matchesData, dateKeoMode, paymentStatus });
         autoBackupMemory = JSON.parse(JSON.stringify(stored));
         localStorage.setItem(APP_LOCAL_KEY, JSON.stringify(stored));
       } catch (e) {}
 
+      const validDates = (typeof dates !== "undefined" && Array.isArray(dates)) ? dates : [];
       const validTabs = [
-        ...dates,
+        ...validDates,
         "tonghop", "players",
         "minigame1", "minigame1_sub1", "minigame1_sub2", "minigame1_open1", "minigame1_open2",
         "minigame2", "minigame2_tour1", "minigame2_tour2"
       ];
-      if (!currentTab || !validTabs.includes(currentTab)) {
+      if (typeof currentTab !== "undefined" && (!currentTab || !validTabs.includes(currentTab))) {
         currentTab = typeof getClosestOrCurrentDate === "function"
-          ? getClosestOrCurrentDate(dates)
-          : (dates[0] || "tonghop");
+          ? getClosestOrCurrentDate(validDates)
+          : (validDates[0] || "tonghop");
       }
 
       if (typeof ensureDatesMenuRendered === "function") {
@@ -452,17 +371,50 @@
       });
     }
 
-    function listenToFirestore() {
+    function clearSnapshotWatchdog() {
+      if (snapshotWatchdogTimer) {
+        clearTimeout(snapshotWatchdogTimer);
+        snapshotWatchdogTimer = null;
+      }
+    }
+
+    function listenToFirestore(forceRestart = false) {
+      if (!docRef) {
+        setCloudStatus("cloud-status cloud-error", "⚠ Thiếu cấu hình Firestore (dùng bản máy)");
+        return;
+      }
+      if (unsubscribeFirestore && !forceRestart) {
+        return;
+      }
       if (unsubscribeFirestore) {
-        unsubscribeFirestore();
+        try { unsubscribeFirestore(); } catch (e) {}
         unsubscribeFirestore = null;
       }
+
+      setCloudStatus("cloud-status cloud-syncing", "⏳ Đang kết nối Firestore...");
+      clearSnapshotWatchdog();
+      snapshotWatchdogTimer = setTimeout(() => {
+        if (!hasReceivedSnapshot) {
+          const isOnline = typeof navigator === "undefined" ? true : navigator.onLine;
+          setCloudStatus(
+            "cloud-status cloud-error",
+            isOnline ? "⚠ Kết nối Cloud chậm (đang thử lại...)" : "⚠ Ngoại tuyến (đã lưu máy)"
+          );
+          scheduleRetrySave();
+        }
+      }, SNAPSHOT_TIMEOUT_MS);
 
       unsubscribeFirestore = docRef.onSnapshot(
         { includeMetadataChanges: true },
         (doc) => {
+          hasReceivedSnapshot = true;
+          clearSnapshotWatchdog();
+
           if (!doc || !doc.exists) {
-            if (didBootstrapEmptyDoc) return;
+            if (didBootstrapEmptyDoc) {
+              setCloudStatus("cloud-status cloud-online", "☁️ Tự Động Lưu (Firestore Online)");
+              return;
+            }
             didBootstrapEmptyDoc = true;
             const localSnap = safeReadAppLocal();
             if (localSnap && Array.isArray(localSnap.dates) && localSnap.dates.length > 0) {
@@ -492,14 +444,16 @@
           setCloudStatus("cloud-status cloud-online", "☁️ Tự Động Lưu (Firestore Online)");
         },
         (error) => {
+          clearSnapshotWatchdog();
           console.error("Firestore snapshot error:", error);
           const isOnline = typeof navigator === "undefined" ? true : navigator.onLine;
+          const code = error && error.code ? ` (${error.code})` : "";
           setCloudStatus(
             "cloud-status cloud-error",
-            isOnline ? "⚠ Lỗi kết nối Cloud (đang thử lại...)" : "⚠ Mất mạng (đã lưu máy)"
+            isOnline ? `⚠ Lỗi kết nối Cloud${code} - thử lại...` : "⚠ Mất mạng (đã lưu máy)"
           );
           const localSnap = safeReadAppLocal();
-          if (localSnap && !currentTab) {
+          if (localSnap && (typeof currentTab === "undefined" || !currentTab)) {
             applyDataSnapshot(localSnap, { force: true, render: true });
           }
           scheduleRetrySave();
@@ -510,15 +464,12 @@
     function initDefaultFirestore() {
       const nowObj = new Date();
       const todayStr = `${nowObj.getDate()}/${nowObj.getMonth() + 1}/${nowObj.getFullYear().toString().substr(-2)}`;
-      const deletedSet = new Set(readDeletedDatesLocal());
-      dates = deletedSet.has(todayStr) ? [] : [todayStr];
+      dates = [todayStr];
       matchesData = {};
-      if (!deletedSet.has(todayStr)) {
-        matchesData[todayStr] = [
-          { id: 1, keoType: "normal", c1_p1: "Trí Đỏ", c1_p2: "Long Diễn", c2_p1: "Tuấn La", c2_p2: "Thành Sóc", score1: "11", score2: "9", customWin: 5, customLose: -15 }
-        ];
-        dateKeoMode[todayStr] = "default";
-      }
+      matchesData[todayStr] = [
+        { id: 1, keoType: "normal", c1_p1: "Trí Đỏ", c1_p2: "Long Diễn", c2_p1: "Tuấn La", c2_p2: "Thành Sóc", score1: "11", score2: "9", customWin: 5, customLose: -15 }
+      ];
+      dateKeoMode[todayStr] = "default";
       if (typeof createDefaultKnockout === "function") {
         mini2Knockout = createDefaultKnockout();
       }
@@ -530,89 +481,94 @@
         ensureOpenMatches("open1");
         ensureOpenMatches("open2");
       }
-      if (typeof restoreOpen2Local === "function") {
-        restoreOpen2Local();
+      if (typeof window.restoreOpen2Local === "function") {
+        window.restoreOpen2Local();
       }
-      generateMini2MatchesForGroup("A");
-      generateMini2MatchesForGroup("B");
-      currentTab = dates[0] || "tonghop";
+      if (typeof generateMini2MatchesForGroup === "function") {
+        generateMini2MatchesForGroup("A");
+        generateMini2MatchesForGroup("B");
+      }
+      currentTab = todayStr;
 
       if (typeof syncVdvsFromPlayers === "function") syncVdvsFromPlayers();
       if (typeof ensureDatesMenuRendered === "function") ensureDatesMenuRendered();
       if (typeof updateNavbarTitles === "function") updateNavbarTitles();
-      renderCurrentTab();
+      if (typeof renderCurrentTab === "function") renderCurrentTab();
       saveDataToFirestore();
     }
 
     function buildPayload() {
       if (typeof syncVdvsFromPlayers === "function") syncVdvsFromPlayers();
-      if (typeof mergeKnockoutData === "function") {
+      if (typeof mergeKnockoutData === "function" && typeof mini2Knockout !== "undefined") {
         mini2Knockout = mergeKnockoutData(mini2Knockout, {});
       }
-
-      const deletedList = writeDeletedDatesLocal([
-        ...readDeletedDatesLocal(),
-        ...(window.__cmtdDeletedDates || [])
-      ]);
-      const deletedSet = new Set(deletedList);
 
       const nowTs = Date.now();
       const open2UpdatedAt = Math.max(nowTs, Number(window.__open2LastSavedAt || 0));
       const open2RosterA = Array.isArray(window.mini1Open2RosterA) ? window.mini1Open2RosterA : [];
       const open2RosterB = Array.isArray(window.mini1Open2RosterB) ? window.mini1Open2RosterB : [];
       const open2Matches = typeof cloneMiniMatches === "function"
-        ? cloneMiniMatches(miniGame1Open2Matches || [])
-        : (miniGame1Open2Matches || []).slice();
+        ? cloneMiniMatches(window.miniGame1Open2Matches || [])
+        : (window.miniGame1Open2Matches || []).slice();
 
-      const teamA2 = open2RosterA.length ? open2RosterA.map(x => x.name) : mini1Open2TeamA;
-      const teamB2 = open2RosterB.length ? open2RosterB.map(x => x.name) : mini1Open2TeamB;
+      const teamA2 = open2RosterA.length ? open2RosterA.map(x => x.name) : (typeof mini1Open2TeamA !== "undefined" ? mini1Open2TeamA : []);
+      const teamB2 = open2RosterB.length ? open2RosterB.map(x => x.name) : (typeof mini1Open2TeamB !== "undefined" ? mini1Open2TeamB : []);
 
       const safeDates = mergeDatesPreserveNonEmpty(
-        dates,
-        matchesData,
+        typeof dates !== "undefined" ? dates : [],
+        typeof matchesData !== "undefined" ? matchesData : {},
         autoBackupMemory && autoBackupMemory.dates,
-        autoBackupMemory && autoBackupMemory.matchesData,
-        deletedSet
+        autoBackupMemory && autoBackupMemory.matchesData
       );
-
-      const safeMatches = {};
-      if (matchesData && typeof matchesData === "object") {
-        Object.keys(matchesData).forEach(k => { if (!deletedSet.has(k)) safeMatches[k] = matchesData[k]; });
-      }
-      const safeKeo = {};
-      if (dateKeoMode && typeof dateKeoMode === "object") {
-        Object.keys(dateKeoMode).forEach(k => { if (!deletedSet.has(k)) safeKeo[k] = dateKeoMode[k]; });
-      }
-      const safePay = Object.assign({}, paymentStatus || {});
-      deletedSet.forEach(d => {
-        delete safePay[d];
-        Object.keys(safePay).forEach(k => {
-          if (k.startsWith(`btc_yesno_${d}_`)) delete safePay[k];
-        });
-      });
 
       return sanitizeForFirestore({
         updatedAt: nowTs,
-        deletedDates: deletedList,
-        players, vdvs,
+        players: typeof players !== "undefined" ? players : [],
+        vdvs: typeof vdvs !== "undefined" ? vdvs : [],
         dates: safeDates,
-        matchesData: safeMatches,
-        dateKeoMode: safeKeo,
-        paymentStatus: safePay,
-        miniGame1Content, miniGame2Content, titlesConfig,
-        mini1TeamA, mini1TeamB, mini1KeoMode, mini1Payment,
-        mini1Sub1TeamA, mini1Sub1TeamB, mini1Sub1KeoMode, mini1Sub1Payment, miniGame1Sub1Matches,
-        mini1Sub2TeamA, mini1Sub2TeamB, mini1Sub2KeoMode, mini1Sub2Payment, miniGame1Sub2Matches,
-        mini1Open1TeamA, mini1Open1TeamB, mini1Open1KeoMode, mini1Open1Payment, miniGame1Open1Matches,
-        mini1Open2RosterA, mini1Open2RosterB,
+        matchesData: typeof matchesData !== "undefined" ? matchesData : {},
+        dateKeoMode: typeof dateKeoMode !== "undefined" ? dateKeoMode : {},
+        paymentStatus: typeof paymentStatus !== "undefined" ? paymentStatus : {},
+        miniGame1Content: typeof miniGame1Content !== "undefined" ? miniGame1Content : "",
+        miniGame2Content: typeof miniGame2Content !== "undefined" ? miniGame2Content : "",
+        titlesConfig: typeof titlesConfig !== "undefined" ? titlesConfig : {},
+        mini1TeamA: typeof mini1TeamA !== "undefined" ? mini1TeamA : [],
+        mini1TeamB: typeof mini1TeamB !== "undefined" ? mini1TeamB : [],
+        mini1KeoMode: typeof mini1KeoMode !== "undefined" ? mini1KeoMode : "default",
+        mini1Payment: typeof mini1Payment !== "undefined" ? mini1Payment : {},
+        mini1Sub1TeamA: typeof mini1Sub1TeamA !== "undefined" ? mini1Sub1TeamA : [],
+        mini1Sub1TeamB: typeof mini1Sub1TeamB !== "undefined" ? mini1Sub1TeamB : [],
+        mini1Sub1KeoMode: typeof mini1Sub1KeoMode !== "undefined" ? mini1Sub1KeoMode : "default",
+        mini1Sub1Payment: typeof mini1Sub1Payment !== "undefined" ? mini1Sub1Payment : {},
+        miniGame1Sub1Matches: typeof miniGame1Sub1Matches !== "undefined" ? miniGame1Sub1Matches : [],
+        mini1Sub2TeamA: typeof mini1Sub2TeamA !== "undefined" ? mini1Sub2TeamA : [],
+        mini1Sub2TeamB: typeof mini1Sub2TeamB !== "undefined" ? mini1Sub2TeamB : [],
+        mini1Sub2KeoMode: typeof mini1Sub2KeoMode !== "undefined" ? mini1Sub2KeoMode : "default",
+        mini1Sub2Payment: typeof mini1Sub2Payment !== "undefined" ? mini1Sub2Payment : {},
+        miniGame1Sub2Matches: typeof miniGame1Sub2Matches !== "undefined" ? miniGame1Sub2Matches : [],
+        mini1Open1TeamA: typeof mini1Open1TeamA !== "undefined" ? mini1Open1TeamA : [],
+        mini1Open1TeamB: typeof mini1Open1TeamB !== "undefined" ? mini1Open1TeamB : [],
+        mini1Open1KeoMode: typeof mini1Open1KeoMode !== "undefined" ? mini1Open1KeoMode : "default",
+        mini1Open1Payment: typeof mini1Open1Payment !== "undefined" ? mini1Open1Payment : {},
+        miniGame1Open1Matches: typeof miniGame1Open1Matches !== "undefined" ? miniGame1Open1Matches : [],
+        mini1Open2RosterA: open2RosterA,
+        mini1Open2RosterB: open2RosterB,
         mini1Open2TeamA: teamA2,
         mini1Open2TeamB: teamB2,
-        mini1Open2KeoMode, mini1Open2Payment,
+        mini1Open2KeoMode: window.mini1Open2KeoMode || "default",
+        mini1Open2Payment: window.mini1Open2Payment || {},
         miniGame1Open2Matches: open2Matches,
         mini1Open2UpdatedAt: open2UpdatedAt,
-        miniGame1Matches,
-        mini2PairsA, mini2PairsB, mini2MatchesA, mini2MatchesB, mini2Knockout,
-        mini2Tour1Content, mini2Tour2Content, mini2KeoMode, mini2Payment
+        miniGame1Matches: typeof miniGame1Matches !== "undefined" ? miniGame1Matches : [],
+        mini2PairsA: typeof mini2PairsA !== "undefined" ? mini2PairsA : [],
+        mini2PairsB: typeof mini2PairsB !== "undefined" ? mini2PairsB : [],
+        mini2MatchesA: typeof mini2MatchesA !== "undefined" ? mini2MatchesA : [],
+        mini2MatchesB: typeof mini2MatchesB !== "undefined" ? mini2MatchesB : [],
+        mini2Knockout: typeof mini2Knockout !== "undefined" ? mini2Knockout : {},
+        mini2Tour1Content: typeof mini2Tour1Content !== "undefined" ? mini2Tour1Content : "",
+        mini2Tour2Content: typeof mini2Tour2Content !== "undefined" ? mini2Tour2Content : "",
+        mini2KeoMode: typeof mini2KeoMode !== "undefined" ? mini2KeoMode : "default",
+        mini2Payment: typeof mini2Payment !== "undefined" ? mini2Payment : {}
       });
     }
 
@@ -622,6 +578,7 @@
       const delay = Math.min(1500 * Math.pow(2, retryAttempt - 1), MAX_RETRY_DELAY_MS);
       retryTimer = setTimeout(() => {
         retryTimer = null;
+        if (!hasReceivedSnapshot) listenToFirestore(true);
         flushCloudSave({ forceWrite: true });
       }, delay);
     }
@@ -645,8 +602,8 @@
           rosterB: payload.mini1Open2RosterB,
           teamA: payload.mini1Open2TeamA,
           teamB: payload.mini1Open2TeamB,
-          keoMode: mini1Open2KeoMode,
-          payment: Object.assign({}, mini1Open2Payment || {}),
+          keoMode: payload.mini1Open2KeoMode,
+          payment: Object.assign({}, payload.mini1Open2Payment || {}),
           matches: payload.miniGame1Open2Matches
         }));
         autoBackupMemory = JSON.parse(JSON.stringify(payload));
@@ -658,7 +615,13 @@
         } catch (e) {}
       }
 
-      if (!opts.forceWrite && fingerprint && fingerprint === lastSavedFingerprint && Object.keys(pendingFirestoreDeletes).length === 0) {
+      if (!docRef) {
+        setCloudStatus("cloud-status cloud-error", "⚠ Thiếu Firestore (đã lưu máy)");
+        isSavingToCloud = false;
+        return;
+      }
+
+      if (!opts.forceWrite && fingerprint && fingerprint === lastSavedFingerprint) {
         setCloudStatus("cloud-status cloud-online", "☁️ Tự Động Lưu (Firestore Online)");
         isSavingToCloud = false;
         return;
@@ -672,14 +635,11 @@
       }
 
       try {
-        const deletesToApply = Object.assign({}, pendingFirestoreDeletes);
-        pendingFirestoreDeletes = {};
-
-        await docRef.set(payload, { merge: true });
-        if (Object.keys(deletesToApply).length > 0) {
-          await docRef.update(deletesToApply);
+        const approxBytes = new Blob([JSON.stringify(payload)]).size;
+        if (approxBytes > 950000) {
+          console.warn("Payload Firestore gần chạm giới hạn 1MB:", approxBytes);
         }
-
+        await docRef.set(payload, { merge: true });
         lastSavedFingerprint = fingerprint;
         retryAttempt = 0;
         if (retryTimer) {
@@ -710,6 +670,9 @@
       }, SAVE_DEBOUNCE_MS);
     }
 
+    window.saveDataToFirestore = saveDataToFirestore;
+    window.flushCloudSave = flushCloudSave;
+    window.triggerSyncSave = saveDataToFirestore;
     window.autoBackupTick = function () {
       saveDataToFirestore();
     };
@@ -717,17 +680,20 @@
 
 /* ████████████████ MODULE CORE · LÕI HỆ THỐNG ████████████████ */
 /* ▼▼▼ KHỐI [CORE-INIT] · Khởi động: window.onload ▼▼▼ BẮT ĐẦU */
-    window.onload = async function() {
+    window.onload = async function () {
       try {
-        await loadComponents();
+        if (typeof loadComponents === "function") await loadComponents();
       } catch (err) {
         console.error(err);
+        setCloudStatus("cloud-status cloud-error", "⚠ Lỗi tải giao diện");
         return;
       }
-      mountShell();
+      if (typeof mountShell === "function") mountShell();
       setupBroadcastSync();
 
-      document.addEventListener("click", closeAllDropdowns);
+      if (typeof closeAllDropdowns === "function") {
+        document.addEventListener("click", closeAllDropdowns);
+      }
 
       const localSnap = safeReadAppLocal();
       if (localSnap) {
@@ -735,16 +701,16 @@
       }
 
       setTimeout(() => {
-        if (!currentTab && !autoBackupMemory) {
+        if ((typeof currentTab === "undefined" || !currentTab) && !autoBackupMemory) {
           initDefaultFirestore();
         }
       }, 3500);
 
-      listenToFirestore();
+      listenToFirestore(false);
 
       window.addEventListener("online", () => {
         setCloudStatus("cloud-status cloud-syncing", "☁️ Có mạng lại, đang đồng bộ...");
-        listenToFirestore();
+        listenToFirestore(true);
         flushCloudSave({ forceWrite: true });
       });
 
@@ -755,8 +721,8 @@
             saveDebounceTimer = null;
           }
           flushCloudSave();
-        } else {
-          listenToFirestore();
+        } else if (!hasReceivedSnapshot) {
+          listenToFirestore(true);
         }
       });
     };

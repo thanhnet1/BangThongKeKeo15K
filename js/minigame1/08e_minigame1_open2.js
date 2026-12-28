@@ -92,6 +92,54 @@
       return typeof isAdminVerified !== "undefined" ? Boolean(isAdminVerified) : false;
     }
 
+    function open2CloneMatches(list) {
+      if (typeof cloneMiniMatches === "function") return cloneMiniMatches(list);
+      return Array.isArray(list) ? list.map(m => Object.assign({}, m)) : [];
+    }
+
+    function open2ComputeStats(matches, teamA, teamB, mode) {
+      if (typeof computeOpenStats === "function") {
+        return computeOpenStats(matches, teamA, teamB, mode);
+      }
+      let winA = 0, winB = 0, scoreAAll = 0, scoreBAll = 0, playedCount = 0;
+      const stats = {};
+      const allVdvs = Array.from(new Set([...(teamA || []), ...(teamB || [])].filter(Boolean)));
+      allVdvs.forEach(v => { stats[v] = { played: 0, winK: 0, loseK: 0, total: 0, winCount: 0, loseCount: 0 }; });
+      (matches || []).forEach(m => {
+        const sA = Number(m.scoreA), sB = Number(m.scoreB);
+        if (m.scoreA === "" || m.scoreB === "" || Number.isNaN(sA) || Number.isNaN(sB)) return;
+        playedCount++;
+        scoreAAll += sA;
+        scoreBAll += sB;
+        const winVal = mode === "free" ? Number(m.customWin ?? 5) : 5;
+        const loseVal = mode === "free" ? Number(m.customLose ?? -15) : -15;
+        const aWin = sA > sB;
+        const bWin = sB > sA;
+        if (aWin) winA++;
+        if (bWin) winB++;
+        [m.a1, m.a2].filter(Boolean).forEach(v => {
+          if (!stats[v]) stats[v] = { played: 0, winK: 0, loseK: 0, total: 0, winCount: 0, loseCount: 0 };
+          stats[v].played++;
+          if (aWin) { stats[v].winCount++; stats[v].winK += winVal; stats[v].total += winVal; }
+          else if (bWin) { stats[v].loseCount++; stats[v].loseK += loseVal; stats[v].total += loseVal; }
+        });
+        [m.b1, m.b2].filter(Boolean).forEach(v => {
+          if (!stats[v]) stats[v] = { played: 0, winK: 0, loseK: 0, total: 0, winCount: 0, loseCount: 0 };
+          stats[v].played++;
+          if (bWin) { stats[v].winCount++; stats[v].winK += winVal; stats[v].total += winVal; }
+          else if (aWin) { stats[v].loseCount++; stats[v].loseK += loseVal; stats[v].total += loseVal; }
+        });
+      });
+      return { winA, winB, scoreAAll, scoreBAll, playedCount, stats, allVdvs };
+    }
+
+    function open2ParseScore(val) {
+      if (typeof parseScoreVal === "function") return parseScoreVal(val);
+      if (val === "" || val === null || val === undefined) return NaN;
+      const n = Number(val);
+      return Number.isFinite(n) ? n : NaN;
+    }
+
     function getOpen2SummaryTitle() {
       if (mini1Open2Payment && typeof mini1Open2Payment.open2_summary_title === "string" && mini1Open2Payment.open2_summary_title.trim()) {
         return mini1Open2Payment.open2_summary_title.trim();
@@ -127,50 +175,49 @@
     window.editOpen2SummaryTitle = editOpen2SummaryTitle;
 
     function ensureOpen2ScheduleStyles() {
-      if (document.getElementById("cmtd-open2-schedule-style")) return;
-      const style = document.createElement("style");
-      style.id = "cmtd-open2-schedule-style";
-      style.textContent = `
-        .open2-schedule-table { min-width: 1080px; border-collapse: separate; border-spacing: 0; }
-        .open2-schedule-table th { white-space: nowrap; font-size: 11.5px; padding: 8px 6px; position: sticky; top: 0; z-index: 2; }
-        .open2-schedule-table td { padding: 6px 6px; vertical-align: middle; font-size: 12.5px; transition: background-color 0.16s ease, box-shadow 0.16s ease; }
-        .open2-schedule-table tbody tr:hover td { background: #f8fafc !important; }
-        .open2-schedule-table tbody tr.open2-row-active td { background: #fefce8 !important; }
-        .open2-vdv-pill {
-          display: inline-flex; align-items: center; gap: 4px;
-          padding: 2px 7px; border-radius: 999px;
-          font-weight: 700; font-size: 12px; line-height: 1.3;
-          border: 1px solid color-mix(in srgb, var(--vdv-color, #334155) 28%, transparent);
-          background: color-mix(in srgb, var(--vdv-color, #334155) 9%, #ffffff);
-          color: var(--vdv-color, #0f172a);
-          cursor: pointer; white-space: nowrap;
-          transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
-        }
-        .open2-vdv-pill:hover, .open2-vdv-pill.is-focus {
-          transform: translateY(-1px) scale(1.03);
-          background: var(--vdv-color, #0f172a);
-          color: #ffffff;
-          box-shadow: 0 3px 10px color-mix(in srgb, var(--vdv-color, #0f172a) 32%, transparent);
-        }
-        .open2-vdv-pill::before {
-          content: ""; width: 6px; height: 6px; border-radius: 999px;
-          background: currentColor; opacity: 0.75; flex-shrink: 0;
-        }
-        .open2-court-badge {
-          display: inline-block; padding: 2px 7px; border-radius: 6px;
-          font-size: 11px; font-weight: 800; white-space: nowrap;
-        }
-        .open2-court-1 { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
-        .open2-court-2 { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
-        .open2-cat-badge {
-          display: inline-block; padding: 2px 7px; border-radius: 999px;
-          font-size: 11px; font-weight: 700; white-space: nowrap;
-          background: #f1f5f9; color: #334155;
-        }
-        .open2-cat-mix { background: #fdf4ff; color: #a21caf; }
-        .open2-cat-female { background: #fff1f2; color: #be123c; }
-      `;
-      document.head.appendChild(style);
+      try {
+        if (document.getElementById("cmtd-open2-schedule-style")) return;
+        const style = document.createElement("style");
+        style.id = "cmtd-open2-schedule-style";
+        style.textContent = `
+          .open2-schedule-table { min-width: 1080px; border-collapse: separate; border-spacing: 0; }
+          .open2-schedule-table th { white-space: nowrap; font-size: 11.5px; padding: 8px 6px; position: sticky; top: 0; z-index: 2; }
+          .open2-schedule-table td { padding: 6px 6px; vertical-align: middle; font-size: 12.5px; transition: background-color 0.16s ease, box-shadow 0.16s ease; }
+          .open2-schedule-table tbody tr:hover td { background: #f8fafc !important; }
+          .open2-schedule-table tbody tr.open2-row-active td { background: #fefce8 !important; }
+          .open2-vdv-pill {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 2px 7px; border-radius: 999px;
+            font-weight: 700; font-size: 12px; line-height: 1.3;
+            border: 1px solid rgba(15, 23, 42, 0.16);
+            background: #ffffff;
+            cursor: pointer; white-space: nowrap;
+            transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+          }
+          .open2-vdv-pill:hover, .open2-vdv-pill.is-focus {
+            transform: translateY(-1px) scale(1.03);
+            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+          }
+          .open2-vdv-pill::before {
+            content: ""; width: 6px; height: 6px; border-radius: 999px;
+            background: currentColor; opacity: 0.78; flex-shrink: 0;
+          }
+          .open2-court-badge {
+            display: inline-block; padding: 2px 7px; border-radius: 6px;
+            font-size: 11px; font-weight: 800; white-space: nowrap;
+          }
+          .open2-court-1 { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+          .open2-court-2 { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+          .open2-cat-badge {
+            display: inline-block; padding: 2px 7px; border-radius: 999px;
+            font-size: 11px; font-weight: 700; white-space: nowrap;
+            background: #f1f5f9; color: #334155;
+          }
+          .open2-cat-mix { background: #fdf4ff; color: #a21caf; }
+          .open2-cat-female { background: #fff1f2; color: #be123c; }
+        `;
+        (document.head || document.documentElement).appendChild(style);
+      } catch (e) {}
     }
 
     function highlightOpen2Vdv(name, active) {
@@ -179,7 +226,18 @@
       const target = String(name || "").trim();
       table.querySelectorAll(".open2-vdv-pill").forEach(el => {
         const match = target && el.dataset.vdvName === target;
-        el.classList.toggle("is-focus", Boolean(active && match));
+        const baseColor = el.dataset.vdvColor || "#0f172a";
+        if (active && match) {
+          el.classList.add("is-focus");
+          el.style.background = baseColor;
+          el.style.color = "#ffffff";
+          el.style.borderColor = baseColor;
+        } else {
+          el.classList.remove("is-focus");
+          el.style.background = "#ffffff";
+          el.style.color = baseColor;
+          el.style.borderColor = "rgba(15, 23, 42, 0.16)";
+        }
       });
       table.querySelectorAll("tbody tr[data-open2-match-idx]").forEach(tr => {
         if (!active || !target) {
@@ -220,7 +278,7 @@
       if (!Array.isArray(matches) || matches.length < OPEN2_MATCH_TEMPLATE.length) {
         syncOpen2MatchesFromRoster(true); return;
       }
-      miniGame1Open2Matches = cloneMiniMatches(matches).slice(0, OPEN2_MATCH_TEMPLATE.length);
+      miniGame1Open2Matches = open2CloneMatches(matches).slice(0, OPEN2_MATCH_TEMPLATE.length);
       window.miniGame1Open2Matches = miniGame1Open2Matches;
       syncOpen2MatchesFromRoster(false);
     }
@@ -272,6 +330,7 @@
         if (typeof persistOpenLocal === 'function') persistOpenLocal('open2');
       } catch (e) {}
     }
+    window.persistOpen2Local = persistOpen2Local;
 
     function restoreOpen2Local() {
       try {
@@ -282,7 +341,7 @@
         if (Array.isArray(parsed.rosterB) && parsed.rosterB.length === 9) mini1Open2RosterB = parsed.rosterB.map((item, idx) => Object.assign({}, DEFAULT_OPEN2_ROSTER_B[idx], item));
         if (parsed.keoMode) mini1Open2KeoMode = parsed.keoMode;
         if (parsed.payment && typeof parsed.payment === 'object') mini1Open2Payment = parsed.payment;
-        if (Array.isArray(parsed.matches) && parsed.matches.length === OPEN2_MATCH_TEMPLATE.length) miniGame1Open2Matches = cloneMiniMatches(parsed.matches);
+        if (Array.isArray(parsed.matches) && parsed.matches.length === OPEN2_MATCH_TEMPLATE.length) miniGame1Open2Matches = open2CloneMatches(parsed.matches);
         window.mini1Open2RosterA = mini1Open2RosterA; window.mini1Open2RosterB = mini1Open2RosterB;
         window.mini1Open2KeoMode = mini1Open2KeoMode; window.mini1Open2Payment = mini1Open2Payment;
         window.miniGame1Open2Matches = miniGame1Open2Matches;
@@ -297,7 +356,7 @@
       const oldName = roster[index].name;
       const trimmed = (val || "").trim();
       roster[index].name = trimmed;
-      if (trimmed && typeof players !== "undefined" && Array.isArray(players) && Array.isArray(vdvs) && !vdvs.includes(trimmed)) {
+      if (trimmed && typeof players !== "undefined" && Array.isArray(players) && typeof vdvs !== "undefined" && Array.isArray(vdvs) && !vdvs.includes(trimmed)) {
         players.push({ id: players.length + 1, name: trimmed, gender: roster[index].rankKey.startsWith("nữ") ? "Nữ" : "Nam" });
         if (typeof syncVdvsFromPlayers === "function") syncVdvsFromPlayers();
       }
@@ -585,7 +644,7 @@
       const row = document.querySelector(`tr[data-open2-match-idx="${idx}"]`);
       if (!row) return;
       const m = miniGame1Open2Matches[idx];
-      const sA = parseScoreVal(m.scoreA), sB = parseScoreVal(m.scoreB);
+      const sA = open2ParseScore(m.scoreA), sB = open2ParseScore(m.scoreB);
       const resCell = row.querySelector('[data-open2-result="1"]');
       const cellA = row.querySelector('[data-open2-score-cell="A"]');
       const cellB = row.querySelector('[data-open2-score-cell="B"]');
@@ -613,10 +672,11 @@
     }
 
     function renderMiniGame1Open2ExcelTab(container) {
+      if (!container) return;
       ensureOpen2ScheduleStyles();
       syncOpen2MatchesFromRoster(false);
       const matches = miniGame1Open2Matches;
-      const comp = computeOpenStats(matches, mini1Open2RosterA.map(x => x.name), mini1Open2RosterB.map(x => x.name), mini1Open2KeoMode);
+      const comp = open2ComputeStats(matches, mini1Open2RosterA.map(x => x.name), mini1Open2RosterB.map(x => x.name), mini1Open2KeoMode);
       const { winA, winB, scoreAAll, scoreBAll, playedCount } = comp;
       const diffA = scoreAAll - scoreBAll, diffB = scoreBAll - scoreAAll;
       const isAllDone = playedCount === matches.length && matches.length > 0;
@@ -635,7 +695,7 @@
         const col = colorByName.get(clean) || fallbackColor;
         const safeName = open2EscapeHtml(clean);
         const safeJs = open2EscapeJs(clean);
-        return `<span class="open2-vdv-pill" data-vdv-name="${safeName}" style="--vdv-color:${col};" onmouseenter="highlightOpen2Vdv('${safeJs}',true)" onmouseleave="highlightOpen2Vdv('${safeJs}',false)" onclick="highlightOpen2Vdv('${safeJs}',true)">${safeName}</span>`;
+        return `<span class="open2-vdv-pill" data-vdv-name="${safeName}" data-vdv-color="${col}" style="color:${col};background:#ffffff;" onmouseenter="highlightOpen2Vdv('${safeJs}',true)" onmouseleave="highlightOpen2Vdv('${safeJs}',false)">${safeName}</span>`;
       };
 
       const renderRosterCard = (roster, teamKey, title, headerBg, dotColor) => {
@@ -663,7 +723,7 @@
       };
 
       const scheduleRowsHtml = matches.map((m, idx) => {
-        const sA = parseScoreVal(m.scoreA), sB = parseScoreVal(m.scoreB);
+        const sA = open2ParseScore(m.scoreA), sB = open2ParseScore(m.scoreB);
         let resText = "<span style='color:#64748b;'>-</span>", scoreABg = "#ffffff", scoreBBg = "#ffffff", scoreAColor = "#0f172a", scoreBColor = "#0f172a";
         if (!Number.isNaN(sA) && !Number.isNaN(sB)) {
           if (sA > sB) { resText = "<span style='background:#dcfce7;color:#15803d;padding:3px 8px;border-radius:999px;font-weight:800;font-size:12px;'>Team A</span>"; scoreABg = "#dcfce7"; scoreAColor = "#15803d"; scoreBBg = "#fee2e2"; scoreBColor = "#b91c1c"; }
@@ -760,4 +820,7 @@
         </div>
       `);
     }
+    window.renderMiniGame1Open2ExcelTab = renderMiniGame1Open2ExcelTab;
+
     function renderMiniGame1Open2Tab(container) { renderMiniGame1Open2ExcelTab(container); }
+    window.renderMiniGame1Open2Tab = renderMiniGame1Open2Tab;

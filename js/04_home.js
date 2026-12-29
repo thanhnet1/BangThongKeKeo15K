@@ -8,6 +8,7 @@
     let dateKeoMode = {};
     let paymentStatus = {};
     const ABSENT_FINE_K = 30;
+    let selectedSummary2027Month = new Date().getMonth() + 1;
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-DATA] ▲▲▲ */
 /* ▼▼▼ KHỐI [HOME-NAV] · Trang chủ: tìm ngày gần nhất + nút HOME + Bật/tắt Kèo Tùy Chọn theo ngày ▼▼▼ BẮT ĐẦU */
     function getClosestOrCurrentDate(dateArray) {
@@ -86,20 +87,366 @@
 
       const enabled = isDayFreeKeoEnabled(targetDate);
       btn.style.display = 'inline-flex';
+      btn.style.alignItems = 'center';
+      btn.style.gap = '6px';
+      btn.style.transition = 'all 0.18s ease';
+      btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
 
       if (enabled) {
         btn.style.background = 'linear-gradient(135deg, #f59e0b, #fbbf24)';
         btn.style.color = '#0f172a';
         btn.style.borderColor = '#fde68a';
         btn.style.boxShadow = '0 2px 8px rgba(245, 158, 11, 0.35)';
-        label.textContent = `Kèo tùy chọn (${targetDate}): BẬT`;
+        label.textContent = `Kèo TC: BẬT`;
       } else {
         btn.style.background = 'rgba(30, 41, 59, 0.9)';
         btn.style.color = '#fcd34d';
         btn.style.borderColor = 'rgba(251, 191, 36, 0.45)';
         btn.style.boxShadow = 'none';
-        label.textContent = `Kèo tùy chọn (${targetDate}): TẮT`;
+        label.textContent = `Kèo TC: TẮT`;
       }
+    }
+
+    function buildDayQuickActionsBarHtml(dateStr) {
+      const enabled = isDayFreeKeoEnabled(dateStr);
+      const dJs = escAbsentJs(dateStr);
+      return `
+        <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2 bg-white/95 border border-slate-200 rounded-xl px-2.5 py-2 shadow-sm">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button"
+              onclick="toggleCurrentDayFreeKeo()"
+              aria-pressed="${enabled ? 'true' : 'false'}"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold border transition active:scale-95 ${enabled
+                ? 'bg-amber-400 text-slate-900 border-amber-300 shadow-sm'
+                : 'bg-slate-800 text-amber-300 border-slate-700 hover:bg-slate-700'}">
+              <i class="fa-solid ${enabled ? 'fa-toggle-on' : 'fa-toggle-off'} text-sm"></i>
+              <span>Kèo tùy chọn: ${enabled ? 'BẬT' : 'TẮT'}</span>
+            </button>
+
+            <button type="button"
+              onclick="openPickFundView()"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-500 shadow-sm transition active:scale-95">
+              <i class="fa-solid fa-wallet text-xs"></i>
+              <span>Quản lý Quỹ Pick</span>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <div class="inline-flex items-center bg-indigo-900 text-white rounded-lg border border-indigo-700 shadow-sm overflow-hidden">
+              <button type="button"
+                onclick="openSummary2027View(selectedSummary2027Month)"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:text-xs font-extrabold hover:bg-indigo-800 transition">
+                <i class="fa-solid fa-calendar-days text-amber-300 text-xs"></i>
+                <span>Tổng hợp 2027</span>
+              </button>
+              <select
+                aria-label="Chọn tháng tổng hợp năm 2027"
+                onchange="openSummary2027View(this.value)"
+                class="bg-indigo-950 text-amber-200 text-[11px] font-bold px-1.5 py-1.5 border-l border-indigo-700 cursor-pointer focus:outline-none">
+                ${Array.from({ length: 12 }, (_, i) => {
+                  const m = i + 1;
+                  return `<option value="${m}" ${Number(selectedSummary2027Month) === m ? 'selected' : ''}>T${m}/27</option>`;
+                }).join('')}
+              </select>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openPickFundView() {
+      const container = document.getElementById("tabContent");
+      if (!container) return;
+      if (typeof isDayTabName === 'function') updateFreeKeoHeaderButton('');
+      renderPickFundView(container);
+    }
+
+    function getPickFundEntries() {
+      if (!paymentStatus || typeof paymentStatus !== 'object') return [];
+      if (!Array.isArray(paymentStatus.__pickFundEntries)) {
+        paymentStatus.__pickFundEntries = [];
+      }
+      return paymentStatus.__pickFundEntries;
+    }
+
+    function addPickFundEntry() {
+      const titleEl = document.getElementById('pfTitleInput');
+      const amtEl = document.getElementById('pfAmountInput');
+      const typeEl = document.getElementById('pfTypeSelect');
+      const dateEl = document.getElementById('pfDateInput');
+      if (!titleEl || !amtEl || !typeEl) return;
+
+      const title = titleEl.value.trim();
+      const rawAmt = parseInt(amtEl.value, 10);
+      const type = typeEl.value === 'expense' ? 'expense' : 'income';
+      const dateVal = (dateEl && dateEl.value.trim()) ? dateEl.value.trim() : getClosestOrCurrentDate(dates);
+
+      if (!title || isNaN(rawAmt) || rawAmt <= 0) {
+        alert("Vui lòng nhập nội dung và số tiền hợp lệ (> 0).");
+        return;
+      }
+
+      const list = getPickFundEntries();
+      list.unshift({
+        id: Date.now(),
+        date: dateVal,
+        title,
+        type,
+        amount: rawAmt
+      });
+      saveDataToFirestore();
+      openPickFundView();
+    }
+
+    function deletePickFundEntry(id) {
+      const list = getPickFundEntries();
+      const idx = list.findIndex(item => item && item.id === id);
+      if (idx === -1) return;
+      if (!confirm("Xóa khoản thu/chi này khỏi Quỹ Pick?")) return;
+      list.splice(idx, 1);
+      saveDataToFirestore();
+      openPickFundView();
+    }
+
+    function renderPickFundView(container) {
+      const entries = getPickFundEntries();
+      let totalBtcFromDays = 0;
+      const yesDayRows = [];
+
+      (dates || []).forEach(dStr => {
+        const isNormalYes = getTableYesNoOption(dStr, "normal_stat") === "YES";
+        const isFreeYes = getTableYesNoOption(dStr, "free_stat") === "YES";
+        const isMainYes = getTableYesNoOption(dStr, "day_main") === "YES";
+        if (isNormalYes || isFreeYes || isMainYes) {
+          const val = Number(recalculateAndSyncDailySummaryTransfer(dStr) || 0);
+          totalBtcFromDays += Math.abs(val);
+          yesDayRows.push({ dateStr: dStr, val: Math.abs(val), rawVal: val });
+        }
+      });
+
+      let extraIncome = 0;
+      let extraExpense = 0;
+      entries.forEach(item => {
+        if (!item) return;
+        const amt = Number(item.amount || 0);
+        if (item.type === 'expense') extraExpense += amt;
+        else extraIncome += amt;
+      });
+
+      const currentBalance = totalBtcFromDays + extraIncome - extraExpense;
+
+      const entriesHtml = entries.length
+        ? entries.map(item => `
+            <tr class="border-t border-slate-100 text-[11px] sm:text-xs">
+              <td class="py-2 px-2 text-slate-600 whitespace-nowrap">${escAbsentAttr(item.date)}</td>
+              <td class="py-2 px-2 font-bold text-slate-800">${escAbsentAttr(item.title)}</td>
+              <td class="py-2 px-2 text-center font-black ${item.type === 'expense' ? 'text-rose-600' : 'text-emerald-600'} whitespace-nowrap">
+                ${item.type === 'expense' ? '-' : '+'}${item.amount}k
+              </td>
+              <td class="py-2 px-2 text-center">
+                <button type="button" onclick="deletePickFundEntry(${item.id})" class="text-rose-500 hover:text-rose-700 px-1.5 py-0.5 rounded">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </td>
+            </tr>
+          `).join('')
+        : `<tr><td colspan="4" class="py-3 px-2 text-center text-slate-400 italic text-xs">Chưa có khoản thu/chi thủ công nào.</td></tr>`;
+
+      container.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-900 text-white px-3 py-2.5 rounded-xl shadow-sm">
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-wallet text-amber-300"></i>
+              <span class="font-extrabold text-sm">QUẢN LÝ QUỸ PICK</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="openSummary2027View(selectedSummary2027Month)" class="bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">
+                Tổng hợp 2027
+              </button>
+              <button type="button" onclick="goHome()" class="bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">
+                Quay lại
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div class="bg-white border border-slate-200 rounded-xl p-2.5">
+              <div class="text-[10px] font-bold text-slate-500 uppercase">Thu từ kèo (YES)</div>
+              <div class="text-base font-black text-emerald-700 mt-0.5">+${totalBtcFromDays}k</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-2.5">
+              <div class="text-[10px] font-bold text-slate-500 uppercase">Thu thêm</div>
+              <div class="text-base font-black text-sky-700 mt-0.5">+${extraIncome}k</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-2.5">
+              <div class="text-[10px] font-bold text-slate-500 uppercase">Chi quỹ</div>
+              <div class="text-base font-black text-rose-600 mt-0.5">-${extraExpense}k</div>
+            </div>
+            <div class="bg-emerald-50 border border-emerald-300 rounded-xl p-2.5">
+              <div class="text-[10px] font-bold text-emerald-800 uppercase">Tồn quỹ hiện tại</div>
+              <div class="text-base font-black ${currentBalance >= 0 ? 'text-emerald-700' : 'text-rose-700'} mt-0.5">${currentBalance}k</div>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+            <div class="text-xs font-extrabold text-slate-800 mb-2">Thêm khoản Thu / Chi Quỹ</div>
+            <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
+              <input id="pfDateInput" type="text" value="${escAbsentAttr(getClosestOrCurrentDate(dates))}" placeholder="Ngày (vd: 5/1/27)" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-semibold" />
+              <input id="pfTitleInput" type="text" placeholder="Nội dung (mua bóng, sân...)" class="sm:col-span-2 border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-semibold" />
+              <div class="flex gap-1.5">
+                <select id="pfTypeSelect" class="border border-slate-300 rounded-lg px-1.5 py-1.5 text-xs font-bold bg-white">
+                  <option value="income">Thu (+)</option>
+                  <option value="expense">Chi (-)</option>
+                </select>
+                <input id="pfAmountInput" type="number" min="1" placeholder="Số tiền (k)" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold" />
+              </div>
+              <button type="button" onclick="addPickFundEntry()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-lg px-3 py-1.5">
+                + Ghi sổ
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <div class="px-3 py-2 bg-slate-100 border-b border-slate-200 text-xs font-extrabold text-slate-800">
+              Sổ Thu / Chi Thủ Công (${entries.length})
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-600 text-[10px] uppercase font-bold">
+                    <th class="py-2 px-2 text-left">Ngày</th>
+                    <th class="py-2 px-2 text-left">Nội dung</th>
+                    <th class="py-2 px-2 text-center">Số tiền</th>
+                    <th class="py-2 px-2 text-center w-12">Xóa</th>
+                  </tr>
+                </thead>
+                <tbody>${entriesHtml}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openSummary2027View(month) {
+      const m = Math.min(12, Math.max(1, parseInt(month, 10) || (new Date().getMonth() + 1)));
+      selectedSummary2027Month = m;
+      const container = document.getElementById("tabContent");
+      if (!container) return;
+      if (typeof isDayTabName === 'function') updateFreeKeoHeaderButton('');
+      renderSummary2027MonthView(container, m);
+    }
+
+    function parseDateParts(dateStr) {
+      const parts = String(dateStr || '').trim().split('/');
+      if (parts.length !== 3) return null;
+      const day = parseInt(parts[0], 10);
+      const month = parseInt(parts[1], 10);
+      let year = parseInt(parts[2], 10);
+      if (isNaN(day) || isNaN(month) || isNaN(year)) return null;
+      if (year < 100) year += 2000;
+      return { day, month, year };
+    }
+
+    function renderSummary2027MonthView(container, month) {
+      const targetMonth = Number(month) || selectedSummary2027Month || 1;
+      const targetYear = 2027;
+
+      const matchedDays = (dates || []).filter(dStr => {
+        const p = parseDateParts(dStr);
+        if (!p || p.year !== targetYear || p.month !== targetMonth) return false;
+        return (
+          getTableYesNoOption(dStr, "normal_stat") === "YES" ||
+          getTableYesNoOption(dStr, "free_stat") === "YES" ||
+          getTableYesNoOption(dStr, "day_main") === "YES"
+        );
+      });
+
+      matchedDays.sort((a, b) => {
+        const pa = parseDateParts(a) || { day: 0 };
+        const pb = parseDateParts(b) || { day: 0 };
+        return pa.day - pb.day;
+      });
+
+      let totalMonthBtc = 0;
+      const rowsHtml = matchedDays.length
+        ? matchedDays.map((dStr, idx) => {
+            const val = recalculateAndSyncDailySummaryTransfer(dStr);
+            totalMonthBtc += val;
+            const flags = [];
+            if (getTableYesNoOption(dStr, "normal_stat") === "YES") flags.push("Truyền thống");
+            if (getTableYesNoOption(dStr, "free_stat") === "YES") flags.push("Tùy chọn");
+            if (getTableYesNoOption(dStr, "day_main") === "YES") flags.push("Tổng hợp ngày");
+            const dJs = escAbsentJs(dStr);
+            return `
+              <tr class="border-t border-slate-100 text-[11px] sm:text-xs hover:bg-slate-50">
+                <td class="py-2 px-2 text-center font-bold text-slate-500">${idx + 1}</td>
+                <td class="py-2 px-2 font-extrabold text-indigo-700 cursor-pointer underline" onclick="currentTab='${dJs}'; renderCurrentTab();">${escAbsentAttr(dStr)}</td>
+                <td class="py-2 px-2 text-slate-700">${flags.join(', ')}</td>
+                <td class="py-2 px-2 text-center font-black ${val < 0 ? 'text-rose-600' : 'text-slate-900'}">${val}</td>
+                <td class="py-2 px-2 text-center">
+                  <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-700">YES</span>
+                </td>
+              </tr>
+            `;
+          }).join('')
+        : `<tr><td colspan="5" class="py-5 px-3 text-center text-slate-400 italic text-xs">Chưa có ngày nào chọn YES trong Tháng ${targetMonth}/2027.</td></tr>`;
+
+      container.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-950 text-white px-3 py-2.5 rounded-xl shadow-sm">
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-calendar-days text-amber-300"></i>
+              <span class="font-extrabold text-xs sm:text-sm">BẢNG TỔNG HỢP NĂM 2027</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <select
+                aria-label="Chọn tháng năm 2027"
+                onchange="openSummary2027View(this.value)"
+                class="bg-white text-indigo-950 text-xs font-extrabold rounded-lg px-2 py-1 border border-amber-300 cursor-pointer">
+                ${Array.from({ length: 12 }, (_, i) => {
+                  const m = i + 1;
+                  return `<option value="${m}" ${targetMonth === m ? 'selected' : ''}>Tháng ${m}/2027</option>`;
+                }).join('')}
+              </select>
+              <button type="button" onclick="openPickFundView()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">
+                Quỹ Pick
+              </button>
+              <button type="button" onclick="goHome()" class="bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">
+                Quay lại
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white border border-indigo-200 rounded-xl overflow-hidden shadow-sm">
+            <div class="px-3 py-2 bg-indigo-50 border-b border-indigo-200 flex items-center justify-between">
+              <span class="font-extrabold text-xs sm:text-sm text-indigo-950">Danh sách ngày chọn YES · Tháng ${targetMonth}/2027</span>
+              <span class="text-[11px] font-black text-indigo-700">${matchedDays.length} ngày</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-600 text-[10px] uppercase font-bold">
+                    <th class="py-2 px-2 text-center w-10">#</th>
+                    <th class="py-2 px-2 text-left">Ngày đấu</th>
+                    <th class="py-2 px-2 text-left">Bảng đang chọn YES</th>
+                    <th class="py-2 px-2 text-center">BTC thu về</th>
+                    <th class="py-2 px-2 text-center w-20">Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+                <tfoot>
+                  <tr class="bg-slate-900 text-white font-black text-xs">
+                    <td colspan="3" class="py-2.5 px-3 text-left uppercase">TỔNG THÁNG ${targetMonth}/2027</td>
+                    <td class="py-2.5 px-2 text-center text-amber-300">${totalMonthBtc}</td>
+                    <td class="py-2.5 px-2 text-center">${matchedDays.length} ngày</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-NAV] ▲▲▲ */
 /* ▼▼▼ KHỐI [HOME-MATCH-OPS] · Thao tác trận trong ngày: đổi kèo, thêm/xóa/sửa trận, tích nộp ▼▼▼ BẮT ĐẦU */
@@ -1052,7 +1399,9 @@
         ? '<th class="w-36 py-2 px-1.5 text-center">Mức Kèo (+ / -)</th>'
         : '';
 
-      let html = renderComponent('home.day-tab', {
+      let html = buildDayQuickActionsBarHtml(dateStr);
+
+      html += renderComponent('home.day-tab', {
         dateStr,
         normalCustomKeoHeader: normalCustomKeoHeaderHtml,
         selected_currentMode_default: (normalMode === 'default' ? 'selected' : ''),

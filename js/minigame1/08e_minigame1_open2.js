@@ -72,6 +72,204 @@
     window.mini1Open2Payment = mini1Open2Payment;
     window.miniGame1Open2Matches = miniGame1Open2Matches;
 
+    function ensureOpen2Styles() {
+      if (document.getElementById("cmtdOpen2Styles")) return;
+      const style = document.createElement("style");
+      style.id = "cmtdOpen2Styles";
+      style.textContent = `
+        @keyframes cmtdVdvPulse {
+          0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+          50% { box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14); }
+        }
+        .cmtd-open2-card {
+          padding: 12px;
+          border-radius: 14px;
+        }
+        .cmtd-open2-header {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          align-items: center;
+          gap: 10px;
+          margin-bottom: 12px;
+        }
+        .cmtd-open2-title {
+          margin: 0;
+          font-size: 16px;
+          line-height: 1.3;
+          font-weight: 800;
+        }
+        .cmtd-open2-vdv-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 2px 7px;
+          border-radius: 999px;
+          font-weight: 800;
+          font-size: 11px;
+          line-height: 1.25;
+          color: var(--vdv-color, #0f172a);
+          background: color-mix(in srgb, var(--vdv-color, #0f172a) 11%, #ffffff);
+          border: 1px solid color-mix(in srgb, var(--vdv-color, #0f172a) 34%, transparent);
+          text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+          transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+          white-space: nowrap;
+        }
+        .cmtd-open2-vdv-chip::before {
+          content: "";
+          width: 6px;
+          height: 6px;
+          border-radius: 999px;
+          background: var(--vdv-color, #0f172a);
+          box-shadow: 0 0 6px var(--vdv-color, #0f172a);
+          flex-shrink: 0;
+        }
+        .cmtd-open2-vdv-chip:hover {
+          transform: translateY(-1px) scale(1.03);
+          background: color-mix(in srgb, var(--vdv-color, #0f172a) 18%, #ffffff);
+          box-shadow: 0 3px 10px color-mix(in srgb, var(--vdv-color, #0f172a) 28%, transparent);
+          animation: cmtdVdvPulse 1.4s ease-in-out infinite;
+        }
+        .cmtd-open2-table-wrap {
+          width: 100%;
+          overflow-x: auto;
+          -webkit-overflow-scrolling: touch;
+          border-radius: 10px;
+          border: 1px solid #cbd5e1;
+          background: #ffffff;
+        }
+        .cmtd-open2-schedule-table {
+          width: 100%;
+          min-width: 960px;
+          border-collapse: collapse;
+          font-size: 11.5px;
+        }
+        .cmtd-open2-schedule-table th,
+        .cmtd-open2-schedule-table td {
+          padding: 6px 5px;
+          border-bottom: 1px solid #e2e8f0;
+          vertical-align: middle;
+          white-space: nowrap;
+        }
+        .cmtd-open2-schedule-table thead th {
+          background: #0f172a;
+          color: #ffffff;
+          font-weight: 800;
+          font-size: 10.5px;
+          position: sticky;
+          top: 0;
+          z-index: 2;
+        }
+        .cmtd-open2-schedule-table tbody tr:hover {
+          background: #f8fafc;
+        }
+        .cmtd-open2-fund-table {
+          width: 100%;
+          min-width: 540px;
+          border-collapse: collapse;
+          font-size: 11px;
+        }
+        .cmtd-open2-fund-table th,
+        .cmtd-open2-fund-table td {
+          padding: 6px 5px;
+          border-bottom: 1px solid #e2e8f0;
+          vertical-align: middle;
+          white-space: nowrap;
+        }
+        .cmtd-open2-stats-table {
+          width: 100%;
+          min-width: 560px;
+          border-collapse: collapse;
+          font-size: 11px;
+        }
+        .cmtd-open2-stats-table th,
+        .cmtd-open2-stats-table td {
+          padding: 6px 5px;
+          border-bottom: 1px solid #e2e8f0;
+          vertical-align: middle;
+          white-space: nowrap;
+        }
+        .cmtd-open2-score-input {
+          width: 48px;
+          text-align: center;
+          font-weight: 800;
+          font-size: 11.5px;
+          background: transparent;
+          border: 1px solid #cbd5e1;
+          border-radius: 6px;
+          padding: 2px 3px;
+        }
+        .cmtd-open2-pill-court {
+          display: inline-block;
+          padding: 2px 6px;
+          border-radius: 6px;
+          font-size: 10px;
+          font-weight: 800;
+          background: #eef2ff;
+          color: #3730a3;
+        }
+        .cmtd-open2-pill-cat {
+          display: inline-block;
+          padding: 2px 6px;
+          border-radius: 6px;
+          font-size: 10px;
+          font-weight: 700;
+          background: #f1f5f9;
+          color: #0f172a;
+        }
+        @media (max-width: 639px) {
+          .cmtd-open2-card {
+            padding: 8px;
+            border-radius: 10px;
+          }
+          .cmtd-open2-title {
+            font-size: 14px;
+          }
+          .cmtd-open2-vdv-chip {
+            font-size: 10px;
+            padding: 2px 5px;
+          }
+          .cmtd-open2-schedule-table,
+          .cmtd-open2-fund-table,
+          .cmtd-open2-stats-table {
+            font-size: 10px;
+          }
+          .cmtd-open2-schedule-table th,
+          .cmtd-open2-schedule-table td,
+          .cmtd-open2-fund-table th,
+          .cmtd-open2-fund-table td,
+          .cmtd-open2-stats-table th,
+          .cmtd-open2-stats-table td {
+            padding: 5px 4px;
+          }
+          .cmtd-open2-score-input {
+            width: 42px;
+            font-size: 10.5px;
+          }
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    function getOpen2VdvColorMap() {
+      const map = {};
+      (mini1Open2RosterA || []).forEach(item => {
+        if (item && item.name) map[item.name] = item.color || "#15803d";
+      });
+      (mini1Open2RosterB || []).forEach(item => {
+        if (item && item.name) map[item.name] = item.color || "#0369a1";
+      });
+      return map;
+    }
+
+    function renderOpen2VdvChip(name, fallbackColor = "#0f172a") {
+      if (!name) return `<span style="color:#94a3b8;">-</span>`;
+      const colorMap = getOpen2VdvColorMap();
+      const color = colorMap[name] || fallbackColor;
+      const safeName = String(name).replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      return `<span class="cmtd-open2-vdv-chip" style="--vdv-color:${color};">${safeName}</span>`;
+    }
+
     function applyExternalOpen2Roster(team, rosterArr) {
       if (!Array.isArray(rosterArr) || rosterArr.length === 0) return;
       const base = team === 'A' ? DEFAULT_OPEN2_ROSTER_A : DEFAULT_OPEN2_ROSTER_B;
@@ -238,197 +436,6 @@
       mini1Open2Payment[payKey] = !mini1Open2Payment[payKey];
       persistOpen2Local(); triggerSyncSave(); renderCurrentTab();
     }
-    window.toggleOpen2Payment = toggleOpen2Payment;
-
-    function getOpen2BtcYesNo() {
-      if (!mini1Open2Payment || typeof mini1Open2Payment !== "object") return "NO";
-      return mini1Open2Payment["open2_btc_yesno"] === "YES" ? "YES" : "NO";
-    }
-
-    function handleOpen2BtcYesNoChange(selectEl) {
-      if (!isAdminVerified) {
-        alert("🔒 Tính năng này đang bị khóa. Vui lòng bấm nút 'Đăng Nhập Admin' ở góc trên để mở khóa.");
-        renderCurrentTab();
-        return;
-      }
-      if (!mini1Open2Payment || typeof mini1Open2Payment !== "object") mini1Open2Payment = {};
-      mini1Open2Payment["open2_btc_yesno"] = (selectEl && selectEl.value === "YES") ? "YES" : "NO";
-      persistOpen2Local();
-      triggerSyncSave();
-      renderCurrentTab();
-    }
-    window.handleOpen2BtcYesNoChange = handleOpen2BtcYesNoChange;
-
-    function buildOpen2TraditionalSummaryHtml(comp) {
-      let sumBringBack = 0;
-      let sumThucThu = 0;
-      let negAfterBringBackSum = 0;
-      let summaryRowsHtml = "";
-
-      const allNames = Array.from(new Set([
-        ...(comp.allVdvs || []),
-        ...mini1Open2RosterA.map(x => x.name).filter(Boolean),
-        ...mini1Open2RosterB.map(x => x.name).filter(Boolean)
-      ]));
-
-      allNames.forEach((v) => {
-        const st = comp.stats[v] || { played: 0, winK: 0, loseK: 0, total: 0 };
-        const winCount = (typeof st.winCount === "number") ? st.winCount : (st.winK > 0 ? 1 : 0);
-        const loseCount = (typeof st.loseCount === "number") ? st.loseCount : (st.loseK < 0 ? 1 : 0);
-
-        if (st.played > 0) {
-          const payKey = `open2_${v}`;
-          const isPaid = !!(mini1Open2Payment && mini1Open2Payment[payKey]);
-          const vIndex = Array.isArray(vdvs) ? vdvs.indexOf(v) : -1;
-          const vColor = vIndex !== -1 ? VDV_COLORS[vIndex % VDV_COLORS.length] : "#1e293b";
-
-          let bringBack = 0;
-          if (st.played >= 4 && st.total > 0) {
-            bringBack = st.total;
-            sumBringBack += bringBack;
-          }
-
-          const adjustedNegTotal = st.total < 0 ? Math.min(0, st.total + bringBack) : 0;
-          negAfterBringBackSum += Math.abs(adjustedNegTotal);
-
-          if (isPaid) {
-            if (st.total < 0) {
-              sumThucThu += Math.abs(adjustedNegTotal);
-            } else if (st.total > 0) {
-              sumThucThu -= st.total;
-            }
-          }
-
-          let noteText = "-";
-          let noteStyle = "color:#94a3b8;";
-          if (st.total < 0) {
-            noteText = isPaid ? "Đã nộp" : "Chưa nộp";
-            noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#dc2626; font-weight:700;";
-          } else if (st.total > 0) {
-            noteText = isPaid ? "Đã nhận" : "Chưa nhận";
-            noteStyle = isPaid ? "color:#16a34a; font-weight:700;" : "color:#0284c7; font-weight:700;";
-          }
-
-          const totalClass = st.total < 0 ? "number-neg" : (st.total > 0 ? "number-pos" : "number-zero");
-          const totalText = st.total > 0 ? `+${st.total}` : `${st.total}`;
-          const checkboxClass = isAdminVerified ? "checkbox-cell admin-active" : "checkbox-cell";
-          const titleAttr = isAdminVerified ? "" : "Cần đăng nhập Admin";
-          const safeKey = typeof escAbsentJs === "function" ? escAbsentJs(payKey) : payKey;
-
-          summaryRowsHtml += `
-            <tr>
-              <td class="text-left font-extrabold" style="color:${vColor};">${v}</td>
-              <td class="text-center font-bold">${st.played}</td>
-              <td class="text-center">${winCount > 0 ? winCount : ""}</td>
-              <td class="text-center">${loseCount > 0 ? loseCount : ""}</td>
-              <td class="text-center font-bold ${bringBack > 0 ? "number-pos" : "text-slate-400"}">${bringBack > 0 ? `+${bringBack}` : "-"}</td>
-              <td class="text-center font-extrabold ${totalClass}">${totalText}</td>
-              <td class="text-center text-slate-400">-</td>
-              <td class="text-center ${checkboxClass}" title="${titleAttr}">
-                <input type="checkbox" ${isPaid ? "checked" : ""} onchange="toggleOpen2Payment('${safeKey}')" class="cursor-pointer" />
-              </td>
-              <td class="text-center text-[11px]" style="${noteStyle}">${noteText}</td>
-            </tr>
-          `;
-        }
-      });
-
-      if (!summaryRowsHtml) {
-        summaryRowsHtml = `<tr><td colspan="9" class="py-2.5 px-2 text-center text-slate-400 italic text-[11px]">Chưa có dữ liệu thống kê.</td></tr>`;
-      }
-
-      const btcThuVeValue = -negAfterBringBackSum;
-      const isYes = getOpen2BtcYesNo() === "YES";
-      const isYesColor = isYes ? "#16a34a" : "#dc2626";
-      const bringBackText = sumBringBack > 0 ? `+${sumBringBack}` : "-";
-      const bringBackColor = sumBringBack > 0 ? "#059669" : "#94a3b8";
-      const btcThuVeColor = btcThuVeValue < 0 ? "#dc2626" : "#0f172a";
-
-      return `
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mt-3 mb-4 sum-table-container">
-          <div class="px-3 py-1.5 bg-slate-100/90 text-slate-800 border-b border-slate-200 flex items-center justify-between">
-            <span class="text-[11px] font-black uppercase tracking-wide">
-              <i class="fa-solid fa-square-poll-vertical text-slate-700 mr-1"></i>TỔNG HỢP KÈO TRUYỀN THỐNG
-            </span>
-            <span class="text-[10px] font-bold text-slate-500">OPEN 2</span>
-          </div>
-
-          <div class="w-full sum-table-container">
-            <table class="day-summary-table sum-table-responsive">
-              <colgroup>
-                <col style="width:17%;" />
-                <col style="width:7.5%;" />
-                <col style="width:7.5%;" />
-                <col style="width:8.5%;" />
-                <col style="width:10%;" />
-                <col style="width:10.5%;" />
-                <col style="width:9.5%;" />
-                <col style="width:8.5%;" />
-                <col style="width:21%;" />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th class="text-left">PICK THỦ</th>
-                  <th class="text-center">TRẬN</th>
-                  <th class="text-center">WIN</th>
-                  <th class="text-center">LOSE</th>
-                  <th class="text-center">BỎ TÚI</th>
-                  <th class="text-center">TỔNG</th>
-                  <th class="text-center">NGHỈ</th>
-                  <th class="text-center">THỰC</th>
-                  <th class="text-center">NOTE</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${summaryRowsHtml}
-              </tbody>
-            </table>
-          </div>
-
-          <div class="bg-slate-50 border-t border-slate-200 overflow-x-auto">
-            <table class="cmtd-btc-foot-table min-w-[540px]">
-              <colgroup>
-                <col style="width:17%;" />
-                <col style="width:7.5%;" />
-                <col style="width:7.5%;" />
-                <col style="width:8.5%;" />
-                <col style="width:10%;" />
-                <col style="width:10.5%;" />
-                <col style="width:9.5%;" />
-                <col style="width:8.5%;" />
-                <col style="width:21%;" />
-              </colgroup>
-              <tbody>
-                <tr>
-                  <td class="text-left text-slate-900 uppercase">TỔNG BTC THU VỀ</td>
-                  <td class="text-center text-slate-400">-</td>
-                  <td class="text-center text-slate-400">-</td>
-                  <td class="text-center text-slate-400">-</td>
-                  <td class="text-center" style="color:${bringBackColor};">${bringBackText}</td>
-                  <td class="text-center" style="color:${btcThuVeColor};">${btcThuVeValue}</td>
-                  <td class="text-center text-slate-400">-</td>
-                  <td class="text-center text-slate-400">-</td>
-                  <td class="text-center">
-                    <div class="inline-flex items-center justify-center gap-1">
-                      <span class="inline-block w-3 h-3 rounded-full shrink-0" style="background:${isYesColor};"></span>
-                      <select onchange="handleOpen2BtcYesNoChange(this)" style="color:${isYesColor};" class="text-[10px] sm:text-[11px] font-extrabold bg-white border border-slate-300 rounded px-1.5 py-0.5 cursor-pointer">
-                        <option value="YES" ${isYes ? "selected" : ""}>CÓ</option>
-                        <option value="NO" ${!isYes ? "selected" : ""}>KHÔNG</option>
-                      </select>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div class="px-2.5 sm:px-3 py-2.5 bg-white border-t border-slate-200 flex items-center justify-between text-xs sm:text-sm font-black">
-            <span class="text-slate-900 uppercase tracking-tight">TỔNG BTC THỰC THU:</span>
-            <span class="text-slate-900">${sumThucThu}</span>
-          </div>
-        </div>
-      `;
-    }
 
     function handleOpen2ScoreInput(idx, field, val) {
       if (!miniGame1Open2Matches[idx]) return;
@@ -449,15 +456,15 @@
       if (!resCell) return;
       if (!Number.isNaN(sA) && !Number.isNaN(sB)) {
         if (sA > sB) {
-          resCell.innerHTML = "<span style='background:#dcfce7;color:#15803d;padding:3px 8px;border-radius:999px;font-weight:800;font-size:12px;'>Team A</span>";
+          resCell.innerHTML = "<span style='background:#dcfce7;color:#15803d;padding:2px 7px;border-radius:999px;font-weight:800;font-size:11px;'>Team A</span>";
           if (cellA) cellA.style.background = "#dcfce7"; if (cellB) cellB.style.background = "#fee2e2";
           if (inpA) inpA.style.color = "#15803d"; if (inpB) inpB.style.color = "#b91c1c";
         } else if (sB > sA) {
-          resCell.innerHTML = "<span style='background:#e0f2fe;color:#0369a1;padding:3px 8px;border-radius:999px;font-weight:800;font-size:12px;'>Team B</span>";
+          resCell.innerHTML = "<span style='background:#e0f2fe;color:#0369a1;padding:2px 7px;border-radius:999px;font-weight:800;font-size:11px;'>Team B</span>";
           if (cellB) cellB.style.background = "#dcfce7"; if (cellA) cellA.style.background = "#fee2e2";
           if (inpB) inpB.style.color = "#15803d"; if (inpA) inpA.style.color = "#b91c1c";
         } else {
-          resCell.innerHTML = "<span style='background:#fef9c3;color:#a16207;padding:3px 8px;border-radius:999px;font-weight:800;font-size:12px;'>Hòa</span>";
+          resCell.innerHTML = "<span style='background:#fef9c3;color:#a16207;padding:2px 7px;border-radius:999px;font-weight:800;font-size:11px;'>Hòa</span>";
           if (cellA) cellA.style.background = "#fef9c3"; if (cellB) cellB.style.background = "#fef9c3";
         }
       } else {
@@ -466,6 +473,7 @@
     }
 
     function renderMiniGame1Open2ExcelTab(container) {
+      ensureOpen2Styles();
       syncOpen2MatchesFromRoster(false);
       const matches = miniGame1Open2Matches;
       const comp = computeOpenStats(matches, mini1Open2RosterA.map(x => x.name), mini1Open2RosterB.map(x => x.name), mini1Open2KeoMode);
@@ -480,47 +488,67 @@
           const c = item.color || (teamKey === 'A' ? '#15803d' : '#0369a1');
           const safeName = (item.name || "").replace(/"/g, '&quot;');
           return `
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid #e2e8f0;background:${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};gap:8px;">
-              <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
-                <span style="display:inline-block;width:9px;height:9px;border-radius:999px;background:${c};flex-shrink:0;"></span>
-                <span style="font-weight:700;color:${c};white-space:nowrap;">${item.rankLabel}.</span>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-bottom:1px solid #e2e8f0;background:${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};gap:6px;">
+              <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;">
+                <span style="display:inline-block;width:8px;height:8px;border-radius:999px;background:${c};box-shadow:0 0 6px ${c};flex-shrink:0;"></span>
+                <span style="font-weight:800;color:${c};white-space:nowrap;font-size:11.5px;">${item.rankLabel}.</span>
                 <input type="text" value="${safeName}" onchange="updateOpen2RosterName('${teamKey}', ${idx}, this.value)"
-                  style="border:1px solid transparent;background:transparent;font-weight:700;color:${c};font-size:14px;width:100%;padding:2px 6px;border-radius:6px;"
-                  onfocus="this.style.borderColor='#94a3b8';this.style.background='#fff';" onblur="this.style.borderColor='transparent';this.style.background='transparent';" />
+                  style="border:1px solid color-mix(in srgb, ${c} 28%, transparent);background:color-mix(in srgb, ${c} 8%, #ffffff);font-weight:800;color:${c};font-size:12px;width:100%;padding:2px 7px;border-radius:999px;min-width:0;"
+                  onfocus="this.style.borderColor='${c}';this.style.background='#fff';" onblur="this.style.borderColor='color-mix(in srgb, ${c} 28%, transparent)';this.style.background='color-mix(in srgb, ${c} 8%, #ffffff)';" />
               </div>
-              <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
-                <button type="button" ${idx === 0 ? 'disabled' : ''} onclick="moveOpen2Roster('${teamKey}', ${idx}, -1)" style="border:none;background:transparent;cursor:pointer;opacity:${idx === 0 ? 0.3 : 1};">↑</button>
-                <button type="button" ${idx === roster.length - 1 ? 'disabled' : ''} onclick="moveOpen2Roster('${teamKey}', ${idx}, 1)" style="border:none;background:transparent;cursor:pointer;opacity:${idx === roster.length - 1 ? 0.3 : 1};">↓</button>
-                <button type="button" onclick="editOpen2RosterPrompt('${teamKey}', ${idx})" style="border:none;background:transparent;cursor:pointer;color:#2563eb;">✎</button>
-                <button type="button" onclick="clearOpen2Roster('${teamKey}', ${idx})" style="border:none;background:transparent;cursor:pointer;color:#dc2626;">🗑</button>
+              <div style="display:flex;align-items:center;gap:3px;flex-shrink:0;font-size:12px;">
+                <button type="button" ${idx === 0 ? 'disabled' : ''} onclick="moveOpen2Roster('${teamKey}', ${idx}, -1)" style="border:none;background:transparent;cursor:pointer;opacity:${idx === 0 ? 0.3 : 1};padding:0 2px;">↑</button>
+                <button type="button" ${idx === roster.length - 1 ? 'disabled' : ''} onclick="moveOpen2Roster('${teamKey}', ${idx}, 1)" style="border:none;background:transparent;cursor:pointer;opacity:${idx === roster.length - 1 ? 0.3 : 1};padding:0 2px;">↓</button>
+                <button type="button" onclick="editOpen2RosterPrompt('${teamKey}', ${idx})" style="border:none;background:transparent;cursor:pointer;color:#2563eb;padding:0 2px;">✎</button>
+                <button type="button" onclick="clearOpen2Roster('${teamKey}', ${idx})" style="border:none;background:transparent;cursor:pointer;color:#dc2626;padding:0 2px;">🗑</button>
               </div>
             </div>`;
         }).join('');
-        return `<div style="border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;margin-bottom:12px;"><div style="background:${headerBg};color:#fff;padding:9px 14px;font-weight:800;font-size:13px;display:flex;align-items:center;gap:8px;"><span style="width:10px;height:10px;border-radius:999px;border:2px solid #fff;background:${dotColor};display:inline-block;"></span><span>${title} (${roster.filter(x => x.name).length} VĐV)</span></div><div>${rows}</div></div>`;
+        return `<div style="border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;margin-bottom:10px;"><div style="background:${headerBg};color:#fff;padding:8px 12px;font-weight:800;font-size:12px;display:flex;align-items:center;gap:8px;"><span style="width:9px;height:9px;border-radius:999px;border:2px solid #fff;background:${dotColor};display:inline-block;"></span><span>${title} (${roster.filter(x => x.name).length} VĐV)</span></div><div>${rows}</div></div>`;
       };
 
       const scheduleRowsHtml = matches.map((m, idx) => {
         const sA = parseScoreVal(m.scoreA), sB = parseScoreVal(m.scoreB);
         let resText = "<span style='color:#64748b;'>-</span>", scoreABg = "#ffffff", scoreBBg = "#ffffff", scoreAColor = "#0f172a", scoreBColor = "#0f172a";
         if (!Number.isNaN(sA) && !Number.isNaN(sB)) {
-          if (sA > sB) { resText = "<span style='background:#dcfce7;color:#15803d;padding:3px 8px;border-radius:999px;font-weight:800;font-size:12px;'>Team A</span>"; scoreABg = "#dcfce7"; scoreAColor = "#15803d"; scoreBBg = "#fee2e2"; scoreBColor = "#b91c1c"; }
-          else if (sB > sA) { resText = "<span style='background:#e0f2fe;color:#0369a1;padding:3px 8px;border-radius:999px;font-weight:800;font-size:12px;'>Team B</span>"; scoreBBg = "#dcfce7"; scoreBColor = "#15803d"; scoreABg = "#fee2e2"; scoreAColor = "#b91c1c"; }
-          else { resText = "<span style='background:#fef9c3;color:#a16207;padding:3px 8px;border-radius:999px;font-weight:800;font-size:12px;'>Hòa</span>"; scoreABg = "#fef9c3"; scoreBBg = "#fef9c3"; }
+          if (sA > sB) { resText = "<span style='background:#dcfce7;color:#15803d;padding:2px 7px;border-radius:999px;font-weight:800;font-size:10.5px;'>Team A</span>"; scoreABg = "#dcfce7"; scoreAColor = "#15803d"; scoreBBg = "#fee2e2"; scoreBColor = "#b91c1c"; }
+          else if (sB > sA) { resText = "<span style='background:#e0f2fe;color:#0369a1;padding:2px 7px;border-radius:999px;font-weight:800;font-size:10.5px;'>Team B</span>"; scoreBBg = "#dcfce7"; scoreBColor = "#15803d"; scoreABg = "#fee2e2"; scoreAColor = "#b91c1c"; }
+          else { resText = "<span style='background:#fef9c3;color:#a16207;padding:2px 7px;border-radius:999px;font-weight:800;font-size:10.5px;'>Hòa</span>"; scoreABg = "#fef9c3"; scoreBBg = "#fef9c3"; }
         }
-        const keoCell = mini1Open2KeoMode === 'free' ? `<td><input type="number" value="${m.customWin}" onchange="updateOpen2MatchKeo(${idx}, 'customWin', this.value)" style="width:52px;" /> / <input type="number" value="${m.customLose}" onchange="updateOpen2MatchKeo(${idx}, 'customLose', this.value)" style="width:56px;" /></td>` : "";
+        const keoCell = mini1Open2KeoMode === 'free'
+          ? `<td><input type="number" value="${m.customWin}" onchange="updateOpen2MatchKeo(${idx}, 'customWin', this.value)" style="width:42px;font-size:10.5px;border:1px solid #cbd5e1;border-radius:4px;padding:2px;" /> / <input type="number" value="${m.customLose}" onchange="updateOpen2MatchKeo(${idx}, 'customLose', this.value)" style="width:46px;font-size:10.5px;border:1px solid #cbd5e1;border-radius:4px;padding:2px;" /></td>`
+          : "";
         return `
           <tr data-open2-match-idx="${idx}">
-            <td style="text-align:center;font-weight:700;">${m.code}</td><td style="text-align:center;font-weight:700;background:#f1f5f9;">${m.round}</td>
-            <td style="text-align:center;">${m.court}</td><td>${m.category}</td><td style="color:#475569;font-size:12px;">${m.pairLabel}</td>
-            <td style="font-weight:700;color:#15803d;">${m.a1 || "-"}</td><td style="font-weight:700;color:#15803d;">${m.a2 || "-"}</td>
-            <td style="font-weight:700;color:#0369a1;">${m.b1 || "-"}</td><td style="font-weight:700;color:#0369a1;">${m.b2 || "-"}</td>
-            <td data-open2-score-cell="A" style="text-align:center;background:${scoreABg};"><input type="number" min="0" data-open2-side="A" value="${m.scoreA}" oninput="handleOpen2ScoreInput(${idx}, 'scoreA', this.value)" onchange="updateOpen2Field(${idx}, 'scoreA', this.value)" style="width:56px;text-align:center;font-weight:800;color:${scoreAColor};background:transparent;border:1px solid #cbd5e1;border-radius:6px;padding:3px;" /></td>
-            <td data-open2-score-cell="B" style="text-align:center;background:${scoreBBg};"><input type="number" min="0" data-open2-side="B" value="${m.scoreB}" oninput="handleOpen2ScoreInput(${idx}, 'scoreB', this.value)" onchange="updateOpen2Field(${idx}, 'scoreB', this.value)" style="width:56px;text-align:center;font-weight:800;color:${scoreBColor};background:transparent;border:1px solid #cbd5e1;border-radius:6px;padding:3px;" /></td>
-            ${keoCell}<td data-open2-result="1" style="text-align:center;font-weight:700;">${resText}</td>
+            <td style="text-align:center;font-weight:800;">${m.code}</td>
+            <td style="text-align:center;font-weight:800;background:#f1f5f9;">${m.round}</td>
+            <td>${renderOpen2VdvChip(m.a1, "#15803d")}</td>
+            <td>${renderOpen2VdvChip(m.a2, "#15803d")}</td>
+            <td>${renderOpen2VdvChip(m.b1, "#0369a1")}</td>
+            <td>${renderOpen2VdvChip(m.b2, "#0369a1")}</td>
+            <td data-open2-score-cell="A" style="text-align:center;background:${scoreABg};"><input type="number" min="0" data-open2-side="A" value="${m.scoreA}" oninput="handleOpen2ScoreInput(${idx}, 'scoreA', this.value)" onchange="updateOpen2Field(${idx}, 'scoreA', this.value)" class="cmtd-open2-score-input" style="color:${scoreAColor};" /></td>
+            <td data-open2-score-cell="B" style="text-align:center;background:${scoreBBg};"><input type="number" min="0" data-open2-side="B" value="${m.scoreB}" oninput="handleOpen2ScoreInput(${idx}, 'scoreB', this.value)" onchange="updateOpen2Field(${idx}, 'scoreB', this.value)" class="cmtd-open2-score-input" style="color:${scoreBColor};" /></td>
+            ${keoCell}
+            <td data-open2-result="1" style="text-align:center;font-weight:700;">${resText}</td>
+            <td style="text-align:center;"><span class="cmtd-open2-pill-court">${m.court}</span></td>
+            <td style="text-align:center;"><span class="cmtd-open2-pill-cat">${m.category}</span></td>
+            <td style="color:#475569;font-size:10.5px;font-weight:600;">${m.pairLabel}</td>
           </tr>`;
       }).join('');
 
-      const traditionalSummaryHtml = buildOpen2TraditionalSummaryHtml(comp);
+      let sumBringBack = 0, sumThucThu = 0, sumAmThucTe = 0;
+      const fundRowsHtml = comp.allVdvs.map(v => {
+        const st = comp.stats[v] || { played: 0, winK: 0, loseK: 0, total: 0 };
+        const payKey = `open2_${v}`; const isPaid = mini1Open2Payment[payKey] || false;
+        let bringBack = 0;
+        if (st.played >= 4 && st.total > 0) { bringBack = st.total; sumBringBack += bringBack; }
+        if (st.total < 0) { sumAmThucTe += st.total; if (isPaid) sumThucThu += Math.abs(st.total); }
+        const noteText = st.total < 0 ? (isPaid ? "Đã nộp" : "Chưa nộp") : (st.total > 0 ? (isPaid ? "Đã nhận" : "Chưa nhận quỹ") : "-");
+        return `<tr><td>${renderOpen2VdvChip(v)}</td><td style="text-align:center;">${st.played}</td><td style="text-align:right;" class="number-pos">${st.winK > 0 ? `+${st.winK}` : ''}</td><td style="text-align:right;" class="number-neg">${st.loseK < 0 ? st.loseK : ''}</td><td style="text-align:right;" class="number-pos">${bringBack > 0 ? `+${bringBack}` : ''}</td><td style="text-align:right;font-weight:700;" class="${st.total < 0 ? 'number-neg' : (st.total > 0 ? 'number-pos' : 'number-zero')}">${st.total > 0 ? `+${st.total}` : st.total}</td><td style="text-align:center;"><input type="checkbox" ${isPaid ? 'checked' : ''} onclick="toggleOpen2Payment('${payKey}')" /></td><td style="text-align:center;">${noteText}</td></tr>`;
+      }).join('');
+
+      const btcThuVeCalculated = sumAmThucTe + sumBringBack;
+      const quyCon = sumThucThu - Math.abs(btcThuVeCalculated);
 
       const buildTeamStats = (roster, side) => {
         let sumMale = 0, sumMixOrFemale = 0, sumTotal = 0, sumTarget = 0;
@@ -532,8 +560,8 @@
           });
           const total = maleCount + otherCount, ok = total === item.target;
           sumMale += maleCount; sumMixOrFemale += otherCount; sumTotal += total; sumTarget += item.target;
-          const sideBadge = side === 'A' ? '<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:999px;font-weight:700;font-size:12px;">Team A</span>' : '<span style="background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:999px;font-weight:700;font-size:12px;">Team B</span>';
-          return `<tr style="background:${ok ? '#f0fdf4' : '#fef2f2'};"><td style="text-align:center;">${sideBadge}</td><td style="text-align:center;font-weight:700;color:${item.color};">${item.rankLabel}</td><td style="font-weight:700;color:${item.color};">${name || "-"}</td><td style="text-align:center;background:#eff6ff;color:#1d4ed8;font-weight:700;">${maleCount}</td><td style="text-align:center;background:#fdf4ff;color:#a21caf;font-weight:700;">${otherCount}</td><td style="text-align:center;font-weight:800;background:${ok ? '#dcfce7' : '#fee2e2'};color:${ok ? '#15803d' : '#b91c1c'};">${total}</td><td style="text-align:center;font-weight:700;">${item.target}</td><td style="text-align:center;"><span style="display:inline-block;padding:2px 10px;border-radius:999px;font-weight:800;font-size:12px;background:${ok ? '#16a34a' : '#dc2626'};color:#fff;">${ok ? 'Đạt' : 'Kiểm tra'}</span></td></tr>`;
+          const sideBadge = side === 'A' ? '<span style="background:#dcfce7;color:#15803d;padding:2px 7px;border-radius:999px;font-weight:700;font-size:10.5px;">Team A</span>' : '<span style="background:#e0f2fe;color:#0369a1;padding:2px 7px;border-radius:999px;font-weight:700;font-size:10.5px;">Team B</span>';
+          return `<tr style="background:${ok ? '#f0fdf4' : '#fef2f2'};"><td style="text-align:center;">${sideBadge}</td><td style="text-align:center;font-weight:700;color:${item.color};">${item.rankLabel}</td><td>${renderOpen2VdvChip(name, item.color)}</td><td style="text-align:center;background:#eff6ff;color:#1d4ed8;font-weight:700;">${maleCount}</td><td style="text-align:center;background:#fdf4ff;color:#a21caf;font-weight:700;">${otherCount}</td><td style="text-align:center;font-weight:800;background:${ok ? '#dcfce7' : '#fee2e2'};color:${ok ? '#15803d' : '#b91c1c'};">${total}</td><td style="text-align:center;font-weight:700;">${item.target}</td><td style="text-align:center;"><span style="display:inline-block;padding:2px 8px;border-radius:999px;font-weight:800;font-size:10.5px;background:${ok ? '#16a34a' : '#dc2626'};color:#fff;">${ok ? 'Đạt' : 'Kiểm tra'}</span></td></tr>`;
         }).join('');
         return { rows, sumMale, sumMixOrFemale, sumTotal, sumTarget };
       };
@@ -543,21 +571,130 @@
       const keoDropdownHtml = typeof renderKeoSelectDropdown === 'function' ? renderKeoSelectDropdown(mini1Open2KeoMode, 'changeOpen2KeoMode') : "";
 
       container.innerHTML = colorizeHamText(`
-        <div class="card" style="padding:16px;">
-          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
-            <div><h2 style="margin:0;">🏆 TỔNG HỢP KẾT QUẢ - ${titlesConfig.subOpen2 || "Mini Game Open 2"}</h2><div style="color:#d97706;font-size:13px;font-weight:600;">Đã đấu: ${playedCount}/${matches.length} Trận (14 lượt × 2 sân)</div></div>
-            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">${keoDropdownHtml}<button class="btn" onclick="resetOpen2Roster()">↺ Khôi phục VĐV &amp; 28 trận mặc định</button></div>
+        <div class="card cmtd-open2-card">
+          <div class="cmtd-open2-header">
+            <div>
+              <h2 class="cmtd-open2-title">🏆 TỔNG HỢP KẾT QUẢ - ${titlesConfig.subOpen2 || "Mini Game Open 2"}</h2>
+              <div style="color:#d97706;font-size:12px;font-weight:700;">Đã đấu: ${playedCount}/${matches.length} Trận (14 lượt × 2 sân)</div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+              ${keoDropdownHtml}
+              <button class="btn" style="font-size:11.5px;padding:6px 10px;" onclick="resetOpen2Roster()">↺ Khôi phục VĐV &amp; 28 trận mặc định</button>
+            </div>
           </div>
-          <div class="table-wrap" style="margin-bottom:18px;"><table class="data-table"><thead><tr style="background:#0f172a;color:#fff;"><th>TÊN ĐỘI</th><th style="text-align:center;">SỐ TRẬN THẮNG</th><th style="text-align:center;">TỔNG ĐIỂM GHI ĐƯỢC</th><th style="text-align:center;">HIỆU SỐ ĐIỂM</th><th style="text-align:center;">TRẠNG THÁI</th></tr></thead><tbody><tr style="background:#f0fdf4;"><td style="font-weight:800;"><span style="display:inline-block;width:9px;height:9px;border-radius:999px;background:#16a34a;margin-right:8px;"></span>TEAM A</td><td style="text-align:center;font-weight:800;">${winA}</td><td style="text-align:center;font-weight:800;">${scoreAAll}</td><td style="text-align:center;font-weight:800;color:${diffA >= 0 ? '#15803d' : '#dc2626'};">${diffA > 0 ? `+${diffA}` : diffA}</td><td style="text-align:center;font-weight:800;">${statusA}</td></tr><tr style="background:#eff6ff;"><td style="font-weight:800;"><span style="display:inline-block;width:9px;height:9px;border-radius:999px;background:#0284c7;margin-right:8px;"></span>TEAM B</td><td style="text-align:center;font-weight:800;">${winB}</td><td style="text-align:center;font-weight:800;">${scoreBAll}</td><td style="text-align:center;font-weight:800;color:${diffB >= 0 ? '#15803d' : '#dc2626'};">${diffB > 0 ? `+${diffB}` : diffB}</td><td style="text-align:center;font-weight:800;">${statusB}</td></tr></tbody></table></div>
-          <h3 style="margin-bottom:10px;">👥 DANH SÁCH VĐV - ${titlesConfig.subOpen2 || "Mini Game Open 2"}</h3>
+
+          <div class="cmtd-open2-table-wrap" style="margin-bottom:14px;">
+            <table class="cmtd-open2-stats-table" style="min-width:480px;">
+              <thead>
+                <tr style="background:#0f172a;color:#fff;">
+                  <th>TÊN ĐỘI</th>
+                  <th style="text-align:center;">THẮNG</th>
+                  <th style="text-align:center;">ĐIỂM</th>
+                  <th style="text-align:center;">HIỆU SỐ</th>
+                  <th style="text-align:center;">TRẠNG THÁI</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr style="background:#f0fdf4;">
+                  <td style="font-weight:800;"><span style="display:inline-block;width:8px;height:8px;border-radius:999px;background:#16a34a;margin-right:6px;"></span>TEAM A</td>
+                  <td style="text-align:center;font-weight:800;">${winA}</td>
+                  <td style="text-align:center;font-weight:800;">${scoreAAll}</td>
+                  <td style="text-align:center;font-weight:800;color:${diffA >= 0 ? '#15803d' : '#dc2626'};">${diffA > 0 ? `+${diffA}` : diffA}</td>
+                  <td style="text-align:center;font-weight:800;">${statusA}</td>
+                </tr>
+                <tr style="background:#eff6ff;">
+                  <td style="font-weight:800;"><span style="display:inline-block;width:8px;height:8px;border-radius:999px;background:#0284c7;margin-right:6px;"></span>TEAM B</td>
+                  <td style="text-align:center;font-weight:800;">${winB}</td>
+                  <td style="text-align:center;font-weight:800;">${scoreBAll}</td>
+                  <td style="text-align:center;font-weight:800;color:${diffB >= 0 ? '#15803d' : '#dc2626'};">${diffB > 0 ? `+${diffB}` : diffB}</td>
+                  <td style="text-align:center;font-weight:800;">${statusB}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 style="margin:0 0 8px 0;font-size:13.5px;font-weight:800;">👥 DANH SÁCH VĐV - ${titlesConfig.subOpen2 || "Mini Game Open 2"}</h3>
           ${renderRosterCard(mini1Open2RosterA, 'A', 'DANH SÁCH TEAM A', '#15803d', '#16a34a')}
           ${renderRosterCard(mini1Open2RosterB, 'B', 'DANH SÁCH TEAM B', '#0369a1', '#0284c7')}
-          <h3>2. Bảng Lịch Thi Đấu (${matches.length} trận / 14 lượt / 2 sân)</h3>
-          <div class="table-wrap" style="margin-bottom:18px;"><table class="data-table"><thead><tr><th style="width:65px;text-align:center;">Mã</th><th style="width:60px;text-align:center;">Lượt</th><th style="width:75px;text-align:center;">Sân</th><th style="width:105px;">Nội dung</th><th>Cặp hạng</th><th>Team A – VĐV 1</th><th>Team A – VĐV 2</th><th>Team B – VĐV 1</th><th>Team B – VĐV 2</th><th style="width:76px;text-align:center;">Điểm A</th><th style="width:76px;text-align:center;">Điểm B</th>${mini1Open2KeoMode === 'free' ? '<th style="width:125px;">Kèo W/L</th>' : ''}<th style="width:110px;text-align:center;">Kết quả</th></tr></thead><tbody>${scheduleRowsHtml}</tbody></table></div>
-          <h3>3. Tổng Hợp Kèo Truyền Thống</h3>
-          ${traditionalSummaryHtml}
-          <h3>4. Thống Kê Số Trận &amp; Mục Tiêu VĐV</h3>
-          <div class="table-wrap"><table class="data-table"><thead><tr><th style="text-align:center;">Team</th><th style="width:90px;text-align:center;">Hạng</th><th>Tên VĐV</th><th style="width:90px;text-align:center;">Đôi nam</th><th style="width:125px;text-align:center;">Nam nữ / Đôi nữ</th><th style="width:100px;text-align:center;">Tổng trận</th><th style="width:85px;text-align:center;">Mục tiêu</th><th style="width:95px;text-align:center;">Kiểm tra</th></tr></thead><tbody>${stA.rows}${stB.rows}</tbody><tfoot><tr><td colspan="3" style="font-weight:800;">TỔNG LƯỢT VĐV</td><td style="text-align:center;font-weight:800;">${stA.sumMale + stB.sumMale}</td><td style="text-align:center;font-weight:800;">${stA.sumMixOrFemale + stB.sumMixOrFemale}</td><td style="text-align:center;font-weight:800;">${totalTurns}</td><td style="text-align:center;font-weight:800;">/ 4 = ${totalTurns / 4} trận</td><td style="text-align:center;font-weight:800;">${matches.length} trận</td></tr></tfoot></table></div>
+
+          <h3 style="margin:12px 0 6px 0;font-size:13.5px;font-weight:800;">2. Bảng Lịch Thi Đấu (${matches.length} trận / 14 lượt / 2 sân)</h3>
+          <div class="cmtd-open2-table-wrap" style="margin-bottom:14px;">
+            <table class="cmtd-open2-schedule-table">
+              <thead>
+                <tr>
+                  <th style="width:54px;text-align:center;">Mã</th>
+                  <th style="width:50px;text-align:center;">Lượt</th>
+                  <th>Team A – VĐV 1</th>
+                  <th>Team A – VĐV 2</th>
+                  <th>Team B – VĐV 1</th>
+                  <th>Team B – VĐV 2</th>
+                  <th style="width:62px;text-align:center;">Điểm A</th>
+                  <th style="width:62px;text-align:center;">Điểm B</th>
+                  ${mini1Open2KeoMode === 'free' ? '<th style="width:105px;text-align:center;">Kèo W/L</th>' : ''}
+                  <th style="width:86px;text-align:center;">Kết quả</th>
+                  <th style="width:66px;text-align:center;">Sân</th>
+                  <th style="width:88px;text-align:center;">Nội dung</th>
+                  <th>Cặp hạng</th>
+                </tr>
+              </thead>
+              <tbody>${scheduleRowsHtml}</tbody>
+            </table>
+          </div>
+
+          <h3 style="margin:12px 0 6px 0;font-size:13.5px;font-weight:800;">3. Tổng Hợp Kèo &amp; Quỹ BTC</h3>
+          <div class="cmtd-open2-table-wrap" style="margin-bottom:14px;">
+            <table class="cmtd-open2-fund-table">
+              <thead>
+                <tr style="background:#0f172a;color:#fff;">
+                  <th>VĐV</th>
+                  <th style="text-align:center;">Số trận</th>
+                  <th style="text-align:right;">Thắng kèo</th>
+                  <th style="text-align:right;">Thua kèo</th>
+                  <th style="text-align:right;">Mang về</th>
+                  <th style="text-align:right;">Tổng</th>
+                  <th style="text-align:center;">Xác nhận</th>
+                  <th style="text-align:center;">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>${fundRowsHtml}</tbody>
+              <tfoot>
+                <tr style="background:#f8fafc;">
+                  <td colspan="4" style="font-weight:800;">BTC thu về: ${btcThuVeCalculated > 0 ? `+${btcThuVeCalculated}` : btcThuVeCalculated} | Thực thu: ${sumThucThu}</td>
+                  <td style="text-align:right;font-weight:800;">${sumBringBack > 0 ? `+${sumBringBack}` : sumBringBack}</td>
+                  <td colspan="3" style="text-align:right;font-weight:800;">Quỹ còn: ${quyCon > 0 ? `+${quyCon}` : quyCon}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <h3 style="margin:12px 0 6px 0;font-size:13.5px;font-weight:800;">4. Thống Kê Số Trận &amp; Mục Tiêu VĐV</h3>
+          <div class="cmtd-open2-table-wrap">
+            <table class="cmtd-open2-stats-table">
+              <thead>
+                <tr style="background:#0f172a;color:#fff;">
+                  <th style="text-align:center;">Team</th>
+                  <th style="text-align:center;">Hạng</th>
+                  <th>Tên VĐV</th>
+                  <th style="text-align:center;">Đôi nam</th>
+                  <th style="text-align:center;">Nam nữ / Đôi nữ</th>
+                  <th style="text-align:center;">Tổng trận</th>
+                  <th style="text-align:center;">Mục tiêu</th>
+                  <th style="text-align:center;">Kiểm tra</th>
+                </tr>
+              </thead>
+              <tbody>${stA.rows}${stB.rows}</tbody>
+              <tfoot>
+                <tr style="background:#f8fafc;">
+                  <td colspan="3" style="font-weight:800;">TỔNG LƯỢT VĐV</td>
+                  <td style="text-align:center;font-weight:800;">${stA.sumMale + stB.sumMale}</td>
+                  <td style="text-align:center;font-weight:800;">${stA.sumMixOrFemale + stB.sumMixOrFemale}</td>
+                  <td style="text-align:center;font-weight:800;">${totalTurns}</td>
+                  <td style="text-align:center;font-weight:800;">/ 4 = ${totalTurns / 4} trận</td>
+                  <td style="text-align:center;font-weight:800;">${matches.length} trận</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         </div>
       `);
     }

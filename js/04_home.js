@@ -61,8 +61,13 @@
 
     function setDayFreeKeoEnabled(dateStr, enabled) {
       if (!dateStr) return;
+      const nextEnabled = !!enabled;
       const o = getDayStatusObj(dateStr, true);
-      o.showFreeKeo = !!enabled;
+      o.showFreeKeo = nextEnabled;
+      if (!nextEnabled) {
+        setTableYesNoOption(dateStr, "free_stat", "NO");
+      }
+      recalculateAndSyncDailySummaryTransfer(dateStr);
       saveDataToFirestore();
       updateFreeKeoHeaderButton(dateStr);
       renderCurrentTab();
@@ -214,8 +219,9 @@
       const yesDayRows = [];
 
       (dates || []).forEach(dStr => {
+        const isFreeEnabled = isDayFreeKeoEnabled(dStr);
         const isNormalYes = getTableYesNoOption(dStr, "normal_stat") === "YES";
-        const isFreeYes = getTableYesNoOption(dStr, "free_stat") === "YES";
+        const isFreeYes = isFreeEnabled && getTableYesNoOption(dStr, "free_stat") === "YES";
         const isMainYes = getTableYesNoOption(dStr, "day_main") === "YES";
         if (isNormalYes || isFreeYes || isMainYes) {
           const val = Number(recalculateAndSyncDailySummaryTransfer(dStr) || 0);
@@ -355,9 +361,10 @@
       const matchedDays = (dates || []).filter(dStr => {
         const p = parseDateParts(dStr);
         if (!p || p.year !== targetYear || p.month !== targetMonth) return false;
+        const isFreeEnabled = isDayFreeKeoEnabled(dStr);
         return (
           getTableYesNoOption(dStr, "normal_stat") === "YES" ||
-          getTableYesNoOption(dStr, "free_stat") === "YES" ||
+          (isFreeEnabled && getTableYesNoOption(dStr, "free_stat") === "YES") ||
           getTableYesNoOption(dStr, "day_main") === "YES"
         );
       });
@@ -375,7 +382,7 @@
             totalMonthBtc += val;
             const flags = [];
             if (getTableYesNoOption(dStr, "normal_stat") === "YES") flags.push("Truyền thống");
-            if (getTableYesNoOption(dStr, "free_stat") === "YES") flags.push("Tùy chọn");
+            if (isDayFreeKeoEnabled(dStr) && getTableYesNoOption(dStr, "free_stat") === "YES") flags.push("Tùy chọn");
             if (getTableYesNoOption(dStr, "day_main") === "YES") flags.push("Tổng hợp ngày");
             const dJs = escAbsentJs(dStr);
             return `
@@ -986,6 +993,7 @@
       const o = getDayStatusObj(dateStr, true);
       const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
       const normalMode = dateKeoMode[dateStr] || "default";
+      const isFreeEnabled = isDayFreeKeoEnabled(dateStr);
 
       let normalMatchesOnly = [];
       let freeMatchesOnly = [];
@@ -995,15 +1003,21 @@
       });
 
       const normalStMap = computeFilteredStats(normalMatchesOnly, null, normalMode);
-      const freeStMap = computeFilteredStats(freeMatchesOnly, "free", "free");
-      const combinedStMap = mergeCombinedDayStats(normalStMap, freeStMap);
+      const freeStMap = isFreeEnabled
+        ? computeFilteredStats(freeMatchesOnly, "free", "free")
+        : computeFilteredStats([], "free", "free");
+      const combinedStMap = isFreeEnabled
+        ? mergeCombinedDayStats(normalStMap, freeStMap)
+        : normalStMap;
 
       const normalCalc = computeStatsSummaryCalc(dateStr, normalStMap, true, "normal_stat");
-      const freeCalc = computeStatsSummaryCalc(dateStr, freeStMap, false, "free_stat");
+      const freeCalc = isFreeEnabled
+        ? computeStatsSummaryCalc(dateStr, freeStMap, false, "free_stat")
+        : { btcThuVeValue: 0 };
       const dayMainCalc = computeStatsSummaryCalc(dateStr, combinedStMap, true, "day_main");
 
       const isNormalYes = getTableYesNoOption(dateStr, "normal_stat") === "YES";
-      const isFreeYes = getTableYesNoOption(dateStr, "free_stat") === "YES";
+      const isFreeYes = isFreeEnabled && getTableYesNoOption(dateStr, "free_stat") === "YES";
       const isDayMainYes = getTableYesNoOption(dateStr, "day_main") === "YES";
 
       o.btcThuVeBreakdown = {
@@ -1311,6 +1325,8 @@
     }
 
     function buildFreeMatchTableHtml(dateStr, freeRowsWithIdx) {
+      if (!isDayFreeKeoEnabled(dateStr)) return '';
+
       const hasFree = freeRowsWithIdx.length > 0;
       const freeMatchesOnly = freeRowsWithIdx.map(item => item.m);
 
@@ -1333,7 +1349,7 @@
       });
 
       return `
-        <div class="bg-white rounded-xl shadow-sm border border-indigo-200 overflow-hidden mt-3">
+        <div id="freeKeoSection_${escAbsentAttr(dateStr)}" class="bg-white rounded-xl shadow-sm border border-indigo-200 overflow-hidden mt-3">
           <div class="px-3 py-2 bg-gradient-to-r from-indigo-900 to-blue-800 text-white flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1.5">
               <i class="fa-solid fa-sliders text-amber-300 text-xs"></i>
@@ -1344,7 +1360,7 @@
                 <i class="fa-solid fa-plus text-[10px]"></i>
                 <span>Thêm Trận</span>
               </button>
-              <button type="button" onclick="setDayFreeKeoEnabled('${escAbsentJs(dateStr)}', false)" title="Ẩn bảng kèo tùy chọn ngày này" class="bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold px-2 py-1 rounded-md">
+              <button type="button" onclick="setDayFreeKeoEnabled('${escAbsentJs(dateStr)}', false)" title="Ẩn bảng kèo tùy chọn và thống kê kèo tùy chọn ngày này" class="bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold px-2 py-1 rounded-md">
                 Ẩn
               </button>
             </div>
@@ -1569,13 +1585,14 @@
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-ABSENT] ▲▲▲ */
 
-/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Gộp Kèo Truyền Thống + Kèo Tùy Chọn) ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Gộp Kèo Truyền Thống + Kèo Tùy Chọn khi BẬT) ▼▼▼ BẮT ĐẦU */
     function renderSingleDaySummaryTable(dateStr, matchesHtml, container) {
       const targetContainer = container || document.getElementById("tabContent");
       if (!targetContainer) return;
 
       const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
       const currentMode = dateKeoMode[dateStr] || "default";
+      const isFreeEnabled = isDayFreeKeoEnabled(dateStr);
 
       let normalMatchesOnly = [];
       let freeMatchesOnly = [];
@@ -1585,8 +1602,12 @@
       });
 
       const normalStMap = computeFilteredStats(normalMatchesOnly, null, currentMode);
-      const freeStMap = computeFilteredStats(freeMatchesOnly, "free", "free");
-      const combinedStMap = mergeCombinedDayStats(normalStMap, freeStMap);
+      const freeStMap = isFreeEnabled
+        ? computeFilteredStats(freeMatchesOnly, "free", "free")
+        : computeFilteredStats([], "free", "free");
+      const combinedStMap = isFreeEnabled
+        ? mergeCombinedDayStats(normalStMap, freeStMap)
+        : normalStMap;
 
       const calc = computeStatsSummaryCalc(dateStr, combinedStMap, true, "day_main");
       const { sumBringBack, sumThucThu, sumFine, btcThuVeValue } = calc;
@@ -1624,11 +1645,15 @@
         isYes
       });
 
+      const summaryTitle = isFreeEnabled
+        ? "TỔNG HỢP KÈO NGÀY (TRUYỀN THỐNG + TÙY CHỌN)"
+        : "TỔNG HỢP KÈO NGÀY (TRUYỀN THỐNG)";
+
       const combinedDaySummaryHtml = `
         <div class="bg-white rounded-xl shadow-sm border border-slate-300 overflow-hidden mt-3 sum-table-container">
           <div class="px-3 py-2 bg-slate-900 text-white flex items-center justify-between">
             <span class="font-extrabold text-xs sm:text-sm tracking-tight">
-              <i class="fa-solid fa-table-list text-amber-300 mr-1.5"></i>TỔNG HỢP KÈO NGÀY (TRUYỀN THỐNG + TÙY CHỌN) · ${dateStr}
+              <i class="fa-solid fa-table-list text-amber-300 mr-1.5"></i>${summaryTitle} · ${dateStr}
             </span>
             <span class="text-[10px] font-bold text-slate-300">Chuyển tổng hợp: ${totalTransferredToDaily}</span>
           </div>

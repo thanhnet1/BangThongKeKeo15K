@@ -78,6 +78,29 @@ function getQuarterCollectedTotals() {
     return totals;
 }
 
+function ensureHeaderFundBalanceBadge() {
+    if (document.getElementById('headerFundBalanceBadge')) return;
+    const nav = document.querySelector('.top-nav');
+    if (!nav) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'headerFundBalanceBadge';
+    btn.type = 'button';
+    btn.title = 'Mở Quản lý Quỹ Pick';
+    btn.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:8px;font-size:12px;font-weight:800;border:1px solid rgba(52,211,153,0.55);background:rgba(6,78,59,0.92);color:#a7f3d0;cursor:pointer;white-space:nowrap;';
+    btn.innerHTML = '<i class="fa-solid fa-wallet text-amber-300"></i><span>Quỹ:</span><span id="headerFundBalanceValue">0đ</span>';
+    btn.onclick = function () {
+        if (typeof window.openPickFundView === 'function') window.openPickFundView();
+    };
+    nav.appendChild(btn);
+}
+
+function syncHeaderFundBalance(balance) {
+    ensureHeaderFundBalanceBadge();
+    const el = document.getElementById('headerFundBalanceValue');
+    if (el) el.innerText = formatVND(balance);
+}
+
 function updateFundDashboard() {
     ensureFundStateInitialized();
     const inputInit = document.getElementById('input-initial-fund');
@@ -91,6 +114,7 @@ function updateFundDashboard() {
 }
 
 function calculateFundSummary() {
+    ensureFundStateInitialized();
     let totalManualIncome = window.fundIncomes.reduce((sum, item) => sum + Number(item.amount), 0);
     const quarterTotals = getQuarterCollectedTotals();
     let totalQuartersIncome = Object.values(quarterTotals).reduce((a, b) => a + Number(b), 0);
@@ -112,6 +136,7 @@ function calculateFundSummary() {
     if(document.getElementById('stat-income')) document.getElementById('stat-income').innerText = formatVND(grandTotalIncome);
     if(document.getElementById('stat-expense')) document.getElementById('stat-expense').innerText = formatVND(totalExpense);
     if(document.getElementById('stat-balance')) document.getElementById('stat-balance').innerText = formatVND(currentBalance);
+    syncHeaderFundBalance(currentBalance);
 }
 
 function renderFundMembers() {
@@ -124,9 +149,13 @@ function renderFundMembers() {
     let headerHtml = `<th class="py-3 px-3 w-10 text-center">STT</th><th class="py-3 px-3 min-w-[140px]">Tên Pick Thủ</th>`;
     window.activeQuarterColumns.forEach(col => {
         const c = col.bgColor || "teal";
+        const canDeleteCol = (window.activeQuarterColumns || []).length > 1;
         headerHtml += `
-            <th class="py-2 px-2 text-center bg-${c}-50/80 border-x border-${c}-100 min-w-[130px]">
-                <input type="text" value="${col.title}" onchange="updateDynamicQuarterTitle('${col.id}', 'title', this.value)" class="w-full text-center bg-transparent border-b border-${c}-300 font-bold text-${c}-900 text-xs focus:bg-white outline-none p-0.5 rounded">
+            <th class="py-2 px-2 text-center bg-${c}-50/80 border-x border-${c}-100 min-w-[145px]">
+                <div class="flex items-center gap-1">
+                    <input type="text" value="${col.title}" onchange="updateDynamicQuarterTitle('${col.id}', 'title', this.value)" class="w-full text-center bg-transparent border-b border-${c}-300 font-bold text-${c}-900 text-xs focus:bg-white outline-none p-0.5 rounded">
+                    ${canDeleteCol ? `<button type="button" onclick="deleteQuarterColumn('${col.id}')" title="Xóa quý này" class="text-rose-600 hover:bg-rose-100 rounded px-1 text-[11px] font-black">×</button>` : ''}
+                </div>
             </th>
             <th class="py-2 px-2 text-center bg-${c}-50/50 min-w-[110px]">
                 <input type="text" value="${col.statusTitle}" onchange="updateDynamicQuarterTitle('${col.id}', 'statusTitle', this.value)" class="w-full text-center bg-transparent border-b border-${c}-300 font-bold text-${c}-800 text-xs focus:bg-white outline-none p-0.5 rounded">
@@ -169,11 +198,19 @@ function renderFundMembers() {
     });
 
     if (tfoot) {
+        let sumAllQuarters = 0;
         const footCells = window.activeQuarterColumns.map(col => {
-            const sum = collectedTotalsAll[col.id] || 0;
+            const sum = Number(collectedTotalsAll[col.id] || 0);
+            sumAllQuarters += sum;
             return `<td colspan="2" class="py-2.5 px-2 text-center font-extrabold text-emerald-700">${formatVND(sum)}</td>`;
         }).join('');
-        tfoot.innerHTML = `<tr class="bg-slate-100 border-t border-slate-200"><td colspan="2" class="py-2.5 px-3 text-left font-black text-slate-800">TỔNG ĐÃ THU</td>${footCells}<td></td></tr>`;
+        tfoot.innerHTML = `
+            <tr class="bg-slate-100 border-t border-slate-200">
+                <td colspan="2" class="py-2.5 px-3 text-left font-black text-slate-800">TỔNG ĐÃ THU</td>
+                ${footCells}
+                <td class="py-2.5 px-2 text-center font-black text-emerald-800">${formatVND(sumAllQuarters)}</td>
+            </tr>
+        `;
     }
 }
 
@@ -213,50 +250,6 @@ function renderFundExpenses() {
     });
 }
 
-function syncFundSnapshotToPaymentStatus() {
-    ensureFundStateInitialized();
-    if (typeof paymentStatus === 'object' && paymentStatus) {
-        paymentStatus.__fundManagerState = {
-            updatedAt: Date.now(),
-            initialFund: Number(window.initialFund) || 0,
-            activeQuarterColumns: (window.activeQuarterColumns || []).slice(),
-            fundFeeStatus: Object.assign({}, window.fundFeeStatus || {}),
-            fundIncomes: (window.fundIncomes || []).slice(),
-            fundExpenses: (window.fundExpenses || []).slice()
-        };
-        window.paymentStatus = paymentStatus;
-    }
-}
-
-function applyFundSnapshotFromCloud(incomingPaymentStatus) {
-    const snap = incomingPaymentStatus && incomingPaymentStatus.__fundManagerState;
-    if (!snap || typeof snap !== 'object') return;
-
-    const activeEl = document.activeElement;
-    if (activeEl && activeEl.id === 'input-initial-fund') return;
-
-    if (typeof snap.initialFund === 'number') {
-        window.initialFund = snap.initialFund;
-        localStorage.setItem('pb_initial_fund', String(snap.initialFund));
-    }
-    if (Array.isArray(snap.activeQuarterColumns)) {
-        window.activeQuarterColumns = snap.activeQuarterColumns.slice();
-        localStorage.setItem('pb_quarter_cols', JSON.stringify(window.activeQuarterColumns));
-    }
-    if (snap.fundFeeStatus && typeof snap.fundFeeStatus === 'object') {
-        window.fundFeeStatus = Object.assign({}, snap.fundFeeStatus);
-        localStorage.setItem('pb_fee_status', JSON.stringify(window.fundFeeStatus));
-    }
-    if (Array.isArray(snap.fundIncomes)) {
-        window.fundIncomes = snap.fundIncomes.slice();
-        localStorage.setItem('pb_incomes', JSON.stringify(window.fundIncomes));
-    }
-    if (Array.isArray(snap.fundExpenses)) {
-        window.fundExpenses = snap.fundExpenses.slice();
-        localStorage.setItem('pb_expenses', JSON.stringify(window.fundExpenses));
-    }
-}
-
 function saveFundData() {
     ensureFundStateInitialized();
     localStorage.setItem('pb_fee_status', JSON.stringify(window.fundFeeStatus));
@@ -265,7 +258,16 @@ function saveFundData() {
     localStorage.setItem('pb_initial_fund', String(Number(window.initialFund) || 0));
     localStorage.setItem('pb_quarter_cols', JSON.stringify(window.activeQuarterColumns));
 
-    syncFundSnapshotToPaymentStatus();
+    if (typeof paymentStatus === 'object' && paymentStatus) {
+        paymentStatus.__fundManagerState = {
+            initialFund: Number(window.initialFund) || 0,
+            activeQuarterColumns: window.activeQuarterColumns.slice(),
+            fundFeeStatus: Object.assign({}, window.fundFeeStatus),
+            fundIncomes: window.fundIncomes.slice(),
+            fundExpenses: window.fundExpenses.slice()
+        };
+    }
+
     updateFundDashboard();
     if (typeof autoBackupData === 'function') autoBackupData();
     if (typeof saveDataToFirestore === 'function') saveDataToFirestore();
@@ -414,12 +416,36 @@ function updateInitialFundInput(val) {
 function addQuarterColumn() {
     requireAdminAuth(() => {
         const idx = (window.activeQuarterColumns || []).length + 1;
+        const titleInput = prompt('Tên cột quỹ mới:', `Quỹ Đợt ${idx}`);
+        if (titleInput === null) return;
+        const amtInput = prompt('Mức quỹ mặc định (VNĐ):', '200000');
+        if (amtInput === null) return;
+        const defaultAmt = Number(String(amtInput).replace(/[^\d.-]/g, '')) || 0;
         window.activeQuarterColumns.push({
             id: 'q_custom_' + Date.now(),
-            title: 'Quỹ Đợt ' + idx,
+            title: (titleInput.trim() || `Quỹ Đợt ${idx}`),
             statusTitle: 'Trạng thái',
-            defaultAmt: 200000,
+            defaultAmt,
             bgColor: 'teal'
+        });
+        saveFundData();
+    });
+}
+
+function deleteQuarterColumn(colId) {
+    requireAdminAuth(() => {
+        const cols = window.activeQuarterColumns || [];
+        if (cols.length <= 1) {
+            alert('Cần giữ lại ít nhất 1 cột quỹ.');
+            return;
+        }
+        const target = cols.find(c => c.id === colId);
+        if (!confirm(`Xóa cột quỹ "${target ? target.title : colId}"?`)) return;
+        window.activeQuarterColumns = cols.filter(c => c.id !== colId);
+        Object.keys(window.fundFeeStatus || {}).forEach(k => {
+            if (k.endsWith(`_${colId}_status`) || k.endsWith(`_${colId}_amt`) || k.endsWith(`_${colId}`)) {
+                delete window.fundFeeStatus[k];
+            }
         });
         saveFundData();
     });
@@ -483,7 +509,7 @@ function renderFundManagerFullView(container) {
                 <div class="flex flex-wrap items-center gap-1.5">
                     <button type="button" onclick="addFundTxPrompt('income')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">+ Thu</button>
                     <button type="button" onclick="addFundTxPrompt('expense')" class="bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">+ Chi</button>
-                    <button type="button" onclick="addQuarterColumn()" class="bg-teal-600 hover:bg-teal-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">+ Cột quỹ</button>
+                    <button type="button" onclick="addQuarterColumn()" class="bg-teal-600 hover:bg-teal-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">+ Quý mới</button>
                     <button type="button" onclick="exportFundCsv()" class="bg-amber-400 hover:bg-amber-300 text-slate-900 text-[11px] font-extrabold px-2.5 py-1 rounded-lg">Xuất Excel/CSV</button>
                     <button type="button" onclick="if(typeof goHome==='function')goHome();" class="bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">Quay lại</button>
                 </div>
@@ -510,8 +536,11 @@ function renderFundManagerFullView(container) {
 
             <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
                 <div class="px-3 py-2 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-xs font-extrabold text-slate-800">Bảng đóng quỹ Pick thủ</span>
-                    <input id="member-search" type="text" oninput="renderFundMembers()" placeholder="Tìm Pick thủ..." class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs bg-white" />
+                    <span class="text-xs font-extrabold text-slate-800">Bảng tiền sân các quý</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="addQuarterColumn()" class="bg-teal-700 hover:bg-teal-600 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">+ Thêm quý mới</button>
+                        <input id="member-search" type="text" oninput="renderFundMembers()" placeholder="Tìm Pick thủ..." class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs bg-white" />
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full border-collapse text-xs">
@@ -557,3 +586,13 @@ window.openPickFundView = function() {
     if (typeof updateFreeKeoHeaderButton === 'function') updateFreeKeoHeaderButton('');
     renderFundManagerFullView(document.getElementById('tabContent'));
 };
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+        ensureFundStateInitialized();
+        calculateFundSummary();
+    });
+} else {
+    ensureFundStateInitialized();
+    calculateFundSummary();
+}

@@ -64,13 +64,6 @@
       }
     }
 
-    function syncHeaderExtraControls() {
-      const monthSelect = document.getElementById('headerSummary2027MonthSelect');
-      if (monthSelect && typeof selectedSummary2027Month !== 'undefined') {
-        monthSelect.value = String(selectedSummary2027Month || 1);
-      }
-    }
-
     function mountShell() {
       const navItems = [
         { key: 'pickthu', part: 'pickthu.nav' },
@@ -121,31 +114,6 @@
         topNavEl.appendChild(btn);
       }
 
-      if (topNavEl && !document.getElementById('headerExtraNavGroup')) {
-        const extraGroup = document.createElement('div');
-        extraGroup.id = 'headerExtraNavGroup';
-        extraGroup.style.cssText = 'display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto;';
-        const currentMonth = (typeof selectedSummary2027Month !== 'undefined') ? Number(selectedSummary2027Month) : (new Date().getMonth() + 1);
-        const monthOpts = Array.from({ length: 12 }, (_, i) => {
-          const m = i + 1;
-          return `<option value="${m}" ${currentMonth === m ? 'selected' : ''}>T${m}/27</option>`;
-        }).join('');
-        extraGroup.innerHTML = `
-          <button type="button" onclick="switchTab('quy_pick')" style="display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:800;border:1px solid rgba(52,211,153,0.5);background:rgba(6,95,70,0.92);color:#ecfdf5;cursor:pointer;white-space:nowrap;">
-            <i class="fa-solid fa-wallet"></i><span>Quỹ Pick</span>
-          </button>
-          <div style="display:inline-flex;align-items:center;border-radius:8px;overflow:hidden;border:1px solid rgba(129,140,248,0.55);background:rgba(30,27,75,0.95);">
-            <button type="button" onclick="switchTab('tonghop_2027')" style="display:inline-flex;align-items:center;gap:5px;padding:6px 10px;font-size:12px;font-weight:800;background:transparent;color:#e0e7ff;border:none;cursor:pointer;white-space:nowrap;">
-              <i class="fa-solid fa-calendar-days"></i><span>Tổng hợp 2027</span>
-            </button>
-            <select id="headerSummary2027MonthSelect" aria-label="Chọn tháng 2027" onchange="if(typeof openSummary2027View==='function'){currentTab='tonghop_2027';openSummary2027View(this.value);}" style="padding:6px 6px;font-size:11px;font-weight:800;background:#0f172a;color:#fde68a;border:none;border-left:1px solid rgba(129,140,248,0.4);cursor:pointer;">
-              ${monthOpts}
-            </select>
-          </div>
-        `;
-        topNavEl.appendChild(extraGroup);
-      }
-
       try {
         const modals = (renderComponent('common.game-modal') || '') + (renderComponent('players.modal') || '');
         if (modals && !document.getElementById('injectedModals')) {
@@ -159,7 +127,6 @@
       if (typeof updateFreeKeoHeaderButton === 'function') {
         updateFreeKeoHeaderButton(currentTab);
       }
-      syncHeaderExtraControls();
 
       ensureDatesMenuRendered();
     }
@@ -363,19 +330,18 @@
       if (typeof updateFreeKeoHeaderButton === 'function') {
         updateFreeKeoHeaderButton(currentTab);
       }
-      syncHeaderExtraControls();
 
       if (currentTab === "tonghop") {
         renderTongHopTab(content);
-      } else if (currentTab === "tonghop_2027") {
-        if (typeof renderSummary2027MonthView === 'function') {
-          const m = (typeof selectedSummary2027Month !== 'undefined') ? selectedSummary2027Month : (new Date().getMonth() + 1);
-          renderSummary2027MonthView(content, m);
-        }
       } else if (currentTab === "quy_pick") {
         if (typeof renderPickFundView === 'function') {
           renderPickFundView(content);
+        } else if (typeof updateFundDashboard === 'function') {
+          updateFundDashboard();
         }
+      } else if (currentTab === "tonghop_2027" && typeof renderSummary2027MonthView === 'function') {
+        const m = (typeof selectedSummary2027Month !== 'undefined') ? selectedSummary2027Month : (new Date().getMonth() + 1);
+        renderSummary2027MonthView(content, m);
       } else if (currentTab === "players") {
         renderPlayersTab(content);
       } else if (currentTab === "minigame1") {

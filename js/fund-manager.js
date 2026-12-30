@@ -1,6 +1,6 @@
 // ==========================================
 // QUẢN LÝ QUỸ, THU CHI & XUẤT EXCEL QUỸ
-// BTC ngày đấu gom theo tháng từ 01/2027 + Fix chọn năm 2026/2027
+// BTC ngày đấu (giá trị dương) gom theo tháng từ 01/2027 + Fix xóa VĐV đồng bộ
 // ==========================================
 window.fundYearFilter = window.fundYearFilter || '2027';
 window.__fundYearLockedByUser = window.__fundYearLockedByUser || false;
@@ -98,6 +98,7 @@ function getBtcThuVeForDate(dateStr) {
     return (sumAmDay + sumBringBackDay);
 }
 
+// Chuyển tổng BTC thu về ở bảng kèo ngày sang giá trị dương theo từng tháng từ 01/2027
 function getMonthlyBtcIncomes(yearFilter = window.fundYearFilter) {
     const targetYear = String(yearFilter || '2027');
     if (targetYear === '2026') return [];
@@ -113,8 +114,8 @@ function getMonthlyBtcIncomes(yearFilter = window.fundYearFilter) {
         if (!isTransferYes) return;
 
         const dayNetK = getBtcThuVeForDate(d);
-        const amt = Math.abs(Number(dayNetK || 0) * 1000);
-        if (amt <= 0) return;
+        const positiveAmt = Math.abs(Number(dayNetK || 0) * 1000);
+        if (positiveAmt <= 0) return;
 
         const mm = String(p.month).padStart(2, '0');
         const yy = String(p.year).slice(-2);
@@ -127,15 +128,15 @@ function getMonthlyBtcIncomes(yearFilter = window.fundYearFilter) {
                 date: `01/${mm}/${yy}`,
                 desc: `Tổng BTC thu về tháng ${mm}/${p.year}`,
                 amount: 0,
-                source: 'BTC Ngày đấu',
-                note: 'Tự động từ bảng tổng hợp ngày (0 ngày)',
+                source: 'BTC Kèo ngày (+)',
+                note: 'Chuyển từ bảng kèo ngày (0 ngày)',
                 dayCount: 0,
                 sortKey: key
             };
         }
-        buckets[key].amount += amt;
+        buckets[key].amount += positiveAmt;
         buckets[key].dayCount += 1;
-        buckets[key].note = `Tự động từ bảng tổng hợp ngày (${buckets[key].dayCount} ngày)`;
+        buckets[key].note = `Chuyển từ bảng kèo ngày (${buckets[key].dayCount} ngày)`;
     });
 
     return Object.values(buckets).sort((a, b) => b.sortKey.localeCompare(a.sortKey));
@@ -178,18 +179,17 @@ function computeFundBreakdownByYear(yearFilter = window.fundYearFilter) {
         return extractFundYear(item && item.date) === targetYear;
     });
 
-    const manualIncome = manualFiltered.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    const manualIncome = manualFiltered.reduce((sum, item) => sum + Math.abs(Number(item.amount) || 0), 0);
     const quarterTotals = getQuarterCollectedTotals(targetYear);
-    const quartersIncome = Object.values(quarterTotals).reduce((a, b) => a + (Number(b) || 0), 0);
-    const dailyBtcIncome = monthlyBtcRows.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    const quartersIncome = Object.values(quarterTotals).reduce((a, b) => a + Math.abs(Number(b) || 0), 0);
+    const dailyBtcIncome = monthlyBtcRows.reduce((sum, item) => sum + Math.abs(Number(item.amount) || 0), 0);
 
-    const totalExpense = filteredExpenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    const totalExpense = filteredExpenses.reduce((sum, item) => sum + Math.abs(Number(item.amount) || 0), 0);
     const grandTotalIncome = manualIncome + quartersIncome + dailyBtcIncome;
 
     const openingFund = targetYear === '2026' ? 0 : (Number(window.initialFund) || 0);
     const currentBalance = openingFund + grandTotalIncome - totalExpense;
 
-    // Tách riêng thống kê 2026 (không cộng vào 2027)
     const incomes2026Manual = (window.fundIncomes || []).filter(i => extractFundYear(i && i.date) === '2026');
     const expenses2026 = (window.fundExpenses || []).filter(i => extractFundYear(i && i.date) === '2026');
     const q2026 = getQuarterCollectedTotals('2026');
@@ -282,9 +282,9 @@ function calculateFundSummary() {
     if (breakdownEl) {
         breakdownEl.innerHTML = `
             <span>Quỹ quý: <b>${formatVND(b.quartersIncome)}</b></span> ·
-            <span>BTC theo tháng (từ 01/2027): <b>${formatVND(b.dailyBtcIncome)}</b></span> ·
+            <span>BTC theo tháng (+ từ 01/2027): <b>${formatVND(b.dailyBtcIncome)}</b></span> ·
             <span>Thu thủ công: <b>${formatVND(b.manualIncome)}</b></span> ·
-            <span class="text-amber-800">Tách riêng 2026 (không đưa vào 2027): Thu <b>${formatVND(b.year2026.income)}</b> / Chi <b>${formatVND(b.year2026.expense)}</b> (Dư <b>${formatVND(b.year2026.balance)}</b>)</span>
+            <span class="text-amber-800">Tách riêng 2026: Thu <b>${formatVND(b.year2026.income)}</b> / Chi <b>${formatVND(b.year2026.expense)}</b> (Dư <b>${formatVND(b.year2026.balance)}</b>)</span>
         `;
     }
 
@@ -392,6 +392,7 @@ function renderFundIncomes() {
     const b = computeFundBreakdownByYear(window.fundYearFilter);
     tbody.innerHTML = '';
     b.filteredIncomes.forEach(item => {
+        const amt = Math.abs(Number(item.amount) || 0);
         const actionHtml = item.isAutoBtc
             ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">AUTO</span>`
             : `<button onclick="deleteFundTx(${item.id}, 'income')" class="text-rose-500"><i class="fa-solid fa-trash-can"></i></button>`;
@@ -399,7 +400,7 @@ function renderFundIncomes() {
         tr.innerHTML = `
             <td class="py-2.5 px-3 text-xs text-slate-500">${formatDate(item.date)}</td>
             <td class="py-2.5 px-3 font-medium text-slate-800">${item.desc}</td>
-            <td class="py-2.5 px-3 text-right font-semibold text-emerald-600">+${formatVND(item.amount)}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-emerald-600">+${formatVND(amt)}</td>
             <td class="py-2.5 px-3 text-xs"><span class="player-tag">${item.source}</span></td>
             <td class="py-2.5 px-3 text-xs text-slate-600">${item.note || '---'}</td>
             <td class="py-2.5 px-3 text-center">${actionHtml}</td>
@@ -418,7 +419,7 @@ function renderFundExpenses() {
         tr.innerHTML = `
             <td class="py-2.5 px-3 text-xs text-slate-500">${formatDate(item.date)}</td>
             <td class="py-2.5 px-3 font-medium text-slate-800">${item.desc}</td>
-            <td class="py-2.5 px-3 text-right font-semibold text-rose-600">-${formatVND(item.amount)}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-rose-600">-${formatVND(Math.abs(Number(item.amount) || 0))}</td>
             <td class="py-2.5 px-3 text-xs"><span class="player-tag">${item.source}</span></td>
             <td class="py-2.5 px-3 text-xs text-slate-600">${item.note || '---'}</td>
             <td class="py-2.5 px-3 text-center"><button onclick="deleteFundTx(${item.id}, 'expense')" class="text-rose-500"><i class="fa-solid fa-trash-can"></i></button></td>
@@ -435,15 +436,19 @@ function saveFundData() {
     localStorage.setItem('pb_initial_fund', String(Number(window.initialFund) || 0));
     localStorage.setItem('pb_quarter_cols', JSON.stringify(window.activeQuarterColumns));
     localStorage.setItem('pb_fund_year_filter', window.fundYearFilter || '2027');
+    localStorage.setItem('pb_players_list', JSON.stringify(window.players || []));
 
-    if (typeof paymentStatus === 'object' && paymentStatus) {
+    if (typeof syncFundSnapshotToPaymentStatus === 'function') {
+        syncFundSnapshotToPaymentStatus();
+    } else if (typeof paymentStatus === 'object' && paymentStatus) {
         paymentStatus.__fundManagerState = {
             initialFund: Number(window.initialFund) || 0,
             fundYearFilter: window.fundYearFilter || '2027',
             activeQuarterColumns: window.activeQuarterColumns.slice(),
             fundFeeStatus: Object.assign({}, window.fundFeeStatus),
             fundIncomes: window.fundIncomes.slice(),
-            fundExpenses: window.fundExpenses.slice()
+            fundExpenses: window.fundExpenses.slice(),
+            players: (window.players || []).slice()
         };
     }
 
@@ -479,11 +484,26 @@ function updateQuarterStatusDirect(playerId, qKey, val) {
 
 function deleteFundPlayerRow(playerId) {
     requireAdminAuth(() => {
-        if (confirm(`Bạn có chắc chắn muốn XÓA Pick thủ này khỏi Quỹ?`)) {
-            window.players = (window.players || []).filter(item => item.id !== playerId);
-            localStorage.setItem('pb_players_list', JSON.stringify(window.players));
-            refreshAllViews();
+        const target = (window.players || []).find(item => String(item.id) === String(playerId));
+        const label = target ? target.name : playerId;
+        if (!confirm(`Bạn có chắc chắn muốn XÓA Pick thủ "${label}" khỏi Quỹ?`)) return;
+
+        window.players = (window.players || []).filter(item => String(item.id) !== String(playerId));
+        if (typeof players !== 'undefined' && Array.isArray(players)) {
+            players.length = 0;
+            window.players.forEach(p => players.push(p));
         }
+        if (typeof vdvs !== 'undefined' && Array.isArray(vdvs)) {
+            vdvs.length = 0;
+            window.players.forEach(p => { if (p && p.name) vdvs.push(p.name); });
+        }
+
+        Object.keys(window.fundFeeStatus || {}).forEach(k => {
+            if (k.startsWith(`${playerId}_`)) delete window.fundFeeStatus[k];
+        });
+
+        saveFundData();
+        refreshAllViews();
     });
 }
 
@@ -587,7 +607,8 @@ if (typeof window.requireAdminAuth !== 'function') {
 
 if (typeof window.refreshAllViews !== 'function') {
     window.refreshAllViews = function () {
-        if (typeof saveDataToFirestore === 'function') saveDataToFirestore();
+        if (typeof renderCurrentTab === 'function') renderCurrentTab();
+        else if (typeof saveDataToFirestore === 'function') saveDataToFirestore();
         updateFundDashboard();
     };
 }
@@ -653,7 +674,7 @@ function addFundTxPrompt(type) {
         const desc = prompt(type === 'income' ? 'Nhập nội dung khoản thu:' : 'Nhập nội dung khoản chi:');
         if (!desc || !desc.trim()) return;
         const amtRaw = prompt('Nhập số tiền (VNĐ, vd: 500000):');
-        const amount = Number(String(amtRaw || '').replace(/[^\d.-]/g, ''));
+        const amount = Math.abs(Number(String(amtRaw || '').replace(/[^\d.-]/g, '')));
         if (!amount || amount <= 0) return;
         const source = prompt('Nguồn (VD: BTC, Quỹ, Sân):', type === 'income' ? 'BTC' : 'Sân & Bóng') || 'Quỹ';
         const note = prompt('Ghi chú (tùy chọn):', '') || '';
@@ -672,7 +693,7 @@ function exportFundCsv() {
     const b = computeFundBreakdownByYear(window.fundYearFilter);
     const rows = [
         ['Năm', 'Loại', 'Ngày', 'Nội dung', 'Số tiền', 'Nguồn', 'Ghi chú'],
-        ...b.filteredIncomes.map(i => [b.targetYear, 'THU', i.date, i.desc, i.amount, i.source, i.note || '']),
+        ...b.filteredIncomes.map(i => [b.targetYear, 'THU', i.date, i.desc, Math.abs(Number(i.amount) || 0), i.source, i.note || '']),
         ...b.filteredExpenses.map(i => [b.targetYear, 'CHI', i.date, i.desc, -Math.abs(Number(i.amount) || 0), i.source, i.note || ''])
     ];
     const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
@@ -749,7 +770,7 @@ function renderFundManagerFullView(container) {
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
-                    <div class="px-3 py-2 bg-emerald-50 border-b border-emerald-200 text-xs font-extrabold text-emerald-900">Sổ thu quỹ (gồm BTC theo tháng từ 01/2027)</div>
+                    <div class="px-3 py-2 bg-emerald-50 border-b border-emerald-200 text-xs font-extrabold text-emerald-900">Sổ thu quỹ (gồm BTC dương theo tháng từ 01/2027)</div>
                     <div class="overflow-x-auto">
                         <table class="w-full border-collapse text-xs">
                             <thead><tr class="bg-slate-50 text-slate-600"><th class="py-2 px-2 text-left">Ngày</th><th class="py-2 px-2 text-left">Nội dung</th><th class="py-2 px-2 text-right">Tiền</th><th class="py-2 px-2 text-left">Nguồn</th><th class="py-2 px-2 text-left">Ghi chú</th><th class="py-2 px-2 text-center">Xóa</th></tr></thead>

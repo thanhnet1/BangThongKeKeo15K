@@ -1016,7 +1016,7 @@
         : { btcThuVeValue: 0 };
       const dayMainCalc = computeStatsSummaryCalc(dateStr, combinedStMap, true, "day_main");
 
-      const isNormalYes = getTableYesNoOption(dateStr, "normal_stat") === "YES";
+      const isNormalYes = isFreeEnabled && getTableYesNoOption(dateStr, "normal_stat") === "YES";
       const isFreeYes = isFreeEnabled && getTableYesNoOption(dateStr, "free_stat") === "YES";
       const isDayMainYes = getTableYesNoOption(dateStr, "day_main") === "YES";
 
@@ -1308,7 +1308,10 @@
       `;
     }
 
-    function buildNormalSummaryTableHtml(dateStr, normalMatches, normalMode) {
+    function buildNormalSummaryTableHtml(dateStr, normalMatches, normalMode, showWhenFreeDisabled = false) {
+      if (!showWhenFreeDisabled && !isDayFreeKeoEnabled(dateStr)) {
+        return '';
+      }
       return buildDailyStyleSummaryBlockHtml({
         dateStr,
         matchesList: normalMatches,
@@ -1441,7 +1444,7 @@
       html += renderComponent('home.day-tab-end-tbody-1');
       html += buildAbsentSelectorRow(dateStr, 0);
       html += `</div>`;
-      html += buildNormalSummaryTableHtml(dateStr, normalMatchesOnly, normalMode);
+      html += buildNormalSummaryTableHtml(dateStr, normalMatchesOnly, normalMode, false);
       html += `</div>`;
       html = reorderNormalTableColumnsToSideBySide(html);
 
@@ -1585,7 +1588,7 @@
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-ABSENT] ▲▲▲ */
 
-/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Gộp Kèo Truyền Thống + Kèo Tùy Chọn khi BẬT) ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (1 bảng khi tắt Tùy chọn; Gộp khi bật Tùy chọn) ▼▼▼ BẮT ĐẦU */
     function renderSingleDaySummaryTable(dateStr, matchesHtml, container) {
       const targetContainer = container || document.getElementById("tabContent");
       if (!targetContainer) return;

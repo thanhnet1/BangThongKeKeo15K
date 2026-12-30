@@ -14,12 +14,53 @@ function parseFundDateParts(dateStr) {
     const month = parseInt(m[2], 10);
     let year = parseInt(m[3], 10);
     if (year < 100) year += 2000;
-    // Tự sửa lỗi gõ nhầm năm 1027 -> 2027
-    if (year >= 1000 && year < 1900) {
-        year += 1000;
-    }
     if (!month || !year) return null;
     return { day, month, year };
+}
+
+function getDateKeyVariants(dateStr) {
+    const raw = String(dateStr || '').trim();
+    const set = new Set(raw ? [raw] : []);
+    const p = parseFundDateParts(raw);
+    if (p) {
+        const yy = String(p.year).slice(-2);
+        const mm = String(p.month).padStart(2, '0');
+        const dd = String(p.day).padStart(2, '0');
+        set.add(`${p.day}/${p.month}/${p.year}`);
+        set.add(`${dd}/${mm}/${p.year}`);
+        set.add(`${p.day}/${p.month}/${yy}`);
+        set.add(`${dd}/${mm}/${yy}`);
+        set.add(`${dd}/${p.month}/${p.year}`);
+        set.add(`${p.day}/${mm}/${p.year}`);
+    }
+    return Array.from(set);
+}
+
+function getPaymentStatusObjByDate(dateStr) {
+    const ps = window.paymentStatus || {};
+    for (const k of getDateKeyVariants(dateStr)) {
+        if (ps[k] && typeof ps[k] === 'object') return ps[k];
+    }
+    return null;
+}
+
+function getMatchesListByDate(dateStr) {
+    const md = window.matchesData || {};
+    for (const k of getDateKeyVariants(dateStr)) {
+        if (Array.isArray(md[k]) && md[k].length > 0) return md[k];
+    }
+    for (const k of getDateKeyVariants(dateStr)) {
+        if (Array.isArray(md[k])) return md[k];
+    }
+    return [];
+}
+
+function getDateKeoModeByDate(dateStr) {
+    const dm = window.dateKeoMode || {};
+    for (const k of getDateKeyVariants(dateStr)) {
+        if (dm[k]) return dm[k];
+    }
+    return 'default';
 }
 
 function extractFundYear(dateStr) {
@@ -45,11 +86,16 @@ function isQuarterColInYear(col, targetYear) {
 
 function isDayBtcTransferYes(dateStr) {
     const ps = window.paymentStatus || {};
-    const key = `btc_yesno_${dateStr}_day_main`;
-    if (Object.prototype.hasOwnProperty.call(ps, key)) {
-        return ps[key] === 'YES';
+    const variants = getDateKeyVariants(dateStr);
+
+    for (const k of variants) {
+        const yesNoKey = `btc_yesno_${k}_day_main`;
+        if (Object.prototype.hasOwnProperty.call(ps, yesNoKey)) {
+            return ps[yesNoKey] === 'YES';
+        }
     }
-    const o = ps[dateStr];
+
+    const o = getPaymentStatusObjByDate(dateStr);
     if (o && typeof o === 'object') {
         if (o.btcYesNoByTable && typeof o.btcYesNoByTable.day_main === 'string') {
             return o.btcYesNoByTable.day_main === 'YES';
@@ -63,7 +109,8 @@ function isDayBtcTransferYes(dateStr) {
 
 function getBtcThuVeForDate(dateStr) {
     const ps = window.paymentStatus || {};
-    const o = ps[dateStr];
+    const o = getPaymentStatusObjByDate(dateStr);
+
     if (o && typeof o === 'object') {
         if (o.btcThuVeBreakdown && typeof o.btcThuVeBreakdown.day_main === 'number' && o.btcThuVeBreakdown.day_main !== 0) {
             return o.btcThuVeBreakdown.day_main;
@@ -73,32 +120,47 @@ function getBtcThuVeForDate(dateStr) {
         }
     }
 
-    const matches = (window.matchesData && window.matchesData[dateStr]) || [];
+    for (const k of getDateKeyVariants(dateStr)) {
+        const tongKey = `btc_tonghop_${k}`;
+        if (typeof ps[tongKey] === 'number' && ps[tongKey] !== 0 && isDayBtcTransferYes(dateStr)) {
+            return ps[tongKey];
+        }
+    }
+
+    const matches = getMatchesListByDate(dateStr);
     const fineMapBtc = typeof getAbsentFineMap === 'function' ? getAbsentFineMap(dateStr) : {};
     if ((!matches || matches.length === 0) && Object.keys(fineMapBtc).length === 0) return 0;
 
     let statsDay = {};
-    (window.players || []).forEach(p => {
-        if (p && p.name) statsDay[p.name.trim()] = { played: 0, total: 0 };
+    const roster = (Array.isArray(window.players) && window.players.length > 0)
+        ? window.players.map(p => p && p.name).filter(Boolean)
+        : (typeof vdvs !== 'undefined' && Array.isArray(vdvs) ? vdvs : []);
+
+    roster.forEach(name => {
+        statsDay[String(name).trim()] = { played: 0, total: 0 };
     });
 
+    const fallbackMode = getDateKeoModeByDate(dateStr);
     matches.forEach(m => {
+        if (!m) return;
         const s1 = parseInt(m.score1);
         const s2 = parseInt(m.score2);
-        const mMode = m.keoMode || (window.dateKeoMode ? window.dateKeoMode[dateStr] : 'default') || 'default';
+        const mMode = m.keoMode || (m.keoType === 'free' ? 'free' : fallbackMode) || 'default';
 
         let winAmt = 5, loseAmt = -15;
-        if (mMode === "k0") { winAmt = 0; loseAmt = 0; }
+        if (mMode === "k0" || mMode === "no_keo") { winAmt = 0; loseAmt = 0; }
         else if (mMode === "k25") { winAmt = 0; loseAmt = -25; }
         else if (mMode === "free") {
-            winAmt = parseFloat(m.customWin) || 0;
-            loseAmt = parseFloat(m.customLose) || 0;
+            winAmt = parseFloat(m.customWin);
+            loseAmt = parseFloat(m.customLose);
+            if (isNaN(winAmt)) winAmt = 5;
+            if (isNaN(loseAmt)) loseAmt = -15;
             if (loseAmt > 0) loseAmt = -loseAmt;
         }
 
         if (!isNaN(s1) && !isNaN(s2)) {
-            const pair1 = [m.c1_p1, m.c1_p2].filter(Boolean).map(x => x.trim());
-            const pair2 = [m.c2_p1, m.c2_p2].filter(Boolean).map(x => x.trim());
+            const pair1 = [m.c1_p1, m.c1_p2].filter(Boolean).map(x => String(x).trim());
+            const pair2 = [m.c2_p1, m.c2_p2].filter(Boolean).map(x => String(x).trim());
             let isHam = (s1 === 0 || s2 === 0);
             let effWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
             let effLose = isHam ? loseAmt * 2 : loseAmt;
@@ -114,7 +176,7 @@ function getBtcThuVeForDate(dateStr) {
     });
 
     Object.keys(fineMapBtc).forEach(pName => {
-        const key = pName.trim();
+        const key = String(pName).trim();
         if (!statsDay[key]) statsDay[key] = { played: 0, total: 0 };
         statsDay[key].total += fineMapBtc[pName];
         statsDay[key].absent = true;
@@ -140,13 +202,21 @@ function compareFundDatesDesc(a, b) {
     return pb.day - pa.day;
 }
 
-function collectCandidateFundDates() {
-    const set = new Set(Array.isArray(window.dates) ? window.dates : []);
-    const ps = window.paymentStatus || {};
-    Object.keys(ps).forEach(k => {
-        const m = String(k).match(/^btc_yesno_(.+)_day_main$/);
-        if (m && m[1]) set.add(m[1]);
-    });
+function getAllCandidateDates() {
+    const set = new Set();
+    (window.dates || []).forEach(d => { if (d) set.add(String(d).trim()); });
+    if (window.matchesData && typeof window.matchesData === 'object') {
+        Object.keys(window.matchesData).forEach(k => {
+            if (parseFundDateParts(k)) set.add(String(k).trim());
+        });
+    }
+    if (window.paymentStatus && typeof window.paymentStatus === 'object') {
+        Object.keys(window.paymentStatus).forEach(k => {
+            if (parseFundDateParts(k)) set.add(String(k).trim());
+            const mYesNo = String(k).match(/^btc_yesno_(.+)_day_main$/);
+            if (mYesNo && parseFundDateParts(mYesNo[1])) set.add(mYesNo[1].trim());
+        });
+    }
     return Array.from(set);
 }
 
@@ -155,14 +225,18 @@ function getDailyBtcIncomes(yearFilter = window.fundYearFilter) {
     const targetYear = String(yearFilter || '2027');
     const overrides = window.fundIncomeNoteOverrides || {};
     const rows = [];
+    const seenCanonical = new Set();
 
-    const sortedDates = collectCandidateFundDates().sort(compareFundDatesDesc);
+    const sortedDates = getAllCandidateDates().sort(compareFundDatesDesc);
     sortedDates.forEach(d => {
         const p = parseFundDateParts(d);
         if (!p) return;
 
+        const canonical = `${p.day}/${p.month}/${p.year}`;
+        if (seenCanonical.has(canonical)) return;
+
         if (targetYear === '2027') {
-            if (!isFromJan2027Onward(d)) return;
+            if (!isFromJan2027Onward(canonical)) return;
         } else if (targetYear !== 'ALL') {
             if (String(p.year) !== targetYear) return;
         }
@@ -173,23 +247,19 @@ function getDailyBtcIncomes(yearFilter = window.fundYearFilter) {
         const positiveAmt = Math.abs(Number(dayNetK || 0) * 1000);
         if (positiveAmt <= 0) return;
 
-        const rawYearMatch = String(d).match(/\/(\d{4})$/);
-        const isTypoYear = rawYearMatch && Number(rawYearMatch[1]) >= 1000 && Number(rawYearMatch[1]) < 1900;
-        const normalizedDisplayDate = `${p.day}/${p.month}/${String(p.year).slice(-2)}`;
+        seenCanonical.add(canonical);
 
-        const defaultNote = isTypoYear
-            ? `Tự sửa năm ${rawYearMatch[1]} -> ${p.year} · Chuyển từ bảng kèo ngày (CÓ)`
-            : 'Chuyển từ bảng kèo ngày (CÓ)';
-        const customNote = Object.prototype.hasOwnProperty.call(overrides, d)
-            ? overrides[d]
-            : defaultNote;
+        const defaultNote = 'Chuyển từ bảng kèo ngày (CÓ)';
+        const customNote = Object.prototype.hasOwnProperty.call(overrides, canonical)
+            ? overrides[canonical]
+            : (Object.prototype.hasOwnProperty.call(overrides, d) ? overrides[d] : defaultNote);
 
         rows.push({
-            id: `auto-btc-day-${d}`,
-            dateKey: d,
+            id: `auto-btc-day-${canonical}`,
+            dateKey: canonical,
             isAutoBtc: true,
-            date: normalizedDisplayDate,
-            desc: `Thu tiền kèo ngày ${normalizedDisplayDate}`,
+            date: canonical,
+            desc: `Thu tiền kèo ngày ${canonical}`,
             amount: positiveAmt,
             source: 'BTC Kèo ngày (+)',
             note: customNote,
@@ -902,6 +972,15 @@ window.openPickFundView = function () {
     if (typeof closeAllDropdowns === 'function') closeAllDropdowns();
     if (typeof updateFreeKeoHeaderButton === 'function') updateFreeKeoHeaderButton('');
     renderFundManagerFullView(document.getElementById('tabContent'));
+};
+
+window.refreshFundFromExternalSync = function () {
+    ensureFundStateInitialized();
+    if (document.getElementById('income-list') || document.getElementById('stat-income')) {
+        updateFundDashboard();
+    } else {
+        calculateFundSummary();
+    }
 };
 
 if (document.readyState === 'loading') {

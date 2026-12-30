@@ -1,9 +1,10 @@
 // ==========================================
 // QUẢN LÝ QUỸ, THU CHI & XUẤT EXCEL QUỸ
-// BTC ngày đấu (giá trị dương) tạo từng dòng "Thu tiền kèo ngày..." từ 01/2027
+// BTC ngày đấu (giá trị dương) chuyển từng ngày "Thu tiền kèo ngày.." khi CÓ + Ghi chú chỉnh sửa được
 // ==========================================
 window.fundYearFilter = window.fundYearFilter || '2027';
 window.__fundYearLockedByUser = window.__fundYearLockedByUser || false;
+window.fundIncomeNoteOverrides = window.fundIncomeNoteOverrides || {};
 
 function parseFundDateParts(dateStr) {
     if (!dateStr) return null;
@@ -15,12 +16,6 @@ function parseFundDateParts(dateStr) {
     if (year < 100) year += 2000;
     if (!month || !year) return null;
     return { day, month, year };
-}
-
-function getFundDateSortValue(dateStr) {
-    const p = parseFundDateParts(dateStr);
-    if (!p) return 0;
-    return (p.year * 10000) + (p.month * 100) + p.day;
 }
 
 function extractFundYear(dateStr) {
@@ -45,33 +40,33 @@ function isQuarterColInYear(col, targetYear) {
 }
 
 function isDayBtcTransferYes(dateStr) {
-    if (!dateStr) return false;
-    const ps = window.paymentStatus;
-    if (!ps || typeof ps !== 'object') return false;
-
-    const yesNoKey = `btc_yesno_${dateStr}_day_main`;
-    if (Object.prototype.hasOwnProperty.call(ps, yesNoKey)) {
-        return ps[yesNoKey] === 'YES';
+    const ps = window.paymentStatus || {};
+    const key = `btc_yesno_${dateStr}_day_main`;
+    if (Object.prototype.hasOwnProperty.call(ps, key)) {
+        return ps[key] === 'YES';
     }
-
-    const dayObj = ps[dateStr];
-    if (dayObj && typeof dayObj === 'object') {
-        if (dayObj.btcYesNoByTable && typeof dayObj.btcYesNoByTable.day_main === 'string') {
-            return dayObj.btcYesNoByTable.day_main === 'YES';
+    const o = ps[dateStr];
+    if (o && typeof o === 'object') {
+        if (o.btcYesNoByTable && typeof o.btcYesNoByTable.day_main === 'string') {
+            return o.btcYesNoByTable.day_main === 'YES';
         }
-        if (typeof dayObj.btcNoteAdminOption === 'string') {
-            return dayObj.btcNoteAdminOption === 'YES';
+        if (typeof o.btcNoteAdminOption === 'string') {
+            return o.btcNoteAdminOption === 'YES';
         }
     }
-
     return false;
 }
 
 function getBtcThuVeForDate(dateStr) {
-    const ps = window.paymentStatus;
-    const dayObj = ps && typeof ps === 'object' ? ps[dateStr] : null;
-    if (dayObj && typeof dayObj === 'object' && dayObj.btcThuVeBreakdown && typeof dayObj.btcThuVeBreakdown.day_main === 'number') {
-        return dayObj.btcThuVeBreakdown.day_main;
+    const ps = window.paymentStatus || {};
+    const o = ps[dateStr];
+    if (o && typeof o === 'object') {
+        if (o.btcThuVeBreakdown && typeof o.btcThuVeBreakdown.day_main === 'number' && o.btcThuVeBreakdown.day_main !== 0) {
+            return o.btcThuVeBreakdown.day_main;
+        }
+        if (typeof o.btcThuVeTong === 'number' && o.btcThuVeTong !== 0 && isDayBtcTransferYes(dateStr)) {
+            return o.btcThuVeTong;
+        }
     }
 
     const matches = (window.matchesData && window.matchesData[dateStr]) || [];
@@ -133,37 +128,56 @@ function getBtcThuVeForDate(dateStr) {
     return (sumAmDay + sumBringBackDay);
 }
 
-// Tạo 1 dòng thu quỹ cho từng ngày khi trạng thái BTC thu về là CÓ (từ 01/2027)
+function compareFundDatesDesc(a, b) {
+    const pa = parseFundDateParts(a) || { year: 0, month: 0, day: 0 };
+    const pb = parseFundDateParts(b) || { year: 0, month: 0, day: 0 };
+    if (pb.year !== pa.year) return pb.year - pa.year;
+    if (pb.month !== pa.month) return pb.month - pa.month;
+    return pb.day - pa.day;
+}
+
+// Tạo từng dòng "Thu tiền kèo ngày.." cho các ngày có trạng thái BTC thu về = CÓ
 function getDailyBtcIncomes(yearFilter = window.fundYearFilter) {
     const targetYear = String(yearFilter || '2027');
-    if (targetYear === '2026') return [];
-
-    const uniqueDates = Array.from(new Set(window.dates || []));
+    const overrides = window.fundIncomeNoteOverrides || {};
     const rows = [];
 
-    uniqueDates.forEach(d => {
+    const sortedDates = (window.dates || []).slice().sort(compareFundDatesDesc);
+    sortedDates.forEach(d => {
         const p = parseFundDateParts(d);
-        if (!p || !isFromJan2027Onward(d)) return;
-        if (targetYear !== 'ALL' && String(p.year) !== targetYear) return;
+        if (!p) return;
+
+        if (targetYear === '2027') {
+            if (!isFromJan2027Onward(d)) return;
+        } else if (targetYear !== 'ALL') {
+            if (String(p.year) !== targetYear) return;
+        }
+
         if (!isDayBtcTransferYes(d)) return;
 
         const dayNetK = getBtcThuVeForDate(d);
         const positiveAmt = Math.abs(Number(dayNetK || 0) * 1000);
         if (positiveAmt <= 0) return;
 
+        const defaultNote = 'Chuyển từ bảng kèo ngày (CÓ)';
+        const customNote = Object.prototype.hasOwnProperty.call(overrides, d)
+            ? overrides[d]
+            : defaultNote;
+
         rows.push({
-            id: `auto-btc-${d}`,
+            id: `auto-btc-day-${d}`,
+            dateKey: d,
             isAutoBtc: true,
             date: d,
             desc: `Thu tiền kèo ngày ${d}`,
             amount: positiveAmt,
             source: 'BTC Kèo ngày (+)',
-            note: 'BTC thu về = CÓ',
-            sortVal: getFundDateSortValue(d)
+            note: customNote,
+            sortParts: p
         });
     });
 
-    return rows.sort((a, b) => b.sortVal - a.sortVal);
+    return rows;
 }
 
 function getQuarterCollectedTotals(yearFilter = window.fundYearFilter) {
@@ -218,14 +232,8 @@ function computeFundBreakdownByYear(yearFilter = window.fundYearFilter) {
     const expenses2026 = (window.fundExpenses || []).filter(i => extractFundYear(i && i.date) === '2026');
     const q2026 = getQuarterCollectedTotals('2026');
     const q2026Sum = Object.values(q2026).reduce((a, b) => a + (Number(b) || 0), 0);
-    let btc2026 = 0;
-    Array.from(new Set(window.dates || [])).forEach(d => {
-        if (extractFundYear(d) !== '2026') return;
-        if (isDayBtcTransferYes(d)) {
-            const k = getBtcThuVeForDate(d);
-            if (k !== 0) btc2026 += Math.abs(k * 1000);
-        }
-    });
+    const btc2026Rows = getDailyBtcIncomes('2026');
+    const btc2026 = btc2026Rows.reduce((s, x) => s + Math.abs(Number(x.amount) || 0), 0);
     const manual2026Sum = incomes2026Manual.reduce((s, x) => s + (Number(x.amount) || 0), 0);
     const income2026Total = manual2026Sum + q2026Sum + btc2026;
     const expense2026Total = expenses2026.reduce((s, x) => s + (Number(x.amount) || 0), 0);
@@ -304,7 +312,7 @@ function calculateFundSummary() {
     if (breakdownEl) {
         breakdownEl.innerHTML = `
             <span>Quỹ quý: <b>${formatVND(b.quartersIncome)}</b></span> ·
-            <span>BTC kèo ngày (+ từ 01/2027): <b>+${formatVND(b.dailyBtcIncome)}</b></span> ·
+            <span>BTC kèo ngày (+ CÓ): <b>${formatVND(b.dailyBtcIncome)}</b></span> ·
             <span>Thu thủ công: <b>${formatVND(b.manualIncome)}</b></span> ·
             <span class="text-amber-800">Tách riêng 2026: Thu <b>${formatVND(b.year2026.income)}</b> / Chi <b>${formatVND(b.year2026.expense)}</b> (Dư <b>${formatVND(b.year2026.balance)}</b>)</span>
         `;
@@ -347,12 +355,12 @@ function renderFundMembers() {
         headerHtml += `
             <th class="py-2 px-2 text-center bg-${c}-50/80 border-x border-${c}-100 min-w-[145px]">
                 <div class="flex items-center gap-1">
-                    <input type="text" value="${col.title}" onchange="updateDynamicQuarterTitle('${col.id}', 'title', this.value)" class="w-full text-center bg-transparent border-b border-${c}-300 font-bold text-${c}-900 text-xs focus:bg-white outline-none p-0.5 rounded">
+                    <input type="text" value="${escapeFundAttr(col.title)}" onchange="updateDynamicQuarterTitle('${col.id}', 'title', this.value)" class="w-full text-center bg-transparent border-b border-${c}-300 font-bold text-${c}-900 text-xs focus:bg-white outline-none p-0.5 rounded">
                     ${canDeleteCol ? `<button type="button" onclick="deleteQuarterColumn('${col.id}')" title="Xóa quý này" class="text-rose-600 hover:bg-rose-100 rounded px-1 text-[11px] font-black">×</button>` : ''}
                 </div>
             </th>
             <th class="py-2 px-2 text-center bg-${c}-50/50 min-w-[110px]">
-                <input type="text" value="${col.statusTitle}" onchange="updateDynamicQuarterTitle('${col.id}', 'statusTitle', this.value)" class="w-full text-center bg-transparent border-b border-${c}-300 font-bold text-${c}-800 text-xs focus:bg-white outline-none p-0.5 rounded">
+                <input type="text" value="${escapeFundAttr(col.statusTitle)}" onchange="updateDynamicQuarterTitle('${col.id}', 'statusTitle', this.value)" class="w-full text-center bg-transparent border-b border-${c}-300 font-bold text-${c}-800 text-xs focus:bg-white outline-none p-0.5 rounded">
             </th>
         `;
     });
@@ -365,7 +373,7 @@ function renderFundMembers() {
 
     let collectedTotalsAll = getQuarterCollectedTotals('ALL');
     filtered.forEach((p, idx) => {
-        let rowHtml = `<td class="py-3 px-3 text-center font-medium text-slate-500">${idx + 1}</td><td class="py-3 px-3"><span class="player-tag">${p.name}</span></td>`;
+        let rowHtml = `<td class="py-3 px-3 text-center font-medium text-slate-500">${idx + 1}</td><td class="py-3 px-3"><span class="player-tag">${escapeFundAttr(p.name)}</span></td>`;
         colsToRender.forEach(col => {
             const qKey = col.id;
             const c = col.bgColor || "teal";
@@ -408,6 +416,34 @@ function renderFundMembers() {
     }
 }
 
+function escapeFundAttr(str) {
+    return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+function escapeFundJs(str) {
+    return String(str == null ? '' : str)
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'");
+}
+
+window.updateFundIncomeNote = function (idOrDate, isAutoBtc, newNote) {
+    requireAdminAuth(() => {
+        ensureFundStateInitialized();
+        const val = String(newNote == null ? '' : newNote);
+        if (isAutoBtc) {
+            window.fundIncomeNoteOverrides[idOrDate] = val;
+        } else {
+            const target = (window.fundIncomes || []).find(item => String(item.id) === String(idOrDate));
+            if (target) target.note = val;
+        }
+        saveFundData();
+    });
+};
+
 function renderFundIncomes() {
     const tbody = document.getElementById('income-list');
     if (!tbody) return;
@@ -418,13 +454,20 @@ function renderFundIncomes() {
         const actionHtml = item.isAutoBtc
             ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">AUTO</span>`
             : `<button onclick="deleteFundTx(${item.id}, 'income')" class="text-rose-500"><i class="fa-solid fa-trash-can"></i></button>`;
+        const noteArg = item.isAutoBtc ? `'${escapeFundJs(item.dateKey || item.date)}'` : `${item.id}`;
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td class="py-2.5 px-3 text-xs text-slate-500">${formatDate(item.date)}</td>
-            <td class="py-2.5 px-3 font-medium text-slate-800">${item.desc}</td>
-            <td class="py-2.5 px-3 text-right font-semibold text-emerald-600">+${formatVND(amt)}</td>
-            <td class="py-2.5 px-3 text-xs"><span class="player-tag">${item.source}</span></td>
-            <td class="py-2.5 px-3 text-xs text-slate-600">${item.note || '---'}</td>
+            <td class="py-2.5 px-3 text-xs text-slate-500 whitespace-nowrap">${formatDate(item.date)}</td>
+            <td class="py-2.5 px-3 font-medium text-slate-800">${escapeFundAttr(item.desc)}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-emerald-600 whitespace-nowrap">+${formatVND(amt)}</td>
+            <td class="py-2.5 px-3 text-xs whitespace-nowrap"><span class="player-tag">${escapeFundAttr(item.source)}</span></td>
+            <td class="py-2.5 px-2 text-xs text-slate-600">
+                <input type="text"
+                    value="${escapeFundAttr(item.note || '')}"
+                    placeholder="Nhập ghi chú..."
+                    onchange="updateFundIncomeNote(${noteArg}, ${item.isAutoBtc ? 'true' : 'false'}, this.value)"
+                    class="w-full min-w-[150px] px-2 py-1 text-xs text-slate-700 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 focus:border-emerald-500 rounded-md outline-none transition" />
+            </td>
             <td class="py-2.5 px-3 text-center">${actionHtml}</td>
         `;
         tbody.appendChild(tr);
@@ -440,10 +483,10 @@ function renderFundExpenses() {
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td class="py-2.5 px-3 text-xs text-slate-500">${formatDate(item.date)}</td>
-            <td class="py-2.5 px-3 font-medium text-slate-800">${item.desc}</td>
+            <td class="py-2.5 px-3 font-medium text-slate-800">${escapeFundAttr(item.desc)}</td>
             <td class="py-2.5 px-3 text-right font-semibold text-rose-600">-${formatVND(Math.abs(Number(item.amount) || 0))}</td>
-            <td class="py-2.5 px-3 text-xs"><span class="player-tag">${item.source}</span></td>
-            <td class="py-2.5 px-3 text-xs text-slate-600">${item.note || '---'}</td>
+            <td class="py-2.5 px-3 text-xs"><span class="player-tag">${escapeFundAttr(item.source)}</span></td>
+            <td class="py-2.5 px-3 text-xs text-slate-600">${escapeFundAttr(item.note || '---')}</td>
             <td class="py-2.5 px-3 text-center"><button onclick="deleteFundTx(${item.id}, 'expense')" class="text-rose-500"><i class="fa-solid fa-trash-can"></i></button></td>
         `;
         tbody.appendChild(tr);
@@ -455,6 +498,7 @@ function saveFundData() {
     localStorage.setItem('pb_fee_status', JSON.stringify(window.fundFeeStatus));
     localStorage.setItem('pb_incomes', JSON.stringify(window.fundIncomes));
     localStorage.setItem('pb_expenses', JSON.stringify(window.fundExpenses));
+    localStorage.setItem('pb_income_note_overrides', JSON.stringify(window.fundIncomeNoteOverrides || {}));
     localStorage.setItem('pb_initial_fund', String(Number(window.initialFund) || 0));
     localStorage.setItem('pb_quarter_cols', JSON.stringify(window.activeQuarterColumns));
     localStorage.setItem('pb_fund_year_filter', window.fundYearFilter || '2027');
@@ -470,6 +514,7 @@ function saveFundData() {
             fundFeeStatus: Object.assign({}, window.fundFeeStatus),
             fundIncomes: window.fundIncomes.slice(),
             fundExpenses: window.fundExpenses.slice(),
+            fundIncomeNoteOverrides: Object.assign({}, window.fundIncomeNoteOverrides || {}),
             players: (window.players || []).slice()
         };
     }
@@ -600,6 +645,17 @@ function ensureFundStateInitialized() {
             window.fundExpenses = (synced && Array.isArray(synced.fundExpenses)) ? synced.fundExpenses : (raw ? JSON.parse(raw) : []);
         } catch (e) {
             window.fundExpenses = [];
+        }
+    }
+
+    if (!window.fundIncomeNoteOverrides || typeof window.fundIncomeNoteOverrides !== 'object') {
+        try {
+            const rawNotes = localStorage.getItem('pb_income_note_overrides');
+            window.fundIncomeNoteOverrides = (synced && synced.fundIncomeNoteOverrides && typeof synced.fundIncomeNoteOverrides === 'object')
+                ? synced.fundIncomeNoteOverrides
+                : (rawNotes ? JSON.parse(rawNotes) : {});
+        } catch (e) {
+            window.fundIncomeNoteOverrides = {};
         }
     }
 }
@@ -792,7 +848,7 @@ function renderFundManagerFullView(container) {
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
-                    <div class="px-3 py-2 bg-emerald-50 border-b border-emerald-200 text-xs font-extrabold text-emerald-900">Sổ thu quỹ (gồm dòng "Thu tiền kèo ngày..." từ 01/2027)</div>
+                    <div class="px-3 py-2 bg-emerald-50 border-b border-emerald-200 text-xs font-extrabold text-emerald-900">Sổ thu quỹ (tự động thêm "Thu tiền kèo ngày.." khi CÓ)</div>
                     <div class="overflow-x-auto">
                         <table class="w-full border-collapse text-xs">
                             <thead><tr class="bg-slate-50 text-slate-600"><th class="py-2 px-2 text-left">Ngày</th><th class="py-2 px-2 text-left">Nội dung</th><th class="py-2 px-2 text-right">Tiền</th><th class="py-2 px-2 text-left">Nguồn</th><th class="py-2 px-2 text-left">Ghi chú</th><th class="py-2 px-2 text-center">Xóa</th></tr></thead>

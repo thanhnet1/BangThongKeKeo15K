@@ -11,6 +11,76 @@
     let selectedSummary2027Month = new Date().getMonth() + 1;
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-DATA] ▲▲▲ */
 /* ▼▼▼ KHỐI [HOME-NAV] · Trang chủ: tìm ngày gần nhất + nút HOME + Bật/tắt Kèo Tùy Chọn theo ngày ▼▼▼ BẮT ĐẦU */
+    function ensureHeaderButtonEffects() {
+      if (document.getElementById('cmtdHeaderButtonEffects')) return;
+      const style = document.createElement('style');
+      style.id = 'cmtdHeaderButtonEffects';
+      style.textContent = `
+        .top-nav button,
+        .top-nav .nav-btn,
+        .top-nav .dropdown-toggle,
+        #headerFundBalanceBadge,
+        .cmtd-hdr-fund-btn,
+        .cmtd-hdr-2027-group {
+          position: relative;
+          overflow: hidden;
+          transition: transform 0.16s ease, box-shadow 0.2s ease, filter 0.18s ease, background 0.2s ease !important;
+        }
+        .top-nav button::after,
+        .top-nav .nav-btn::after,
+        #headerFundBalanceBadge::after {
+          content: "";
+          position: absolute;
+          top: 0;
+          left: -120%;
+          width: 75%;
+          height: 100%;
+          background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.26), transparent);
+          transform: skewX(-22deg);
+          transition: left 0.45s ease;
+          pointer-events: none;
+        }
+        .top-nav button:hover::after,
+        .top-nav .nav-btn:hover::after,
+        #headerFundBalanceBadge:hover::after {
+          left: 140%;
+        }
+        .top-nav button:hover,
+        .top-nav .nav-btn:hover,
+        #headerFundBalanceBadge:hover,
+        .cmtd-hdr-2027-group:hover {
+          transform: translateY(-1px);
+          filter: brightness(1.08);
+          box-shadow: 0 4px 14px rgba(15, 23, 42, 0.28);
+        }
+        .top-nav button:active,
+        .top-nav .nav-btn:active,
+        #headerFundBalanceBadge:active {
+          transform: scale(0.96);
+        }
+        .top-nav .btn-primary,
+        .top-nav .nav-btn.active {
+          background: linear-gradient(135deg, #0284c7, #2563eb) !important;
+          color: #ffffff !important;
+          border-color: rgba(125, 211, 252, 0.7) !important;
+          box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35);
+        }
+        #headerFundBalanceBadge,
+        .cmtd-hdr-fund-btn {
+          background: linear-gradient(135deg, #065f46, #059669) !important;
+          color: #ecfdf5 !important;
+          border-color: rgba(110, 231, 183, 0.7) !important;
+          box-shadow: 0 2px 10px rgba(5, 150, 105, 0.32);
+        }
+        .cmtd-hdr-2027-group {
+          background: linear-gradient(135deg, #3730a3, #1e1b4b) !important;
+          border-color: rgba(165, 180, 252, 0.65) !important;
+          box-shadow: 0 2px 10px rgba(55, 48, 163, 0.32);
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
     function getClosestOrCurrentDate(dateArray) {
       if (!dateArray || dateArray.length === 0) return "tonghop";
       const now = new Date();
@@ -75,6 +145,7 @@
     }
 
     function updateFreeKeoHeaderButton(dateStr) {
+      ensureHeaderButtonEffects();
       const btn = document.getElementById('btnToggleDayFreeKeo');
       const label = document.getElementById('btnToggleDayFreeKeoLabel');
       if (!btn || !label) return;
@@ -96,10 +167,10 @@
         btn.style.background = 'linear-gradient(135deg, #f59e0b, #fbbf24)';
         btn.style.color = '#0f172a';
         btn.style.borderColor = '#fde68a';
-        btn.style.boxShadow = '0 2px 8px rgba(245, 158, 11, 0.35)';
+        btn.style.boxShadow = '0 2px 10px rgba(245, 158, 11, 0.4)';
         label.textContent = `Kèo TC: BẬT`;
       } else {
-        btn.style.background = 'rgba(30, 41, 59, 0.9)';
+        btn.style.background = 'linear-gradient(135deg, #1e293b, #0f172a)';
         btn.style.color = '#fcd34d';
         btn.style.borderColor = 'rgba(251, 191, 36, 0.45)';
         btn.style.boxShadow = 'none';
@@ -108,6 +179,7 @@
     }
 
     function buildDayQuickActionsBarHtml(dateStr) {
+      ensureHeaderButtonEffects();
       const enabled = isDayFreeKeoEnabled(dateStr);
       return `
         <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2 bg-white/95 border border-slate-200 rounded-xl px-2.5 py-2 shadow-sm">
@@ -205,7 +277,6 @@
     function renderPickFundView(container) {
       const entries = getPickFundEntries();
       let totalBtcFromDays = 0;
-      const yesDayRows = [];
 
       (dates || []).forEach(dStr => {
         const isNormalYes = getTableYesNoOption(dStr, "normal_stat") === "YES";
@@ -214,7 +285,6 @@
         if (isNormalYes || isFreeYes || isMainYes) {
           const val = Number(recalculateAndSyncDailySummaryTransfer(dStr) || 0);
           totalBtcFromDays += Math.abs(val);
-          yesDayRows.push({ dateStr: dStr, val: Math.abs(val), rawVal: val });
         }
       });
 
@@ -777,16 +847,15 @@
       let keo1 = 0;
       let keo2 = 0;
 
-      let { winAmt, loseAmt } = getKeoValues(mode, safeMatch);
+      const { winAmt, loseAmt } = getKeoValues(mode, safeMatch);
 
       if (!isNaN(s1) && !isNaN(s2)) {
-        let isHam = (s1 === 0 || s2 === 0);
-        let effectiveWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
-        let effectiveLose = isHam ? loseAmt * 2 : loseAmt;
+        const isHam = (s1 === 0 || s2 === 0);
+        const effectiveWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
+        const effectiveLose = isHam ? loseAmt * 2 : loseAmt;
 
         if (s1 > s2) { keo1 = effectiveWin; keo2 = effectiveLose; }
         else if (s2 > s1) { keo1 = effectiveLose; keo2 = effectiveWin; }
-        else { keo1 = 0; keo2 = 0; }
       }
 
       const displayScore1 = (s1 === 0 ? "HẦM" : (isNaN(s1) ? '' : String(s1)));
@@ -1144,8 +1213,8 @@
 
           let xinNghiCell = "-";
           if (isAbsent) {
-            let slotIdx = infoAbsent.players.indexOf(v);
-            let isUnexcused = (infoAbsent.status[v] !== 'excused');
+            const slotIdx = infoAbsent.players.indexOf(v);
+            const isUnexcused = (infoAbsent.status[v] !== 'excused');
             xinNghiCell = `
               <select onchange="setAbsentStatus('${dJs}', ${slotIdx}, this.value)" class="text-[9.5px] font-extrabold rounded border border-slate-300 px-0.5 py-0.5 bg-white text-center w-full" style="color: ${isUnexcused ? '#dc2626' : '#16a34a'};">
                 <option value="unexcused" ${isUnexcused ? 'selected' : ''}>-30k</option>
@@ -1178,9 +1247,10 @@
       return summaryRowsHtml;
     }
 
-    function buildAbsentFooterHtml(dateStr) {
+    function buildAbsentControlsHtml(dateStr) {
       const infoAbsent = getAbsentInfo(dateStr);
       const dJs = escAbsentJs(dateStr);
+      const names = Array.from(new Set(vdvs));
       return `
         <div class="px-2.5 sm:px-3 py-2 bg-white border-t border-slate-200 flex flex-wrap items-center gap-2 text-[10.5px] sm:text-xs">
           <span class="font-black text-rose-600 uppercase tracking-tight flex items-center gap-1 whitespace-nowrap">
@@ -1191,7 +1261,6 @@
               ${ABSENT_COUNT_OPTIONS.map(n => `<option value="${n}" ${infoAbsent.count === n ? 'selected' : ''}>${n === 0 ? 'Không' : n + ' VĐV'}</option>`).join('')}
             </select>
             ${infoAbsent.players.map((cur, i) => {
-              const names = Array.from(new Set(vdvs));
               const optHtml = names.map(nm => `<option value="${escAbsentAttr(nm)}" ${cur === nm ? 'selected' : ''}>${nm}</option>`).join('');
               return `
                 <select onchange="setAbsentPlayerSlot('${dJs}', ${i}, this.value)" class="text-[10px] font-bold border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[82px] truncate">
@@ -1203,6 +1272,10 @@
           </div>
         </div>
       `;
+    }
+
+    function buildAbsentFooterHtml(dateStr) {
+      return buildAbsentControlsHtml(dateStr);
     }
 
     function buildDailyStyleSummaryBlockHtml(options) {
@@ -1429,7 +1502,7 @@
 
       html = colorizeHamText(html);
 
-      renderSingleDaySummaryTable(dateStr, html, container);
+      renderSingleDaySummaryTable(dateStr, html, container, showFreeForThisDay);
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-DAYTAB] ▲▲▲ */
 /* ▼▼▼ KHỐI [HOME-ABSENT] · VĐV XIN NGHỈ ▼▼▼ BẮT ĐẦU */
@@ -1563,10 +1636,19 @@
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-ABSENT] ▲▲▲ */
 
-/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Gộp Kèo Truyền Thống + Kèo Tùy Chọn) ▼▼▼ BẮT ĐẦU */
-    function renderSingleDaySummaryTable(dateStr, matchesHtml, container) {
+/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Chỉ hiển thị khi Kèo Tùy Chọn BẬT) ▼▼▼ BẮT ĐẦU */
+    function renderSingleDaySummaryTable(dateStr, matchesHtml, container, showCombinedSummary = null) {
       const targetContainer = container || document.getElementById("tabContent");
       if (!targetContainer) return;
+
+      const isCombinedEnabled = (showCombinedSummary !== null)
+        ? !!showCombinedSummary
+        : isDayFreeKeoEnabled(dateStr);
+
+      if (!isCombinedEnabled) {
+        targetContainer.innerHTML = colorizeHamText(matchesHtml || "");
+        return;
+      }
 
       const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
       const currentMode = dateKeoMode[dateStr] || "default";
@@ -1589,25 +1671,7 @@
       const totalTransferredToDaily = recalculateAndSyncDailySummaryTransfer(dateStr);
 
       const summaryRowsHtml = buildSummaryRowsFromStMap(dateStr, combinedStMap, true, "day_main");
-      const infoAbsent = getAbsentInfo(dateStr);
-      const dJs = escAbsentJs(dateStr);
-
-      const countSelect = `
-        <select onchange="setAbsentCount('${dJs}', this.value)" class="text-[10px] font-bold text-slate-800 bg-white border border-slate-300 rounded px-1.5 py-0.5">
-          ${ABSENT_COUNT_OPTIONS.map(n => `<option value="${n}" ${infoAbsent.count === n ? 'selected' : ''}>${n === 0 ? 'Không' : n + ' VĐV'}</option>`).join('')}
-        </select>
-      `;
-
-      const slots = infoAbsent.players.map((cur, i) => {
-        const names = Array.from(new Set(vdvs));
-        const optHtml = names.map(nm => `<option value="${escAbsentAttr(nm)}" ${cur === nm ? 'selected' : ''}>${nm}</option>`).join('');
-        return `
-          <select onchange="setAbsentPlayerSlot('${dJs}', ${i}, this.value)" class="text-[10px] font-bold border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[82px] truncate">
-            <option value="">-- Chọn --</option>
-            ${optHtml}
-          </select>
-        `;
-      }).join('');
+      const absentControlsHtml = buildAbsentControlsHtml(dateStr);
 
       const btcThuVeRowHtml = buildBalancedBtcThuVeRowHtml({
         dateStr,
@@ -1659,15 +1723,7 @@
             </table>
           </div>
 
-          <div class="px-2.5 sm:px-3 py-2 bg-white border-t border-slate-200 flex flex-wrap items-center gap-2 text-[10.5px] sm:text-xs">
-            <span class="font-black text-rose-600 uppercase tracking-tight flex items-center gap-1 whitespace-nowrap">
-              <i class="fa-solid fa-user-slash text-xs"></i>PICK THỦ NGHỈ:
-            </span>
-            <div class="flex flex-wrap items-center gap-1.5">
-              ${countSelect}
-              ${slots}
-            </div>
-          </div>
+          ${absentControlsHtml}
 
           ${btcThuVeRowHtml}
 

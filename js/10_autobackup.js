@@ -257,11 +257,6 @@
       ]);
       const deletedSet = new Set(mergedDeleted);
 
-      if (typeof selectedSummary2027Month !== "undefined" && data.selectedSummary2027Month) {
-        const m = parseInt(data.selectedSummary2027Month, 10);
-        if (m >= 1 && m <= 12) selectedSummary2027Month = m;
-      }
-
       if (Array.isArray(data.players) && data.players.length > 0) {
         players = data.players;
       } else if (Array.isArray(data.vdvs) && data.vdvs.length > 0) {
@@ -291,11 +286,6 @@
       const prevPay = (typeof paymentStatus === "object" && paymentStatus) ? paymentStatus : {};
       const incomingPay = (data.paymentStatus && typeof data.paymentStatus === "object") ? data.paymentStatus : {};
       const nextPay = Object.assign({}, prevPay, incomingPay);
-      if (Array.isArray(incomingPay.__pickFundEntries)) {
-        nextPay.__pickFundEntries = incomingPay.__pickFundEntries.slice();
-      } else if (!Array.isArray(nextPay.__pickFundEntries)) {
-        nextPay.__pickFundEntries = [];
-      }
       deletedSet.forEach(d => {
         delete nextPay[d];
         Object.keys(nextPay).forEach(k => {
@@ -303,6 +293,9 @@
         });
       });
       paymentStatus = nextPay;
+      if (typeof applyFundSnapshotFromCloud === "function") {
+        applyFundSnapshotFromCloud(paymentStatus);
+      }
 
       dates = mergeDatesPreserveNonEmpty(data.dates, matchesData, dates, matchesData, deletedSet);
 
@@ -556,6 +549,7 @@
 
     function buildPayload() {
       if (typeof syncVdvsFromPlayers === "function") syncVdvsFromPlayers();
+      if (typeof syncFundSnapshotToPaymentStatus === "function") syncFundSnapshotToPaymentStatus();
       if (typeof mergeKnockoutData === "function") {
         mini2Knockout = mergeKnockoutData(mini2Knockout, {});
       }
@@ -604,7 +598,6 @@
       return sanitizeForFirestore({
         updatedAt: nowTs,
         deletedDates: deletedList,
-        selectedSummary2027Month: (typeof selectedSummary2027Month !== "undefined") ? selectedSummary2027Month : 1,
         players, vdvs,
         dates: safeDates,
         matchesData: safeMatches,

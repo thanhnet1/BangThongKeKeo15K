@@ -25,6 +25,7 @@
     const OPEN2_LOCAL_KEY = "cmtd_mini1_open2_v3";
     const APP_LOCAL_KEY = "cmtd_main_state_v1";
     const DELETED_DATES_KEY = "cmtd_deleted_dates_v1";
+    const PLAYERS_LOCAL_KEY = "pb_players_list";
     const BROADCAST_CHANNEL_NAME = "cmtd_firestore_sync_v1";
     const OPEN2_DIRTY_WINDOW_MS = 2500;
     const SAVE_DEBOUNCE_MS = 600;
@@ -189,6 +190,107 @@
       }
     }
 
+    function syncPlayersArrays(list) {
+      if (!Array.isArray(list)) return;
+      const clean = list.map((p, idx) => ({
+        id: p && p.id !== undefined ? p.id : idx + 1,
+        name: p && p.name ? String(p.name) : String(p || ""),
+        gender: (p && p.gender) || "Nam"
+      })).filter(p => p.name.trim());
+
+      window.players = clean.slice();
+      if (typeof players !== "undefined") {
+        players = clean.slice();
+      }
+      if (typeof vdvs !== "undefined") {
+        vdvs = clean.map(p => p.name);
+      }
+      try {
+        localStorage.setItem(PLAYERS_LOCAL_KEY, JSON.stringify(clean));
+      } catch (e) {}
+      if (typeof syncVdvsFromPlayers === "function") syncVdvsFromPlayers();
+    }
+
+    function syncFundManagerStateToPaymentStatus(targetPay) {
+      const pay = targetPay || (typeof paymentStatus !== "undefined" ? paymentStatus : window.paymentStatus);
+      if (!pay || typeof pay !== "object") return;
+
+      if (typeof ensureFundStateInitialized === "function") {
+        ensureFundStateInitialized();
+      }
+
+      const prevState = (pay.__fundManagerState && typeof pay.__fundManagerState === "object")
+        ? pay.__fundManagerState
+        : {};
+
+      const currentPlayers = Array.isArray(window.players)
+        ? window.players.slice()
+        : (Array.isArray(players) ? players.slice() : (prevState.players || []));
+
+      pay.__fundManagerState = {
+        initialFund: typeof window.initialFund === "number" ? window.initialFund : (Number(prevState.initialFund) || 0),
+        fundYearFilter: window.fundYearFilter || prevState.fundYearFilter || "2027",
+        activeQuarterColumns: Array.isArray(window.activeQuarterColumns)
+          ? window.activeQuarterColumns.slice()
+          : (prevState.activeQuarterColumns || []),
+        fundFeeStatus: (window.fundFeeStatus && typeof window.fundFeeStatus === "object")
+          ? Object.assign({}, window.fundFeeStatus)
+          : Object.assign({}, prevState.fundFeeStatus || {}),
+        fundIncomes: Array.isArray(window.fundIncomes)
+          ? window.fundIncomes.slice()
+          : (prevState.fundIncomes || []),
+        fundExpenses: Array.isArray(window.fundExpenses)
+          ? window.fundExpenses.slice()
+          : (prevState.fundExpenses || []),
+        players: currentPlayers,
+        updatedAt: Date.now()
+      };
+    }
+
+    function applyFundManagerStateFromSnapshot(incomingPay, incomingPlayers) {
+      const state = incomingPay && incomingPay.__fundManagerState;
+      if (!state || typeof state !== "object") return;
+
+      if (typeof state.initialFund === "number") {
+        window.initialFund = state.initialFund;
+        try { localStorage.setItem("pb_initial_fund", String(state.initialFund)); } catch (e) {}
+      }
+      if (Array.isArray(state.activeQuarterColumns)) {
+        window.activeQuarterColumns = state.activeQuarterColumns.slice();
+        try { localStorage.setItem("pb_quarter_cols", JSON.stringify(window.activeQuarterColumns)); } catch (e) {}
+      }
+      if (state.fundFeeStatus && typeof state.fundFeeStatus === "object") {
+        window.fundFeeStatus = Object.assign({}, state.fundFeeStatus);
+        try { localStorage.setItem("pb_fee_status", JSON.stringify(window.fundFeeStatus)); } catch (e) {}
+      }
+      if (Array.isArray(state.fundIncomes)) {
+        window.fundIncomes = state.fundIncomes.slice();
+        try { localStorage.setItem("pb_incomes", JSON.stringify(window.fundIncomes)); } catch (e) {}
+      }
+      if (Array.isArray(state.fundExpenses)) {
+        window.fundExpenses = state.fundExpenses.slice();
+        try { localStorage.setItem("pb_expenses", JSON.stringify(window.fundExpenses)); } catch (e) {}
+      }
+      if (typeof state.fundYearFilter === "string" && !window.__fundYearLockedByUser) {
+        window.fundYearFilter = state.fundYearFilter;
+        try { localStorage.setItem("pb_fund_year_filter", state.fundYearFilter); } catch (e) {}
+      }
+
+      const stateUpdatedAt = Number(state.updatedAt || 0);
+      const localPlayersUpdatedAt = Number(window.__fundPlayersUpdatedAt || 0);
+      if (Array.isArray(state.players) && stateUpdatedAt >= localPlayersUpdatedAt && !Array.isArray(incomingPlayers)) {
+        syncPlayersArrays(state.players);
+      }
+    }
+
+    function refreshFundUiAfterSync() {
+      if (currentTab === "quy_pick" && typeof updateFundDashboard === "function") {
+        updateFundDashboard();
+      } else if (typeof calculateFundSummary === "function") {
+        calculateFundSummary();
+      }
+    }
+
     function isUserTypingField() {
       const activeEl = document.activeElement;
       if (!activeEl) return false;
@@ -201,6 +303,7 @@
       if (!isUserTypingField()) {
         pendingRemoteRender = false;
         renderCurrentTab();
+        refreshFundUiAfterSync();
         return;
       }
       if (pendingRemoteRender) return;
@@ -210,6 +313,7 @@
         activeEl.removeEventListener("blur", onBlur);
         pendingRemoteRender = false;
         renderCurrentTab();
+        refreshFundUiAfterSync();
       };
       activeEl.addEventListener("blur", onBlur, { once: true });
     }
@@ -257,12 +361,22 @@
       ]);
       const deletedSet = new Set(mergedDeleted);
 
-      if (Array.isArray(data.players) && data.players.length > 0) {
-        players = data.players;
-      } else if (Array.isArray(data.vdvs) && data.vdvs.length > 0) {
-        players = data.vdvs.map((v, idx) => ({ id: idx + 1, name: v, gender: "Nam" }));
+      if (typeof selectedSummary2027Month !== "undefined" && data.selectedSummary2027Month) {
+        const m = parseInt(data.selectedSummary2027Month, 10);
+        if (m >= 1 && m <= 12) selectedSummary2027Month = m;
       }
-      if (typeof syncVdvsFromPlayers === "function") syncVdvsFromPlayers();
+
+      const incomingPlayers = Array.isArray(data.players)
+        ? data.players
+        : (Array.isArray(data.vdvs)
+          ? data.vdvs.map((v, idx) => ({ id: idx + 1, name: v, gender: "Nam" }))
+          : null);
+
+      const snapshotTs = Number(data.updatedAt || 0);
+      const localFundTs = Number(window.__fundPlayersUpdatedAt || 0);
+      if (incomingPlayers && (!opts.force ? snapshotTs >= localFundTs : true)) {
+        syncPlayersArrays(incomingPlayers);
+      }
 
       if (data.titlesConfig && typeof data.titlesConfig === "object") {
         titlesConfig = Object.assign(titlesConfig, data.titlesConfig);
@@ -286,6 +400,11 @@
       const prevPay = (typeof paymentStatus === "object" && paymentStatus) ? paymentStatus : {};
       const incomingPay = (data.paymentStatus && typeof data.paymentStatus === "object") ? data.paymentStatus : {};
       const nextPay = Object.assign({}, prevPay, incomingPay);
+      if (Array.isArray(incomingPay.__pickFundEntries)) {
+        nextPay.__pickFundEntries = incomingPay.__pickFundEntries.slice();
+      } else if (!Array.isArray(nextPay.__pickFundEntries)) {
+        nextPay.__pickFundEntries = [];
+      }
       deletedSet.forEach(d => {
         delete nextPay[d];
         Object.keys(nextPay).forEach(k => {
@@ -293,9 +412,8 @@
         });
       });
       paymentStatus = nextPay;
-      if (typeof applyFundSnapshotFromCloud === "function") {
-        applyFundSnapshotFromCloud(paymentStatus);
-      }
+      window.paymentStatus = paymentStatus;
+      applyFundManagerStateFromSnapshot(nextPay, incomingPlayers);
 
       dates = mergeDatesPreserveNonEmpty(data.dates, matchesData, dates, matchesData, deletedSet);
 
@@ -401,7 +519,7 @@
 
       try {
         const stored = Object.assign({}, data, {
-          dates, matchesData, dateKeoMode, paymentStatus, deletedDates: mergedDeleted
+          players, vdvs, dates, matchesData, dateKeoMode, paymentStatus, deletedDates: mergedDeleted
         });
         autoBackupMemory = JSON.parse(JSON.stringify(stored));
         localStorage.setItem(APP_LOCAL_KEY, JSON.stringify(stored));
@@ -427,6 +545,8 @@
 
       if (opts.render !== false) {
         scheduleRenderWhenIdle();
+      } else {
+        refreshFundUiAfterSync();
       }
     }
 
@@ -549,7 +669,6 @@
 
     function buildPayload() {
       if (typeof syncVdvsFromPlayers === "function") syncVdvsFromPlayers();
-      if (typeof syncFundSnapshotToPaymentStatus === "function") syncFundSnapshotToPaymentStatus();
       if (typeof mergeKnockoutData === "function") {
         mini2Knockout = mergeKnockoutData(mini2Knockout, {});
       }
@@ -594,11 +713,17 @@
           if (k.startsWith(`btc_yesno_${d}_`)) delete safePay[k];
         });
       });
+      syncFundManagerStateToPaymentStatus(safePay);
+
+      const activePlayers = Array.isArray(window.players) ? window.players.slice() : players;
+      const activeVdvs = activePlayers.map(p => (p && p.name ? p.name : String(p || ""))).filter(Boolean);
 
       return sanitizeForFirestore({
         updatedAt: nowTs,
         deletedDates: deletedList,
-        players, vdvs,
+        selectedSummary2027Month: (typeof selectedSummary2027Month !== "undefined") ? selectedSummary2027Month : 1,
+        players: activePlayers,
+        vdvs: activeVdvs,
         dates: safeDates,
         matchesData: safeMatches,
         dateKeoMode: safeKeo,
@@ -643,6 +768,9 @@
 
       try {
         localStorage.setItem(APP_LOCAL_KEY, JSON.stringify(payload));
+        if (Array.isArray(payload.players)) {
+          localStorage.setItem(PLAYERS_LOCAL_KEY, JSON.stringify(payload.players));
+        }
         localStorage.setItem(OPEN2_LOCAL_KEY, JSON.stringify({
           updatedAt: payload.mini1Open2UpdatedAt,
           rosterA: payload.mini1Open2RosterA,
@@ -717,6 +845,7 @@
     window.autoBackupTick = function () {
       saveDataToFirestore();
     };
+    window.syncFundManagerStateToPaymentStatus = syncFundManagerStateToPaymentStatus;
 /* ▲▲▲ KẾT THÚC KHỐI [AUTOBACKUP-FUNCS] ▲▲▲ */
 
 /* ████████████████ MODULE CORE · LÕI HỆ THỐNG ████████████████ */

@@ -1,0 +1,524 @@
+// ==========================================
+// QUẢN LÝ QUỸ, THU CHI & XUẤT EXCEL QUỸ
+// ==========================================
+function getBtcThuVeForDate(dateStr) {
+    const matches = (window.matchesData && window.matchesData[dateStr]) || [];
+    const fineMapBtc = typeof getAbsentFineMap === 'function' ? getAbsentFineMap(dateStr) : {};
+    if ((!matches || matches.length === 0) && Object.keys(fineMapBtc).length === 0) return 0;
+
+    let statsDay = {};
+    (window.players || []).forEach(p => { 
+        if (p && p.name) statsDay[p.name.trim()] = { played: 0, total: 0 }; 
+    });
+
+    matches.forEach(m => {
+        const s1 = parseInt(m.score1);
+        const s2 = parseInt(m.score2);
+        const mMode = m.keoMode || (window.dateKeoMode ? window.dateKeoMode[dateStr] : 'default') || 'default';
+        
+        let winAmt = 5, loseAmt = -15;
+        if (mMode === "k0") { winAmt = 0; loseAmt = 0; }
+        else if (mMode === "k25") { winAmt = 0; loseAmt = -25; }
+        else if (mMode === "free") {
+            winAmt = parseFloat(m.customWin) || 0;
+            loseAmt = parseFloat(m.customLose) || 0;
+            if (loseAmt > 0) loseAmt = -loseAmt;
+        }
+
+        if (!isNaN(s1) && !isNaN(s2)) {
+            const pair1 = [m.c1_p1, m.c1_p2].filter(Boolean).map(x => x.trim());
+            const pair2 = [m.c2_p1, m.c2_p2].filter(Boolean).map(x => x.trim());
+            let isHam = (s1 === 0 || s2 === 0);
+            let effWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
+            let effLose = isHam ? loseAmt * 2 : loseAmt;
+
+            if (s1 > s2) {
+                pair1.forEach(v => { if (!statsDay[v]) statsDay[v] = { played: 0, total: 0 }; statsDay[v].played++; statsDay[v].total += effWin; });
+                pair2.forEach(v => { if (!statsDay[v]) statsDay[v] = { played: 0, total: 0 }; statsDay[v].played++; statsDay[v].total += effLose; });
+            } else if (s2 > s1) {
+                pair2.forEach(v => { if (!statsDay[v]) statsDay[v] = { played: 0, total: 0 }; statsDay[v].played++; statsDay[v].total += effWin; });
+                pair1.forEach(v => { if (!statsDay[v]) statsDay[v] = { played: 0, total: 0 }; statsDay[v].played++; statsDay[v].total += effLose; });
+            }
+        }
+    });
+
+    Object.keys(fineMapBtc).forEach(pName => {
+        const key = pName.trim();
+        if (!statsDay[key]) statsDay[key] = { played: 0, total: 0 };
+        statsDay[key].total += fineMapBtc[pName];
+        statsDay[key].absent = true;
+    });
+
+    let sumAmDay = 0, sumBringBackDay = 0;
+    Object.keys(statsDay).forEach(pName => {
+        let st = statsDay[pName];
+        if (st.played > 0 || st.absent) {
+            if (st.total < 0) sumAmDay += st.total;
+            else if (st.played >= 4 && st.total > 0) sumBringBackDay += st.total;
+        }
+    });
+
+    return (sumAmDay + sumBringBackDay);
+}
+
+function getQuarterCollectedTotals() {
+    let totals = {};
+    (window.activeQuarterColumns || []).forEach(col => {
+        let colSum = 0;
+        (window.players || []).forEach(p => {
+            const qKey = col.id;
+            const currentStatus = window.fundFeeStatus[`${p.id}_${qKey}_status`] || (window.fundFeeStatus[`${p.id}_${qKey}`] ? "paid" : "unpaid");
+            const currentAmt = window.fundFeeStatus[`${p.id}_${qKey}_amt`] !== undefined ? Number(window.fundFeeStatus[`${p.id}_${qKey}_amt`]) : Number(col.defaultAmt || 0);
+            if (currentStatus === "paid") {
+                colSum += currentAmt;
+            }
+        });
+        totals[col.id] = colSum;
+    });
+    return totals;
+}
+
+function updateFundDashboard() {
+    ensureFundStateInitialized();
+    const inputInit = document.getElementById('input-initial-fund');
+    if(inputInit && document.activeElement !== inputInit) {
+        inputInit.value = window.initialFund;
+    }
+    renderFundMembers();
+    renderFundIncomes();
+    renderFundExpenses();
+    calculateFundSummary();
+}
+
+function calculateFundSummary() {
+    let totalManualIncome = window.fundIncomes.reduce((sum, item) => sum + Number(item.amount), 0);
+    const quarterTotals = getQuarterCollectedTotals();
+    let totalQuartersIncome = Object.values(quarterTotals).reduce((a, b) => a + Number(b), 0);
+
+    let autoDailyIncomeTotal = 0;
+    (window.dates || []).forEach(d => {
+        const pStatus = window.paymentStatus ? window.paymentStatus[d] : null;
+        let isTransferYes = !(pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption === "NO");
+        if (isTransferYes) {
+            let dayNetK = getBtcThuVeForDate(d);
+            if (dayNetK !== 0) autoDailyIncomeTotal += Math.abs(dayNetK * 1000);
+        }
+    });
+
+    const grandTotalIncome = totalManualIncome + totalQuartersIncome + autoDailyIncomeTotal;
+    const totalExpense = window.fundExpenses.reduce((sum, item) => sum + Number(item.amount), 0);
+    const currentBalance = window.initialFund + grandTotalIncome - totalExpense;
+
+    if(document.getElementById('stat-income')) document.getElementById('stat-income').innerText = formatVND(grandTotalIncome);
+    if(document.getElementById('stat-expense')) document.getElementById('stat-expense').innerText = formatVND(totalExpense);
+    if(document.getElementById('stat-balance')) document.getElementById('stat-balance').innerText = formatVND(currentBalance);
+}
+
+function renderFundMembers() {
+    const searchEl = document.getElementById('member-search');
+    const tbody = document.getElementById('member-list');
+    const theadTr = document.getElementById('member-list-thead-tr');
+    const tfoot = document.getElementById('member-list-foot');
+    if(!tbody || !theadTr) return;
+
+    let headerHtml = `<th class="py-3 px-3 w-10 text-center">STT</th><th class="py-3 px-3 min-w-[140px]">Tên Pick Thủ</th>`;
+    window.activeQuarterColumns.forEach(col => {
+        const c = col.bgColor || "teal";
+        headerHtml += `
+            <th class="py-2 px-2 text-center bg-${c}-50/80 border-x border-${c}-100 min-w-[130px]">
+                <input type="text" value="${col.title}" onchange="updateDynamicQuarterTitle('${col.id}', 'title', this.value)" class="w-full text-center bg-transparent border-b border-${c}-300 font-bold text-${c}-900 text-xs focus:bg-white outline-none p-0.5 rounded">
+            </th>
+            <th class="py-2 px-2 text-center bg-${c}-50/50 min-w-[110px]">
+                <input type="text" value="${col.statusTitle}" onchange="updateDynamicQuarterTitle('${col.id}', 'statusTitle', this.value)" class="w-full text-center bg-transparent border-b border-${c}-300 font-bold text-${c}-800 text-xs focus:bg-white outline-none p-0.5 rounded">
+            </th>
+        `;
+    });
+    headerHtml += `<th class="py-3 px-3 text-center min-w-[90px]">Thao Tác</th>`;
+    theadTr.innerHTML = headerHtml;
+
+    const search = searchEl ? searchEl.value.toLowerCase() : '';
+    tbody.innerHTML = '';
+    const filtered = (window.players || []).filter(p => p && String(p.name || '').toLowerCase().includes(search));
+
+    let collectedTotalsAll = getQuarterCollectedTotals();
+    filtered.forEach((p, idx) => {
+        let rowHtml = `<td class="py-3 px-3 text-center font-medium text-slate-500">${idx + 1}</td><td class="py-3 px-3"><span class="player-tag">${p.name}</span></td>`;
+        window.activeQuarterColumns.forEach(col => {
+            const qKey = col.id;
+            const c = col.bgColor || "teal";
+            const currentStatus = window.fundFeeStatus[`${p.id}_${qKey}_status`] || "unpaid";
+            const currentAmt = window.fundFeeStatus[`${p.id}_${qKey}_amt`] !== undefined ? window.fundFeeStatus[`${p.id}_${qKey}_amt`] : col.defaultAmt;
+
+            rowHtml += `
+                <td class="py-2 px-2 text-center bg-${c}-50/20">
+                    <input type="number" step="10000" value="${currentAmt}" onchange="updateQuarterAmountDirect(${p.id}, '${qKey}', this.value)" class="w-24 text-center font-bold text-${c}-900 border rounded px-1 py-0.5 bg-white outline-none text-xs">
+                </td>
+                <td class="py-2 px-2 text-center bg-${c}-50/20">
+                    <select onchange="updateQuarterStatusDirect(${p.id}, '${qKey}', this.value)" class="text-xs font-bold p-1 rounded-full border outline-none cursor-pointer bg-slate-100">
+                        <option value="unpaid" ${currentStatus === 'unpaid' ? 'selected' : ''}>Chưa đóng</option>
+                        <option value="paid" ${currentStatus === 'paid' ? 'selected' : ''}>Đã đóng</option>
+                        <option value="pause" ${currentStatus === 'pause' ? 'selected' : ''}>Tạm nghỉ</option>
+                    </select>
+                </td>
+            `;
+        });
+        rowHtml += `<td class="py-3 px-3 text-center"><button onclick="deleteFundPlayerRow(${p.id})" class="text-red-600 text-xs bg-red-50 border border-red-200 px-2 py-1 rounded-lg">Xóa</button></td>`;
+        const tr = document.createElement('tr');
+        tr.innerHTML = rowHtml;
+        tbody.appendChild(tr);
+    });
+
+    if (tfoot) {
+        const footCells = window.activeQuarterColumns.map(col => {
+            const sum = collectedTotalsAll[col.id] || 0;
+            return `<td colspan="2" class="py-2.5 px-2 text-center font-extrabold text-emerald-700">${formatVND(sum)}</td>`;
+        }).join('');
+        tfoot.innerHTML = `<tr class="bg-slate-100 border-t border-slate-200"><td colspan="2" class="py-2.5 px-3 text-left font-black text-slate-800">TỔNG ĐÃ THU</td>${footCells}<td></td></tr>`;
+    }
+}
+
+function renderFundIncomes() {
+    const tbody = document.getElementById('income-list');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+    (window.fundIncomes || []).forEach(item => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td class="py-2.5 px-3 text-xs text-slate-500">${formatDate(item.date)}</td>
+            <td class="py-2.5 px-3 font-medium text-slate-800">${item.desc}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-emerald-600">+${formatVND(item.amount)}</td>
+            <td class="py-2.5 px-3 text-xs"><span class="player-tag">${item.source}</span></td>
+            <td class="py-2.5 px-3 text-xs text-slate-600">${item.note || '---'}</td>
+            <td class="py-2.5 px-3 text-center"><button onclick="deleteFundTx(${item.id}, 'income')" class="text-rose-500"><i class="fa-solid fa-trash-can"></i></button></td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function renderFundExpenses() {
+    const tbody = document.getElementById('expense-list');
+    if(!tbody) return;
+    tbody.innerHTML = '';
+    (window.fundExpenses || []).forEach(item => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td class="py-2.5 px-3 text-xs text-slate-500">${formatDate(item.date)}</td>
+            <td class="py-2.5 px-3 font-medium text-slate-800">${item.desc}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-rose-600">-${formatVND(item.amount)}</td>
+            <td class="py-2.5 px-3 text-xs"><span class="player-tag">${item.source}</span></td>
+            <td class="py-2.5 px-3 text-xs text-slate-600">${item.note || '---'}</td>
+            <td class="py-2.5 px-3 text-center"><button onclick="deleteFundTx(${item.id}, 'expense')" class="text-rose-500"><i class="fa-solid fa-trash-can"></i></button></td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function saveFundData() {
+    ensureFundStateInitialized();
+    localStorage.setItem('pb_fee_status', JSON.stringify(window.fundFeeStatus));
+    localStorage.setItem('pb_incomes', JSON.stringify(window.fundIncomes));
+    localStorage.setItem('pb_expenses', JSON.stringify(window.fundExpenses));
+    localStorage.setItem('pb_initial_fund', String(Number(window.initialFund) || 0));
+    localStorage.setItem('pb_quarter_cols', JSON.stringify(window.activeQuarterColumns));
+
+    if (typeof paymentStatus === 'object' && paymentStatus) {
+        paymentStatus.__fundManagerState = {
+            initialFund: Number(window.initialFund) || 0,
+            activeQuarterColumns: window.activeQuarterColumns.slice(),
+            fundFeeStatus: Object.assign({}, window.fundFeeStatus),
+            fundIncomes: window.fundIncomes.slice(),
+            fundExpenses: window.fundExpenses.slice()
+        };
+    }
+
+    updateFundDashboard();
+    if (typeof autoBackupData === 'function') autoBackupData();
+    if (typeof saveDataToFirestore === 'function') saveDataToFirestore();
+    if(window.syncToFirebase) window.syncToFirebase();
+}
+
+function deleteFundTx(id, type) {
+    requireAdminAuth(() => {
+        if(confirm("Bạn có muốn xóa giao dịch này?")) {
+            if(type === 'income') window.fundIncomes = window.fundIncomes.filter(i => i.id !== id);
+            else window.fundExpenses = window.fundExpenses.filter(i => i.id !== id);
+            saveFundData();
+        }
+    });
+}
+
+function updateQuarterAmountDirect(playerId, qKey, val) {
+    requireAdminAuth(() => {
+        window.fundFeeStatus[`${playerId}_${qKey}_amt`] = Number(val) || 0;
+        saveFundData();
+    });
+}
+
+function updateQuarterStatusDirect(playerId, qKey, val) {
+    requireAdminAuth(() => {
+        window.fundFeeStatus[`${playerId}_${qKey}_status`] = val;
+        saveFundData();
+    });
+}
+
+function deleteFundPlayerRow(playerId) {
+    requireAdminAuth(() => {
+        if (confirm(`Bạn có chắc chắn muốn XÓA Pick thủ này khỏi Quỹ?`)) {
+            window.players = (window.players || []).filter(item => item.id !== playerId);
+            localStorage.setItem('pb_players_list', JSON.stringify(window.players));
+            refreshAllViews();
+        }
+    });
+}
+
+// ==========================================
+// BRIDGE & GIAO DIỆN ĐỒNG BỘ VỚI WEB APP CMTD
+// ==========================================
+function ensureFundStateInitialized() {
+    if (typeof window.players === 'undefined' || !Array.isArray(window.players)) {
+        window.players = (typeof players !== 'undefined' && Array.isArray(players))
+            ? players
+            : ((typeof vdvs !== 'undefined' && Array.isArray(vdvs))
+                ? vdvs.map((name, i) => ({ id: i + 1, name }))
+                : []);
+    }
+    if (typeof dates !== 'undefined') window.dates = dates;
+    if (typeof matchesData !== 'undefined') window.matchesData = matchesData;
+    if (typeof dateKeoMode !== 'undefined') window.dateKeoMode = dateKeoMode;
+    if (typeof paymentStatus !== 'undefined') window.paymentStatus = paymentStatus;
+
+    const synced = (window.paymentStatus && window.paymentStatus.__fundManagerState) || null;
+
+    if (typeof window.initialFund !== 'number') {
+        const fromLocal = Number(localStorage.getItem('pb_initial_fund'));
+        window.initialFund = synced && typeof synced.initialFund === 'number'
+            ? synced.initialFund
+            : (Number.isFinite(fromLocal) ? fromLocal : 0);
+    }
+
+    if (!Array.isArray(window.activeQuarterColumns)) {
+        try {
+            const rawCols = localStorage.getItem('pb_quarter_cols');
+            window.activeQuarterColumns = (synced && Array.isArray(synced.activeQuarterColumns))
+                ? synced.activeQuarterColumns
+                : (rawCols ? JSON.parse(rawCols) : [
+                    { id: 'q1_27', title: 'Quỹ Q1/27', statusTitle: 'Trạng thái', defaultAmt: 200000, bgColor: 'teal' }
+                ]);
+        } catch (e) {
+            window.activeQuarterColumns = [
+                { id: 'q1_27', title: 'Quỹ Q1/27', statusTitle: 'Trạng thái', defaultAmt: 200000, bgColor: 'teal' }
+            ];
+        }
+    }
+
+    if (!window.fundFeeStatus || typeof window.fundFeeStatus !== 'object') {
+        try {
+            const raw = localStorage.getItem('pb_fee_status');
+            window.fundFeeStatus = (synced && synced.fundFeeStatus) ? synced.fundFeeStatus : (raw ? JSON.parse(raw) : {});
+        } catch (e) {
+            window.fundFeeStatus = {};
+        }
+    }
+
+    if (!Array.isArray(window.fundIncomes)) {
+        try {
+            const raw = localStorage.getItem('pb_incomes');
+            window.fundIncomes = (synced && Array.isArray(synced.fundIncomes)) ? synced.fundIncomes : (raw ? JSON.parse(raw) : []);
+        } catch (e) {
+            window.fundIncomes = [];
+        }
+    }
+
+    if (!Array.isArray(window.fundExpenses)) {
+        try {
+            const raw = localStorage.getItem('pb_expenses');
+            window.fundExpenses = (synced && Array.isArray(synced.fundExpenses)) ? synced.fundExpenses : (raw ? JSON.parse(raw) : []);
+        } catch (e) {
+            window.fundExpenses = [];
+        }
+    }
+}
+
+if (typeof window.formatVND !== 'function') {
+    window.formatVND = function(num) {
+        const n = Number(num) || 0;
+        return n.toLocaleString('vi-VN') + 'đ';
+    };
+}
+
+if (typeof window.formatDate !== 'function') {
+    window.formatDate = function(d) {
+        return d || '---';
+    };
+}
+
+if (typeof window.requireAdminAuth !== 'function') {
+    window.requireAdminAuth = function(cb) {
+        if (typeof isAdminVerified !== 'undefined' && !isAdminVerified) {
+            alert("🔒 Tính năng này đang bị khóa. Vui lòng đăng nhập Admin ở góc trên.");
+            return;
+        }
+        if (typeof cb === 'function') cb();
+    };
+}
+
+if (typeof window.refreshAllViews !== 'function') {
+    window.refreshAllViews = function() {
+        if (typeof saveDataToFirestore === 'function') saveDataToFirestore();
+        updateFundDashboard();
+    };
+}
+
+function updateInitialFundInput(val) {
+    requireAdminAuth(() => {
+        window.initialFund = Number(val) || 0;
+        saveFundData();
+    });
+}
+
+function addQuarterColumn() {
+    requireAdminAuth(() => {
+        const idx = (window.activeQuarterColumns || []).length + 1;
+        window.activeQuarterColumns.push({
+            id: 'q_custom_' + Date.now(),
+            title: 'Quỹ Đợt ' + idx,
+            statusTitle: 'Trạng thái',
+            defaultAmt: 200000,
+            bgColor: 'teal'
+        });
+        saveFundData();
+    });
+}
+
+function updateDynamicQuarterTitle(colId, field, value) {
+    requireAdminAuth(() => {
+        const col = (window.activeQuarterColumns || []).find(c => c.id === colId);
+        if (col) {
+            col[field] = value;
+            saveFundData();
+        }
+    });
+}
+
+function addFundTxPrompt(type) {
+    requireAdminAuth(() => {
+        const desc = prompt(type === 'income' ? 'Nhập nội dung khoản thu:' : 'Nhập nội dung khoản chi:');
+        if (!desc || !desc.trim()) return;
+        const amtRaw = prompt('Nhập số tiền (VNĐ, vd: 500000):');
+        const amount = Number(String(amtRaw || '').replace(/[^\d.-]/g, ''));
+        if (!amount || amount <= 0) return;
+        const source = prompt('Nguồn (VD: BTC, Quỹ, Sân):', type === 'income' ? 'BTC' : 'Sân & Bóng') || 'Quỹ';
+        const note = prompt('Ghi chú (tùy chọn):', '') || '';
+        const now = new Date();
+        const date = `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear().toString().slice(-2)}`;
+        const entry = { id: Date.now(), date, desc: desc.trim(), amount, source: source.trim(), note: note.trim() };
+        if (type === 'income') window.fundIncomes.unshift(entry);
+        else window.fundExpenses.unshift(entry);
+        saveFundData();
+    });
+}
+
+function exportFundCsv() {
+    ensureFundStateInitialized();
+    const rows = [
+        ['Loại', 'Ngày', 'Nội dung', 'Số tiền', 'Nguồn', 'Ghi chú'],
+        ...(window.fundIncomes || []).map(i => ['THU', i.date, i.desc, i.amount, i.source, i.note || '']),
+        ...(window.fundExpenses || []).map(i => ['CHI', i.date, i.desc, -Math.abs(Number(i.amount) || 0), i.source, i.note || ''])
+    ];
+    const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `quy-pick-cmtd-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+function renderFundManagerFullView(container) {
+    if (!container) return;
+    ensureFundStateInitialized();
+    container.innerHTML = `
+        <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-950 text-white px-3 py-2.5 rounded-xl shadow-sm">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-wallet text-amber-300"></i>
+                    <span class="font-extrabold text-sm">QUẢN LÝ QUỸ PICK · THU CHI &amp; QUỸ QUÝ</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="addFundTxPrompt('income')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">+ Thu</button>
+                    <button type="button" onclick="addFundTxPrompt('expense')" class="bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">+ Chi</button>
+                    <button type="button" onclick="addQuarterColumn()" class="bg-teal-600 hover:bg-teal-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">+ Cột quỹ</button>
+                    <button type="button" onclick="exportFundCsv()" class="bg-amber-400 hover:bg-amber-300 text-slate-900 text-[11px] font-extrabold px-2.5 py-1 rounded-lg">Xuất Excel/CSV</button>
+                    <button type="button" onclick="if(typeof goHome==='function')goHome();" class="bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">Quay lại</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                <div class="bg-white border border-slate-200 rounded-xl p-2.5">
+                    <div class="text-[10px] font-bold text-slate-500 uppercase">Quỹ đầu kỳ</div>
+                    <input id="input-initial-fund" type="number" step="10000" value="${Number(window.initialFund) || 0}" onchange="updateInitialFundInput(this.value)" class="mt-1 w-full font-black text-sm text-slate-900 border border-slate-300 rounded-lg px-2 py-1" />
+                </div>
+                <div class="bg-white border border-slate-200 rounded-xl p-2.5">
+                    <div class="text-[10px] font-bold text-slate-500 uppercase">Tổng thu</div>
+                    <div id="stat-income" class="text-base font-black text-emerald-700 mt-1">0đ</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-xl p-2.5">
+                    <div class="text-[10px] font-bold text-slate-500 uppercase">Tổng chi</div>
+                    <div id="stat-expense" class="text-base font-black text-rose-600 mt-1">0đ</div>
+                </div>
+                <div class="bg-emerald-50 border border-emerald-300 rounded-xl p-2.5">
+                    <div class="text-[10px] font-bold text-emerald-800 uppercase">Tồn quỹ hiện tại</div>
+                    <div id="stat-balance" class="text-base font-black text-emerald-800 mt-1">0đ</div>
+                </div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                <div class="px-3 py-2 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold text-slate-800">Bảng đóng quỹ Pick thủ</span>
+                    <input id="member-search" type="text" oninput="renderFundMembers()" placeholder="Tìm Pick thủ..." class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs bg-white" />
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse text-xs">
+                        <thead><tr id="member-list-thead-tr" class="bg-slate-50 text-slate-700 border-b"></tr></thead>
+                        <tbody id="member-list" class="divide-y divide-slate-100"></tbody>
+                        <tfoot id="member-list-foot"></tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                    <div class="px-3 py-2 bg-emerald-50 border-b border-emerald-200 text-xs font-extrabold text-emerald-900">Sổ thu quỹ</div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse text-xs">
+                            <thead><tr class="bg-slate-50 text-slate-600"><th class="py-2 px-2 text-left">Ngày</th><th class="py-2 px-2 text-left">Nội dung</th><th class="py-2 px-2 text-right">Tiền</th><th class="py-2 px-2 text-left">Nguồn</th><th class="py-2 px-2 text-left">Ghi chú</th><th class="py-2 px-2 text-center">Xóa</th></tr></thead>
+                            <tbody id="income-list" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                    <div class="px-3 py-2 bg-rose-50 border-b border-rose-200 text-xs font-extrabold text-rose-900">Sổ chi quỹ</div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse text-xs">
+                            <thead><tr class="bg-slate-50 text-slate-600"><th class="py-2 px-2 text-left">Ngày</th><th class="py-2 px-2 text-left">Nội dung</th><th class="py-2 px-2 text-right">Tiền</th><th class="py-2 px-2 text-left">Nguồn</th><th class="py-2 px-2 text-left">Ghi chú</th><th class="py-2 px-2 text-center">Xóa</th></tr></thead>
+                            <tbody id="expense-list" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    updateFundDashboard();
+}
+
+window.renderPickFundView = function(container) {
+    renderFundManagerFullView(container || document.getElementById('tabContent'));
+};
+
+window.openPickFundView = function() {
+    currentTab = 'quy_pick';
+    if (typeof closeAllDropdowns === 'function') closeAllDropdowns();
+    if (typeof updateFreeKeoHeaderButton === 'function') updateFreeKeoHeaderButton('');
+    renderFundManagerFullView(document.getElementById('tabContent'));
+};

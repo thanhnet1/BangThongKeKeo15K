@@ -218,7 +218,8 @@
     function renderDatesMenu() {
       const container = document.getElementById("datesMenuList");
       if (!container) return;
-      container.innerHTML = dates.map(d => renderComponent('tonghop.dates-menu-item', {
+      const uniqueDates = Array.from(new Set(dates || []));
+      container.innerHTML = uniqueDates.map(d => renderComponent('tonghop.dates-menu-item', {
         if_currentTab_d_class: (currentTab === d ? 'number-pos font-bold' : ''), d
       })).join('');
     }
@@ -232,16 +233,6 @@
       let yr = parseInt(m[3], 10);
       if (yr < 100) yr += 2000;
       return String(yr);
-    }
-
-    function ensureTongHopArchiveStore() {
-      if (!paymentStatus || typeof paymentStatus !== 'object') return {};
-      if (!paymentStatus.tongHopArchiveByYear || typeof paymentStatus.tongHopArchiveByYear !== 'object') {
-        paymentStatus.tongHopArchiveByYear = { '2026': {}, '2027': {} };
-      }
-      if (!paymentStatus.tongHopArchiveByYear['2026']) paymentStatus.tongHopArchiveByYear['2026'] = {};
-      if (!paymentStatus.tongHopArchiveByYear['2027']) paymentStatus.tongHopArchiveByYear['2027'] = {};
-      return paymentStatus.tongHopArchiveByYear;
     }
 
     function setTongHopYearTab(yr) {
@@ -314,12 +305,6 @@
         return;
       }
 
-      const yr = parseTongHopDateYear(dateStr);
-      const archive = ensureTongHopArchiveStore();
-      if (archive[yr] && Object.prototype.hasOwnProperty.call(archive[yr], dateStr)) {
-        delete archive[yr][dateStr];
-      }
-
       dates = dates.filter(d => d !== dateStr);
       if (matchesData && Object.prototype.hasOwnProperty.call(matchesData, dateStr)) {
         delete matchesData[dateStr];
@@ -361,53 +346,43 @@
       renderCurrentTab();
     }
 
+    // Nguồn duy nhất: đồng bộ từ bảng tổng hợp ngày, tránh cộng trùng nhiều bảng/helper
     function getTransferredValueForTongHopDate(dateStr) {
+      if (!dateStr) return 0;
+
       if (typeof recalculateAndSyncDailySummaryTransfer === 'function') {
-        recalculateAndSyncDailySummaryTransfer(dateStr);
+        const synced = Number(recalculateAndSyncDailySummaryTransfer(dateStr));
+        if (Number.isFinite(synced)) return synced;
       }
-      if (typeof getTransferredBtcBreakdownForDate === 'function') {
-        return getTransferredBtcBreakdownForDate(dateStr).total;
-      }
-      if (typeof getTransferredBtcForDate === 'function') {
-        return getTransferredBtcForDate(dateStr);
+
+      if (paymentStatus && Object.prototype.hasOwnProperty.call(paymentStatus, `btc_tonghop_${dateStr}`)) {
+        const flatVal = Number(paymentStatus[`btc_tonghop_${dateStr}`]);
+        if (Number.isFinite(flatVal)) return flatVal;
       }
 
       const o = paymentStatus && paymentStatus[dateStr];
-      if (!o || typeof o !== 'object') return 0;
+      if (o && typeof o === 'object' && Number.isFinite(Number(o.btcThuVeTong))) {
+        return Number(o.btcThuVeTong);
+      }
 
-      const breakdown = (o.btcThuVeBreakdown && typeof o.btcThuVeBreakdown === 'object')
-        ? o.btcThuVeBreakdown
-        : {};
-
-      const normalVal = getTongHopYesNoForDateAndTable(dateStr, "normal_stat") === "YES"
-        ? (Number(breakdown.normal_stat) || 0)
-        : 0;
-      const freeVal = getTongHopYesNoForDateAndTable(dateStr, "free_stat") === "YES"
-        ? (Number(breakdown.free_stat) || 0)
-        : 0;
-      const dayMainVal = getTongHopYesNoForDateAndTable(dateStr, "day_main") === "YES"
-        ? (Number(breakdown.day_main) || 0)
-        : 0;
-
-      return normalVal + freeVal + dayMainVal;
+      return 0;
     }
 
     function buildYearSummaryBookHtml(yearLabel, yearDates, uniqueVdvs) {
-      const archive = ensureTongHopArchiveStore();
-      if (!archive[yearLabel]) archive[yearLabel] = {};
+      const uniqueYearDates = Array.from(new Set(yearDates || []));
 
       let vdvDayTotals = {};
       let vdvRowKeoSum = {};
       uniqueVdvs.forEach(v => {
         vdvDayTotals[v] = {};
         vdvRowKeoSum[v] = 0;
-        yearDates.forEach(d => { vdvDayTotals[v][d] = 0; });
+        uniqueYearDates.forEach(d => { vdvDayTotals[v][d] = 0; });
       });
 
       let dayTotalsSum = {};
-      yearDates.forEach(d => { dayTotalsSum[d] = 0; });
+      uniqueYearDates.forEach(d => { dayTotalsSum[d] = 0; });
 
-      yearDates.forEach(d => {
+      uniqueYearDates.forEach(d => {
         const allMatches = Array.isArray(matchesData[d]) ? matchesData[d] : [];
         const normalMatchesOnly = allMatches.filter(m => m && m.keoType !== "free");
         const normalMode = dateKeoMode[d] || "default";
@@ -446,31 +421,21 @@
           }
         });
 
-        const dayVdvsSnapshot = {};
         uniqueVdvs.forEach(v => {
           let st = statsDay[v];
           if (st.played > 0 || st.absent) {
             vdvDayTotals[v][d] = st.total;
             vdvRowKeoSum[v] += st.total;
-            dayVdvsSnapshot[v] = st.total;
           }
         });
 
-        const transferred = getTransferredValueForTongHopDate(d);
-        dayTotalsSum[d] = transferred;
-
-        archive[yearLabel][d] = {
-          date: d,
-          year: yearLabel,
-          btcThuVe: transferred,
-          vdvs: dayVdvsSnapshot
-        };
+        dayTotalsSum[d] = getTransferredValueForTongHopDate(d);
       });
 
       let grandTotalAllDays = 0;
 
       let html = renderComponent('tonghop.tab-head', {
-        activeDates_rows: (yearDates.map(d => {
+        activeDates_rows: (uniqueYearDates.map(d => {
           const dJs = escTongHopJs(d);
           const delBtn = isAdminVerified
             ? `<button type="button" class="cmtd-th-del-btn" title="Xóa ngày ${d}" onclick="removeDateFromTongHop('${dJs}')">Xóa</button>`
@@ -480,7 +445,7 @@
       });
 
       uniqueVdvs.forEach((v, index) => {
-        let dayCells = yearDates.map(d => {
+        let dayCells = uniqueYearDates.map(d => {
           let val = vdvDayTotals[v][d];
           let cls = val > 0 ? 'number-pos' : (val < 0 ? 'number-neg' : 'number-zero');
           let displayVal = val !== 0 ? (val > 0 ? `+${val}K` : `${val}K`) : '-';
@@ -497,7 +462,7 @@
         });
       });
 
-      let daySumCells = yearDates.map(d => {
+      let daySumCells = uniqueYearDates.map(d => {
         let val = dayTotalsSum[d];
         grandTotalAllDays += val;
         let cls = val < 0 ? 'number-neg' : (val > 0 ? 'number-pos' : 'number-zero');
@@ -521,10 +486,10 @@
       return `
         <div class="cmtd-year-book-card">
           <div class="cmtd-year-book-head ${headClass}">
-            <span>${bookTitle} · ${yearDates.length} ngày</span>
+            <span>${bookTitle} · ${uniqueYearDates.length} ngày</span>
             <span>Tổng BTC: <b class="${grandTotalCls}">${grandTotalAllDays > 0 ? `+${grandTotalAllDays}K` : `${grandTotalAllDays}K`}</b></span>
           </div>
-          ${applyTongHopPortraitLayout(html, yearDates)}
+          ${applyTongHopPortraitLayout(html, uniqueYearDates)}
         </div>
       `;
     }
@@ -532,7 +497,6 @@
 /* ▼▼▼ KHỐI [TONGHOP-TAB] · Sổ Bảng Tổng Hợp 2026 & 2027 tách riêng (Đồng bộ CÓ/KHÔNG & tối ưu màn hình dọc) ▼▼▼ BẮT ĐẦU */
     function renderTongHopTab(container) {
       ensureTongHopPortraitStyles();
-      ensureTongHopArchiveStore();
 
       if (!window.tongHopYearTab && paymentStatus && typeof paymentStatus.__tongHopYearTab === 'string') {
         window.tongHopYearTab = paymentStatus.__tongHopYearTab;
@@ -541,13 +505,8 @@
         ? window.tongHopYearTab
         : '2027';
 
-      dates.forEach(d => {
-        if (typeof recalculateAndSyncDailySummaryTransfer === 'function') {
-          recalculateAndSyncDailySummaryTransfer(d);
-        }
-      });
-
-      const activeDates = dates.filter(d => hasAnyYesOptionForDate(d) && hasValidContentForTongHopDate(d));
+      const uniqueDates = Array.from(new Set(dates || []));
+      const activeDates = uniqueDates.filter(d => hasAnyYesOptionForDate(d) && hasValidContentForTongHopDate(d));
       const dates2027 = activeDates.filter(d => parseTongHopDateYear(d) === '2027');
       const dates2026 = activeDates.filter(d => parseTongHopDateYear(d) === '2026');
       const uniqueVdvs = Array.from(new Set(vdvs));

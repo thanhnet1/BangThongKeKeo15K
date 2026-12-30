@@ -1,10 +1,9 @@
 // ==========================================
 // QUẢN LÝ QUỸ, THU CHI & XUẤT EXCEL QUỸ
-// Tích hợp Bảng tổng hợp kèo truyền thống (+) theo tháng từ 01/2027
+// BTC ngày đấu (giá trị dương) tạo từng dòng "Thu tiền kèo ngày..." từ 01/2027
 // ==========================================
 window.fundYearFilter = window.fundYearFilter || '2027';
 window.__fundYearLockedByUser = window.__fundYearLockedByUser || false;
-window.__fundPlayersUpdatedAt = window.__fundPlayersUpdatedAt || 0;
 
 function parseFundDateParts(dateStr) {
     if (!dateStr) return null;
@@ -16,6 +15,12 @@ function parseFundDateParts(dateStr) {
     if (year < 100) year += 2000;
     if (!month || !year) return null;
     return { day, month, year };
+}
+
+function getFundDateSortValue(dateStr) {
+    const p = parseFundDateParts(dateStr);
+    if (!p) return 0;
+    return (p.year * 10000) + (p.month * 100) + p.day;
 }
 
 function extractFundYear(dateStr) {
@@ -39,7 +44,36 @@ function isQuarterColInYear(col, targetYear) {
     return String(targetYear) === '2027';
 }
 
+function isDayBtcTransferYes(dateStr) {
+    if (!dateStr) return false;
+    const ps = window.paymentStatus;
+    if (!ps || typeof ps !== 'object') return false;
+
+    const yesNoKey = `btc_yesno_${dateStr}_day_main`;
+    if (Object.prototype.hasOwnProperty.call(ps, yesNoKey)) {
+        return ps[yesNoKey] === 'YES';
+    }
+
+    const dayObj = ps[dateStr];
+    if (dayObj && typeof dayObj === 'object') {
+        if (dayObj.btcYesNoByTable && typeof dayObj.btcYesNoByTable.day_main === 'string') {
+            return dayObj.btcYesNoByTable.day_main === 'YES';
+        }
+        if (typeof dayObj.btcNoteAdminOption === 'string') {
+            return dayObj.btcNoteAdminOption === 'YES';
+        }
+    }
+
+    return false;
+}
+
 function getBtcThuVeForDate(dateStr) {
+    const ps = window.paymentStatus;
+    const dayObj = ps && typeof ps === 'object' ? ps[dateStr] : null;
+    if (dayObj && typeof dayObj === 'object' && dayObj.btcThuVeBreakdown && typeof dayObj.btcThuVeBreakdown.day_main === 'number') {
+        return dayObj.btcThuVeBreakdown.day_main;
+    }
+
     const matches = (window.matchesData && window.matchesData[dateStr]) || [];
     const fineMapBtc = typeof getAbsentFineMap === 'function' ? getAbsentFineMap(dateStr) : {};
     if ((!matches || matches.length === 0) && Object.keys(fineMapBtc).length === 0) return 0;
@@ -99,138 +133,37 @@ function getBtcThuVeForDate(dateStr) {
     return (sumAmDay + sumBringBackDay);
 }
 
-// Đọc giá trị tổng hợp kèo truyền thống cho 1 ngày (luôn trả về số dương VNĐ)
-function getTraditionalKeoAmountForDate(dateStr) {
-    const pay = window.paymentStatus || {};
-    const tradSummary = pay.__traditionalSummary || window.traditionalSummaryByDate || null;
-    if (tradSummary && typeof tradSummary === 'object' && tradSummary[dateStr] !== undefined) {
-        const raw = tradSummary[dateStr];
-        const val = typeof raw === 'object' ? (raw.total ?? raw.amount ?? raw.btc ?? 0) : raw;
-        const num = Math.abs(Number(val) || 0);
-        if (num > 0) return num <= 10000 ? num * 1000 : num;
-    }
-
-    const matches = (window.matchesData && window.matchesData[dateStr]) || [];
-    if (!Array.isArray(matches) || matches.length === 0) return 0;
-
-    const tradMatches = matches.filter(m => !m || !m.keoType || m.keoType === 'normal' || m.keoType === 'traditional');
-    if (tradMatches.length === 0) return 0;
-
-    let totalK = 0;
-    tradMatches.forEach(m => {
-        const s1 = parseInt(m.score1);
-        const s2 = parseInt(m.score2);
-        if (isNaN(s1) || isNaN(s2) || s1 === s2) return;
-
-        const mMode = m.keoMode || (window.dateKeoMode ? window.dateKeoMode[dateStr] : 'default') || 'default';
-        let winAmt = 5, loseAmt = -15;
-        if (mMode === "k0") { winAmt = 0; loseAmt = 0; }
-        else if (mMode === "k25") { winAmt = 0; loseAmt = -25; }
-        else if (mMode === "free") {
-            winAmt = parseFloat(m.customWin) || 0;
-            loseAmt = parseFloat(m.customLose) || 0;
-            if (loseAmt > 0) loseAmt = -loseAmt;
-        }
-
-        const isHam = (s1 === 0 || s2 === 0);
-        const effWin = isHam ? (winAmt > 0 ? winAmt * 2 : 0) : winAmt;
-        const effLose = isHam ? Math.abs(loseAmt) * 2 : Math.abs(loseAmt);
-        const pairLoseCount = 2; // 2 VĐV đội thua
-        totalK += (effWin * 2) + (effLose * pairLoseCount);
-    });
-
-    return Math.abs(totalK * 1000);
-}
-
-// Gom tổng hợp kèo truyền thống (+) theo từng tháng từ 01/2027
-function getMonthlyTraditionalIncomes(yearFilter = window.fundYearFilter) {
+// Tạo 1 dòng thu quỹ cho từng ngày khi trạng thái BTC thu về là CÓ (từ 01/2027)
+function getDailyBtcIncomes(yearFilter = window.fundYearFilter) {
     const targetYear = String(yearFilter || '2027');
     if (targetYear === '2026') return [];
 
-    const allDates = new Set([
-        ...(Array.isArray(window.dates) ? window.dates : []),
-        ...Object.keys(window.matchesData || {})
-    ]);
+    const uniqueDates = Array.from(new Set(window.dates || []));
+    const rows = [];
 
-    const buckets = {};
-    allDates.forEach(d => {
+    uniqueDates.forEach(d => {
         const p = parseFundDateParts(d);
         if (!p || !isFromJan2027Onward(d)) return;
         if (targetYear !== 'ALL' && String(p.year) !== targetYear) return;
-
-        const pStatus = window.paymentStatus ? window.paymentStatus[d] : null;
-        const isTransferYes = !(pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption === "NO");
-        if (!isTransferYes) return;
-
-        const amt = getTraditionalKeoAmountForDate(d);
-        if (amt <= 0) return;
-
-        const mm = String(p.month).padStart(2, '0');
-        const yy = String(p.year).slice(-2);
-        const key = `${p.year}-${mm}`;
-
-        if (!buckets[key]) {
-            buckets[key] = {
-                id: `auto-trad-${key}`,
-                isAutoBtc: true,
-                date: `01/${mm}/${yy}`,
-                desc: `Tổng hợp kèo truyền thống tháng ${mm}/${p.year}`,
-                amount: 0,
-                source: 'Kèo truyền thống (+)',
-                note: 'Chuyển từ bảng tổng hợp kèo truyền thống (0 ngày)',
-                dayCount: 0,
-                sortKey: key
-            };
-        }
-        buckets[key].amount += amt;
-        buckets[key].dayCount += 1;
-        buckets[key].note = `Chuyển từ bảng tổng hợp kèo truyền thống (${buckets[key].dayCount} ngày)`;
-    });
-
-    return Object.values(buckets).sort((a, b) => b.sortKey.localeCompare(a.sortKey));
-}
-
-function getMonthlyBtcIncomes(yearFilter = window.fundYearFilter) {
-    const targetYear = String(yearFilter || '2027');
-    if (targetYear === '2026') return [];
-
-    const buckets = {};
-    (window.dates || []).forEach(d => {
-        const p = parseFundDateParts(d);
-        if (!p || !isFromJan2027Onward(d)) return;
-        if (targetYear !== 'ALL' && String(p.year) !== targetYear) return;
-
-        const pStatus = window.paymentStatus ? window.paymentStatus[d] : null;
-        const isTransferYes = !(pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption === "NO");
-        if (!isTransferYes) return;
+        if (!isDayBtcTransferYes(d)) return;
 
         const dayNetK = getBtcThuVeForDate(d);
         const positiveAmt = Math.abs(Number(dayNetK || 0) * 1000);
         if (positiveAmt <= 0) return;
 
-        const mm = String(p.month).padStart(2, '0');
-        const yy = String(p.year).slice(-2);
-        const key = `${p.year}-${mm}`;
-
-        if (!buckets[key]) {
-            buckets[key] = {
-                id: `auto-btc-${key}`,
-                isAutoBtc: true,
-                date: `01/${mm}/${yy}`,
-                desc: `Tổng BTC thu về tháng ${mm}/${p.year}`,
-                amount: 0,
-                source: 'BTC Kèo ngày (+)',
-                note: 'Chuyển từ bảng kèo ngày (0 ngày)',
-                dayCount: 0,
-                sortKey: key
-            };
-        }
-        buckets[key].amount += positiveAmt;
-        buckets[key].dayCount += 1;
-        buckets[key].note = `Chuyển từ bảng kèo ngày (${buckets[key].dayCount} ngày)`;
+        rows.push({
+            id: `auto-btc-${d}`,
+            isAutoBtc: true,
+            date: d,
+            desc: `Thu tiền kèo ngày ${d}`,
+            amount: positiveAmt,
+            source: 'BTC Kèo ngày (+)',
+            note: 'BTC thu về = CÓ',
+            sortVal: getFundDateSortValue(d)
+        });
     });
 
-    return Object.values(buckets).sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+    return rows.sort((a, b) => b.sortVal - a.sortVal);
 }
 
 function getQuarterCollectedTotals(yearFilter = window.fundYearFilter) {
@@ -261,9 +194,8 @@ function computeFundBreakdownByYear(yearFilter = window.fundYearFilter) {
         return extractFundYear(item && item.date) === targetYear;
     });
 
-    const monthlyBtcRows = getMonthlyBtcIncomes(targetYear);
-    const monthlyTradRows = getMonthlyTraditionalIncomes(targetYear);
-    const filteredIncomes = [...monthlyTradRows, ...monthlyBtcRows, ...manualFiltered];
+    const dailyBtcRows = getDailyBtcIncomes(targetYear);
+    const filteredIncomes = [...dailyBtcRows, ...manualFiltered];
 
     const filteredExpenses = (window.fundExpenses || []).filter(item => {
         if (targetYear === 'ALL') return true;
@@ -274,11 +206,10 @@ function computeFundBreakdownByYear(yearFilter = window.fundYearFilter) {
     const manualIncome = manualFiltered.reduce((sum, item) => sum + Math.abs(Number(item.amount) || 0), 0);
     const quarterTotals = getQuarterCollectedTotals(targetYear);
     const quartersIncome = Object.values(quarterTotals).reduce((a, b) => a + Math.abs(Number(b) || 0), 0);
-    const dailyBtcIncome = monthlyBtcRows.reduce((sum, item) => sum + Math.abs(Number(item.amount) || 0), 0);
-    const traditionalKeoIncome = monthlyTradRows.reduce((sum, item) => sum + Math.abs(Number(item.amount) || 0), 0);
+    const dailyBtcIncome = dailyBtcRows.reduce((sum, item) => sum + Math.abs(Number(item.amount) || 0), 0);
 
     const totalExpense = filteredExpenses.reduce((sum, item) => sum + Math.abs(Number(item.amount) || 0), 0);
-    const grandTotalIncome = manualIncome + quartersIncome + dailyBtcIncome + traditionalKeoIncome;
+    const grandTotalIncome = manualIncome + quartersIncome + dailyBtcIncome;
 
     const openingFund = targetYear === '2026' ? 0 : (Number(window.initialFund) || 0);
     const currentBalance = openingFund + grandTotalIncome - totalExpense;
@@ -288,11 +219,9 @@ function computeFundBreakdownByYear(yearFilter = window.fundYearFilter) {
     const q2026 = getQuarterCollectedTotals('2026');
     const q2026Sum = Object.values(q2026).reduce((a, b) => a + (Number(b) || 0), 0);
     let btc2026 = 0;
-    (window.dates || []).forEach(d => {
+    Array.from(new Set(window.dates || [])).forEach(d => {
         if (extractFundYear(d) !== '2026') return;
-        const pStatus = window.paymentStatus ? window.paymentStatus[d] : null;
-        const isTransferYes = !(pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption === "NO");
-        if (isTransferYes) {
+        if (isDayBtcTransferYes(d)) {
             const k = getBtcThuVeForDate(d);
             if (k !== 0) btc2026 += Math.abs(k * 1000);
         }
@@ -306,7 +235,6 @@ function computeFundBreakdownByYear(yearFilter = window.fundYearFilter) {
         openingFund,
         quartersIncome,
         dailyBtcIncome,
-        traditionalKeoIncome,
         manualIncome,
         grandTotalIncome,
         totalExpense,
@@ -376,8 +304,7 @@ function calculateFundSummary() {
     if (breakdownEl) {
         breakdownEl.innerHTML = `
             <span>Quỹ quý: <b>${formatVND(b.quartersIncome)}</b></span> ·
-            <span>Kèo truyền thống (+ từ 01/2027): <b>${formatVND(b.traditionalKeoIncome)}</b></span> ·
-            <span>BTC theo tháng (+ từ 01/2027): <b>${formatVND(b.dailyBtcIncome)}</b></span> ·
+            <span>BTC kèo ngày (+ từ 01/2027): <b>+${formatVND(b.dailyBtcIncome)}</b></span> ·
             <span>Thu thủ công: <b>${formatVND(b.manualIncome)}</b></span> ·
             <span class="text-amber-800">Tách riêng 2026: Thu <b>${formatVND(b.year2026.income)}</b> / Chi <b>${formatVND(b.year2026.expense)}</b> (Dư <b>${formatVND(b.year2026.balance)}</b>)</span>
         `;
@@ -533,8 +460,8 @@ function saveFundData() {
     localStorage.setItem('pb_fund_year_filter', window.fundYearFilter || '2027');
     localStorage.setItem('pb_players_list', JSON.stringify(window.players || []));
 
-    if (typeof syncFundManagerStateToPaymentStatus === 'function') {
-        syncFundManagerStateToPaymentStatus(paymentStatus);
+    if (typeof syncFundSnapshotToPaymentStatus === 'function') {
+        syncFundSnapshotToPaymentStatus();
     } else if (typeof paymentStatus === 'object' && paymentStatus) {
         paymentStatus.__fundManagerState = {
             initialFund: Number(window.initialFund) || 0,
@@ -543,8 +470,7 @@ function saveFundData() {
             fundFeeStatus: Object.assign({}, window.fundFeeStatus),
             fundIncomes: window.fundIncomes.slice(),
             fundExpenses: window.fundExpenses.slice(),
-            players: (window.players || []).slice(),
-            updatedAt: Date.now()
+            players: (window.players || []).slice()
         };
     }
 
@@ -598,12 +524,14 @@ function deleteFundPlayerRow(playerId) {
             if (k.startsWith(`${playerId}_`)) delete window.fundFeeStatus[k];
         });
 
-        window.__fundPlayersUpdatedAt = Date.now();
         saveFundData();
         refreshAllViews();
     });
 }
 
+// ==========================================
+// BRIDGE & GIAO DIỆN ĐỒNG BỘ VỚI WEB APP CMTD
+// ==========================================
 function ensureFundStateInitialized() {
     if (typeof window.players === 'undefined' || !Array.isArray(window.players)) {
         window.players = (typeof players !== 'undefined' && Array.isArray(players))
@@ -864,7 +792,7 @@ function renderFundManagerFullView(container) {
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
-                    <div class="px-3 py-2 bg-emerald-50 border-b border-emerald-200 text-xs font-extrabold text-emerald-900">Sổ thu quỹ (gồm Kèo truyền thống &amp; BTC + theo tháng từ 01/2027)</div>
+                    <div class="px-3 py-2 bg-emerald-50 border-b border-emerald-200 text-xs font-extrabold text-emerald-900">Sổ thu quỹ (gồm dòng "Thu tiền kèo ngày..." từ 01/2027)</div>
                     <div class="overflow-x-auto">
                         <table class="w-full border-collapse text-xs">
                             <thead><tr class="bg-slate-50 text-slate-600"><th class="py-2 px-2 text-left">Ngày</th><th class="py-2 px-2 text-left">Nội dung</th><th class="py-2 px-2 text-right">Tiền</th><th class="py-2 px-2 text-left">Nguồn</th><th class="py-2 px-2 text-left">Ghi chú</th><th class="py-2 px-2 text-center">Xóa</th></tr></thead>

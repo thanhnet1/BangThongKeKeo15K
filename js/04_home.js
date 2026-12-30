@@ -61,13 +61,8 @@
 
     function setDayFreeKeoEnabled(dateStr, enabled) {
       if (!dateStr) return;
-      const nextEnabled = !!enabled;
       const o = getDayStatusObj(dateStr, true);
-      o.showFreeKeo = nextEnabled;
-      if (!nextEnabled) {
-        setTableYesNoOption(dateStr, "free_stat", "NO");
-      }
-      recalculateAndSyncDailySummaryTransfer(dateStr);
+      o.showFreeKeo = !!enabled;
       saveDataToFirestore();
       updateFreeKeoHeaderButton(dateStr);
       renderCurrentTab();
@@ -114,40 +109,30 @@
 
     function buildDayQuickActionsBarHtml(dateStr) {
       const enabled = isDayFreeKeoEnabled(dateStr);
-      const dJs = escAbsentJs(dateStr);
       return `
         <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2 bg-white/95 border border-slate-200 rounded-xl px-2.5 py-2 shadow-sm">
-          <div class="flex flex-wrap items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <button type="button"
               onclick="toggleCurrentDayFreeKeo()"
               aria-pressed="${enabled ? 'true' : 'false'}"
-              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold border transition active:scale-95 ${enabled
-                ? 'bg-amber-400 text-slate-900 border-amber-300 shadow-sm'
-                : 'bg-slate-800 text-amber-300 border-slate-700 hover:bg-slate-700'}">
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold border transition-all duration-150 active:scale-95 hover:-translate-y-[1px] ${enabled
+                ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-900 border-amber-300 shadow-sm shadow-amber-500/25'
+                : 'bg-gradient-to-r from-slate-800 to-slate-700 text-amber-300 border-slate-600 hover:brightness-110'}">
               <i class="fa-solid ${enabled ? 'fa-toggle-on' : 'fa-toggle-off'} text-sm"></i>
               <span>Kèo tùy chọn: ${enabled ? 'BẬT' : 'TẮT'}</span>
             </button>
 
-            <button type="button"
-              onclick="openPickFundView()"
-              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-500 shadow-sm transition active:scale-95">
-              <i class="fa-solid fa-wallet text-xs"></i>
-              <span>Quản lý Quỹ Pick</span>
-            </button>
-          </div>
-
-          <div class="flex items-center gap-1.5">
-            <div class="inline-flex items-center bg-indigo-900 text-white rounded-lg border border-indigo-700 shadow-sm overflow-hidden">
+            <div class="inline-flex items-center bg-gradient-to-r from-indigo-900 to-indigo-800 text-white rounded-lg border border-indigo-600 shadow-sm overflow-hidden transition-all duration-150 hover:-translate-y-[1px]">
               <button type="button"
                 onclick="openSummary2027View(selectedSummary2027Month)"
-                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] sm:text-xs font-extrabold hover:bg-indigo-800 transition">
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] sm:text-xs font-extrabold hover:bg-white/10 transition">
                 <i class="fa-solid fa-calendar-days text-amber-300 text-xs"></i>
                 <span>Tổng hợp 2027</span>
               </button>
               <select
                 aria-label="Chọn tháng tổng hợp năm 2027"
                 onchange="openSummary2027View(this.value)"
-                class="bg-indigo-950 text-amber-200 text-[11px] font-bold px-1.5 py-1.5 border-l border-indigo-700 cursor-pointer focus:outline-none">
+                class="bg-slate-950 text-amber-200 text-[11px] font-bold px-2 py-1.5 border-l border-indigo-600 cursor-pointer focus:outline-none">
                 ${Array.from({ length: 12 }, (_, i) => {
                   const m = i + 1;
                   return `<option value="${m}" ${Number(selectedSummary2027Month) === m ? 'selected' : ''}>T${m}/27</option>`;
@@ -163,7 +148,11 @@
       const container = document.getElementById("tabContent");
       if (!container) return;
       if (typeof isDayTabName === 'function') updateFreeKeoHeaderButton('');
-      renderPickFundView(container);
+      if (typeof window.renderPickFundView === 'function') {
+        window.renderPickFundView(container);
+      } else {
+        renderPickFundView(container);
+      }
     }
 
     function getPickFundEntries() {
@@ -219,9 +208,8 @@
       const yesDayRows = [];
 
       (dates || []).forEach(dStr => {
-        const isFreeEnabled = isDayFreeKeoEnabled(dStr);
         const isNormalYes = getTableYesNoOption(dStr, "normal_stat") === "YES";
-        const isFreeYes = isFreeEnabled && getTableYesNoOption(dStr, "free_stat") === "YES";
+        const isFreeYes = getTableYesNoOption(dStr, "free_stat") === "YES";
         const isMainYes = getTableYesNoOption(dStr, "day_main") === "YES";
         if (isNormalYes || isFreeYes || isMainYes) {
           const val = Number(recalculateAndSyncDailySummaryTransfer(dStr) || 0);
@@ -361,10 +349,9 @@
       const matchedDays = (dates || []).filter(dStr => {
         const p = parseDateParts(dStr);
         if (!p || p.year !== targetYear || p.month !== targetMonth) return false;
-        const isFreeEnabled = isDayFreeKeoEnabled(dStr);
         return (
           getTableYesNoOption(dStr, "normal_stat") === "YES" ||
-          (isFreeEnabled && getTableYesNoOption(dStr, "free_stat") === "YES") ||
+          getTableYesNoOption(dStr, "free_stat") === "YES" ||
           getTableYesNoOption(dStr, "day_main") === "YES"
         );
       });
@@ -382,7 +369,7 @@
             totalMonthBtc += val;
             const flags = [];
             if (getTableYesNoOption(dStr, "normal_stat") === "YES") flags.push("Truyền thống");
-            if (isDayFreeKeoEnabled(dStr) && getTableYesNoOption(dStr, "free_stat") === "YES") flags.push("Tùy chọn");
+            if (getTableYesNoOption(dStr, "free_stat") === "YES") flags.push("Tùy chọn");
             if (getTableYesNoOption(dStr, "day_main") === "YES") flags.push("Tổng hợp ngày");
             const dJs = escAbsentJs(dStr);
             return `
@@ -993,7 +980,6 @@
       const o = getDayStatusObj(dateStr, true);
       const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
       const normalMode = dateKeoMode[dateStr] || "default";
-      const isFreeEnabled = isDayFreeKeoEnabled(dateStr);
 
       let normalMatchesOnly = [];
       let freeMatchesOnly = [];
@@ -1003,21 +989,15 @@
       });
 
       const normalStMap = computeFilteredStats(normalMatchesOnly, null, normalMode);
-      const freeStMap = isFreeEnabled
-        ? computeFilteredStats(freeMatchesOnly, "free", "free")
-        : computeFilteredStats([], "free", "free");
-      const combinedStMap = isFreeEnabled
-        ? mergeCombinedDayStats(normalStMap, freeStMap)
-        : normalStMap;
+      const freeStMap = computeFilteredStats(freeMatchesOnly, "free", "free");
+      const combinedStMap = mergeCombinedDayStats(normalStMap, freeStMap);
 
       const normalCalc = computeStatsSummaryCalc(dateStr, normalStMap, true, "normal_stat");
-      const freeCalc = isFreeEnabled
-        ? computeStatsSummaryCalc(dateStr, freeStMap, false, "free_stat")
-        : { btcThuVeValue: 0 };
+      const freeCalc = computeStatsSummaryCalc(dateStr, freeStMap, false, "free_stat");
       const dayMainCalc = computeStatsSummaryCalc(dateStr, combinedStMap, true, "day_main");
 
-      const isNormalYes = isFreeEnabled && getTableYesNoOption(dateStr, "normal_stat") === "YES";
-      const isFreeYes = isFreeEnabled && getTableYesNoOption(dateStr, "free_stat") === "YES";
+      const isNormalYes = getTableYesNoOption(dateStr, "normal_stat") === "YES";
+      const isFreeYes = getTableYesNoOption(dateStr, "free_stat") === "YES";
       const isDayMainYes = getTableYesNoOption(dateStr, "day_main") === "YES";
 
       o.btcThuVeBreakdown = {
@@ -1308,10 +1288,7 @@
       `;
     }
 
-    function buildNormalSummaryTableHtml(dateStr, normalMatches, normalMode, showWhenFreeDisabled = false) {
-      if (!showWhenFreeDisabled && !isDayFreeKeoEnabled(dateStr)) {
-        return '';
-      }
+    function buildNormalSummaryTableHtml(dateStr, normalMatches, normalMode) {
       return buildDailyStyleSummaryBlockHtml({
         dateStr,
         matchesList: normalMatches,
@@ -1328,8 +1305,6 @@
     }
 
     function buildFreeMatchTableHtml(dateStr, freeRowsWithIdx) {
-      if (!isDayFreeKeoEnabled(dateStr)) return '';
-
       const hasFree = freeRowsWithIdx.length > 0;
       const freeMatchesOnly = freeRowsWithIdx.map(item => item.m);
 
@@ -1352,7 +1327,7 @@
       });
 
       return `
-        <div id="freeKeoSection_${escAbsentAttr(dateStr)}" class="bg-white rounded-xl shadow-sm border border-indigo-200 overflow-hidden mt-3">
+        <div class="bg-white rounded-xl shadow-sm border border-indigo-200 overflow-hidden mt-3">
           <div class="px-3 py-2 bg-gradient-to-r from-indigo-900 to-blue-800 text-white flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1.5">
               <i class="fa-solid fa-sliders text-amber-300 text-xs"></i>
@@ -1363,7 +1338,7 @@
                 <i class="fa-solid fa-plus text-[10px]"></i>
                 <span>Thêm Trận</span>
               </button>
-              <button type="button" onclick="setDayFreeKeoEnabled('${escAbsentJs(dateStr)}', false)" title="Ẩn bảng kèo tùy chọn và thống kê kèo tùy chọn ngày này" class="bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold px-2 py-1 rounded-md">
+              <button type="button" onclick="setDayFreeKeoEnabled('${escAbsentJs(dateStr)}', false)" title="Ẩn bảng kèo tùy chọn ngày này" class="bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold px-2 py-1 rounded-md">
                 Ẩn
               </button>
             </div>
@@ -1444,7 +1419,7 @@
       html += renderComponent('home.day-tab-end-tbody-1');
       html += buildAbsentSelectorRow(dateStr, 0);
       html += `</div>`;
-      html += buildNormalSummaryTableHtml(dateStr, normalMatchesOnly, normalMode, false);
+      html += buildNormalSummaryTableHtml(dateStr, normalMatchesOnly, normalMode);
       html += `</div>`;
       html = reorderNormalTableColumnsToSideBySide(html);
 
@@ -1588,14 +1563,13 @@
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-ABSENT] ▲▲▲ */
 
-/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (1 bảng khi tắt Tùy chọn; Gộp khi bật Tùy chọn) ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Gộp Kèo Truyền Thống + Kèo Tùy Chọn) ▼▼▼ BẮT ĐẦU */
     function renderSingleDaySummaryTable(dateStr, matchesHtml, container) {
       const targetContainer = container || document.getElementById("tabContent");
       if (!targetContainer) return;
 
       const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
       const currentMode = dateKeoMode[dateStr] || "default";
-      const isFreeEnabled = isDayFreeKeoEnabled(dateStr);
 
       let normalMatchesOnly = [];
       let freeMatchesOnly = [];
@@ -1605,12 +1579,8 @@
       });
 
       const normalStMap = computeFilteredStats(normalMatchesOnly, null, currentMode);
-      const freeStMap = isFreeEnabled
-        ? computeFilteredStats(freeMatchesOnly, "free", "free")
-        : computeFilteredStats([], "free", "free");
-      const combinedStMap = isFreeEnabled
-        ? mergeCombinedDayStats(normalStMap, freeStMap)
-        : normalStMap;
+      const freeStMap = computeFilteredStats(freeMatchesOnly, "free", "free");
+      const combinedStMap = mergeCombinedDayStats(normalStMap, freeStMap);
 
       const calc = computeStatsSummaryCalc(dateStr, combinedStMap, true, "day_main");
       const { sumBringBack, sumThucThu, sumFine, btcThuVeValue } = calc;
@@ -1648,15 +1618,11 @@
         isYes
       });
 
-      const summaryTitle = isFreeEnabled
-        ? "TỔNG HỢP KÈO NGÀY (TRUYỀN THỐNG + TÙY CHỌN)"
-        : "TỔNG HỢP KÈO NGÀY (TRUYỀN THỐNG)";
-
       const combinedDaySummaryHtml = `
         <div class="bg-white rounded-xl shadow-sm border border-slate-300 overflow-hidden mt-3 sum-table-container">
           <div class="px-3 py-2 bg-slate-900 text-white flex items-center justify-between">
             <span class="font-extrabold text-xs sm:text-sm tracking-tight">
-              <i class="fa-solid fa-table-list text-amber-300 mr-1.5"></i>${summaryTitle} · ${dateStr}
+              <i class="fa-solid fa-table-list text-amber-300 mr-1.5"></i>TỔNG HỢP KÈO NGÀY (TRUYỀN THỐNG + TÙY CHỌN) · ${dateStr}
             </span>
             <span class="text-[10px] font-bold text-slate-300">Chuyển tổng hợp: ${totalTransferredToDaily}</span>
           </div>

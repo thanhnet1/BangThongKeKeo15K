@@ -14,6 +14,10 @@ function parseFundDateParts(dateStr) {
     const month = parseInt(m[2], 10);
     let year = parseInt(m[3], 10);
     if (year < 100) year += 2000;
+    // Tự sửa lỗi gõ nhầm năm 1027 -> 2027
+    if (year >= 1000 && year < 1900) {
+        year += 1000;
+    }
     if (!month || !year) return null;
     return { day, month, year };
 }
@@ -136,13 +140,23 @@ function compareFundDatesDesc(a, b) {
     return pb.day - pa.day;
 }
 
+function collectCandidateFundDates() {
+    const set = new Set(Array.isArray(window.dates) ? window.dates : []);
+    const ps = window.paymentStatus || {};
+    Object.keys(ps).forEach(k => {
+        const m = String(k).match(/^btc_yesno_(.+)_day_main$/);
+        if (m && m[1]) set.add(m[1]);
+    });
+    return Array.from(set);
+}
+
 // Tạo từng dòng "Thu tiền kèo ngày.." cho các ngày có trạng thái BTC thu về = CÓ
 function getDailyBtcIncomes(yearFilter = window.fundYearFilter) {
     const targetYear = String(yearFilter || '2027');
     const overrides = window.fundIncomeNoteOverrides || {};
     const rows = [];
 
-    const sortedDates = (window.dates || []).slice().sort(compareFundDatesDesc);
+    const sortedDates = collectCandidateFundDates().sort(compareFundDatesDesc);
     sortedDates.forEach(d => {
         const p = parseFundDateParts(d);
         if (!p) return;
@@ -159,7 +173,13 @@ function getDailyBtcIncomes(yearFilter = window.fundYearFilter) {
         const positiveAmt = Math.abs(Number(dayNetK || 0) * 1000);
         if (positiveAmt <= 0) return;
 
-        const defaultNote = 'Chuyển từ bảng kèo ngày (CÓ)';
+        const rawYearMatch = String(d).match(/\/(\d{4})$/);
+        const isTypoYear = rawYearMatch && Number(rawYearMatch[1]) >= 1000 && Number(rawYearMatch[1]) < 1900;
+        const normalizedDisplayDate = `${p.day}/${p.month}/${String(p.year).slice(-2)}`;
+
+        const defaultNote = isTypoYear
+            ? `Tự sửa năm ${rawYearMatch[1]} -> ${p.year} · Chuyển từ bảng kèo ngày (CÓ)`
+            : 'Chuyển từ bảng kèo ngày (CÓ)';
         const customNote = Object.prototype.hasOwnProperty.call(overrides, d)
             ? overrides[d]
             : defaultNote;
@@ -168,8 +188,8 @@ function getDailyBtcIncomes(yearFilter = window.fundYearFilter) {
             id: `auto-btc-day-${d}`,
             dateKey: d,
             isAutoBtc: true,
-            date: d,
-            desc: `Thu tiền kèo ngày ${d}`,
+            date: normalizedDisplayDate,
+            desc: `Thu tiền kèo ngày ${normalizedDisplayDate}`,
             amount: positiveAmt,
             source: 'BTC Kèo ngày (+)',
             note: customNote,

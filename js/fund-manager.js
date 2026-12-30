@@ -1,6 +1,28 @@
 // ==========================================
 // QUẢN LÝ QUỸ, THU CHI & XUẤT EXCEL QUỸ
+// Tách bạch nguồn thu + Lọc chuẩn 2027 / Tách 2026
 // ==========================================
+window.fundYearFilter = window.fundYearFilter || '2027';
+
+function extractFundYear(dateStr) {
+    if (!dateStr) return '2027';
+    const m = String(dateStr).trim().match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+    if (!m) return '2027';
+    let y = parseInt(m[3], 10);
+    if (y < 100) y += 2000;
+    return String(y);
+}
+
+function isQuarterColInYear(col, targetYear) {
+    if (!col) return false;
+    const text = `${col.id || ''} ${col.title || ''}`;
+    const m2 = text.match(/\b20(\d{2})\b/);
+    if (m2) return `20${m2[1]}` === String(targetYear);
+    const mSlash = text.match(/\/(\d{2})\b/);
+    if (mSlash) return `20${mSlash[1]}` === String(targetYear);
+    return String(targetYear) === '2027';
+}
+
 function getBtcThuVeForDate(dateStr) {
     const matches = (window.matchesData && window.matchesData[dateStr]) || [];
     const fineMapBtc = typeof getAbsentFineMap === 'function' ? getAbsentFineMap(dateStr) : {};
@@ -61,9 +83,10 @@ function getBtcThuVeForDate(dateStr) {
     return (sumAmDay + sumBringBackDay);
 }
 
-function getQuarterCollectedTotals() {
+function getQuarterCollectedTotals(yearFilter = window.fundYearFilter) {
     let totals = {};
     (window.activeQuarterColumns || []).forEach(col => {
+        if (yearFilter && yearFilter !== 'ALL' && !isQuarterColInYear(col, yearFilter)) return;
         let colSum = 0;
         (window.players || []).forEach(p => {
             const qKey = col.id;
@@ -78,6 +101,79 @@ function getQuarterCollectedTotals() {
     return totals;
 }
 
+function computeFundBreakdownByYear(yearFilter = window.fundYearFilter) {
+    ensureFundStateInitialized();
+    const targetYear = String(yearFilter || '2027');
+
+    const filteredIncomes = (window.fundIncomes || []).filter(item =>
+        targetYear === 'ALL' || extractFundYear(item && item.date) === targetYear
+    );
+    const filteredExpenses = (window.fundExpenses || []).filter(item =>
+        targetYear === 'ALL' || extractFundYear(item && item.date) === targetYear
+    );
+
+    const manualIncome = filteredIncomes.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    const quarterTotals = getQuarterCollectedTotals(targetYear);
+    const quartersIncome = Object.values(quarterTotals).reduce((a, b) => a + (Number(b) || 0), 0);
+
+    let dailyBtcIncome = 0;
+    (window.dates || []).forEach(d => {
+        if (targetYear !== 'ALL' && extractFundYear(d) !== targetYear) return;
+        const pStatus = window.paymentStatus ? window.paymentStatus[d] : null;
+        let isTransferYes = !(pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption === "NO");
+        if (isTransferYes) {
+            let dayNetK = getBtcThuVeForDate(d);
+            if (dayNetK !== 0) dailyBtcIncome += Math.abs(dayNetK * 1000);
+        }
+    });
+
+    const totalExpense = filteredExpenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    const grandTotalIncome = manualIncome + quartersIncome + dailyBtcIncome;
+
+    // Quỹ đầu kỳ chuẩn chỉ áp dụng cho năm 2027 (hoặc ALL); năm 2026 tách riêng để đối soát
+    const openingFund = targetYear === '2026' ? 0 : (Number(window.initialFund) || 0);
+    const currentBalance = openingFund + grandTotalIncome - totalExpense;
+
+    // Tính riêng phần 2026 để cảnh báo & tách biệt
+    const incomes2026 = (window.fundIncomes || []).filter(i => extractFundYear(i && i.date) === '2026');
+    const expenses2026 = (window.fundExpenses || []).filter(i => extractFundYear(i && i.date) === '2026');
+    const q2026 = getQuarterCollectedTotals('2026');
+    const q2026Sum = Object.values(q2026).reduce((a, b) => a + (Number(b) || 0), 0);
+    let btc2026 = 0;
+    (window.dates || []).forEach(d => {
+        if (extractFundYear(d) !== '2026') return;
+        const pStatus = window.paymentStatus ? window.paymentStatus[d] : null;
+        const isTransferYes = !(pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption === "NO");
+        if (isTransferYes) {
+            const k = getBtcThuVeForDate(d);
+            if (k !== 0) btc2026 += Math.abs(k * 1000);
+        }
+    });
+    const income2026Total = incomes2026.reduce((s, x) => s + (Number(x.amount) || 0), 0) + q2026Sum + btc2026;
+    const expense2026Total = expenses2026.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+
+    return {
+        targetYear,
+        openingFund,
+        quartersIncome,
+        dailyBtcIncome,
+        manualIncome,
+        grandTotalIncome,
+        totalExpense,
+        currentBalance,
+        filteredIncomes,
+        filteredExpenses,
+        year2026: {
+            quarters: q2026Sum,
+            dailyBtc: btc2026,
+            manual: incomes2026.reduce((s, x) => s + (Number(x.amount) || 0), 0),
+            income: income2026Total,
+            expense: expense2026Total,
+            balance: income2026Total - expense2026Total
+        }
+    };
+}
+
 function ensureHeaderFundBalanceBadge() {
     if (document.getElementById('headerFundBalanceBadge')) return;
     const nav = document.querySelector('.top-nav');
@@ -88,16 +184,18 @@ function ensureHeaderFundBalanceBadge() {
     btn.type = 'button';
     btn.title = 'Mở Quản lý Quỹ Pick';
     btn.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:8px;font-size:12px;font-weight:800;border:1px solid rgba(52,211,153,0.55);background:rgba(6,78,59,0.92);color:#a7f3d0;cursor:pointer;white-space:nowrap;';
-    btn.innerHTML = '<i class="fa-solid fa-wallet text-amber-300"></i><span>Quỹ:</span><span id="headerFundBalanceValue">0đ</span>';
+    btn.innerHTML = '<i class="fa-solid fa-wallet text-amber-300"></i><span id="headerFundBalanceLabel">Quỹ 2027:</span><span id="headerFundBalanceValue">0đ</span>';
     btn.onclick = function () {
         if (typeof window.openPickFundView === 'function') window.openPickFundView();
     };
     nav.appendChild(btn);
 }
 
-function syncHeaderFundBalance(balance) {
+function syncHeaderFundBalance(balance, yearLabel = window.fundYearFilter) {
     ensureHeaderFundBalanceBadge();
+    const lbl = document.getElementById('headerFundBalanceLabel');
     const el = document.getElementById('headerFundBalanceValue');
+    if (lbl) lbl.innerText = yearLabel === 'ALL' ? 'Quỹ (Tất cả):' : `Quỹ ${yearLabel}:`;
     if (el) el.innerText = formatVND(balance);
 }
 
@@ -107,6 +205,10 @@ function updateFundDashboard() {
     if(inputInit && document.activeElement !== inputInit) {
         inputInit.value = window.initialFund;
     }
+    const yearSel = document.getElementById('fund-year-filter');
+    if (yearSel && yearSel.value !== window.fundYearFilter) {
+        yearSel.value = window.fundYearFilter;
+    }
     renderFundMembers();
     renderFundIncomes();
     renderFundExpenses();
@@ -114,30 +216,29 @@ function updateFundDashboard() {
 }
 
 function calculateFundSummary() {
-    ensureFundStateInitialized();
-    let totalManualIncome = window.fundIncomes.reduce((sum, item) => sum + Number(item.amount), 0);
-    const quarterTotals = getQuarterCollectedTotals();
-    let totalQuartersIncome = Object.values(quarterTotals).reduce((a, b) => a + Number(b), 0);
+    const b = computeFundBreakdownByYear(window.fundYearFilter);
 
-    let autoDailyIncomeTotal = 0;
-    (window.dates || []).forEach(d => {
-        const pStatus = window.paymentStatus ? window.paymentStatus[d] : null;
-        let isTransferYes = !(pStatus && typeof pStatus === 'object' && pStatus.btcNoteAdminOption === "NO");
-        if (isTransferYes) {
-            let dayNetK = getBtcThuVeForDate(d);
-            if (dayNetK !== 0) autoDailyIncomeTotal += Math.abs(dayNetK * 1000);
-        }
-    });
+    if(document.getElementById('stat-income')) document.getElementById('stat-income').innerText = formatVND(b.grandTotalIncome);
+    if(document.getElementById('stat-expense')) document.getElementById('stat-expense').innerText = formatVND(b.totalExpense);
+    if(document.getElementById('stat-balance')) document.getElementById('stat-balance').innerText = formatVND(b.currentBalance);
 
-    const grandTotalIncome = totalManualIncome + totalQuartersIncome + autoDailyIncomeTotal;
-    const totalExpense = window.fundExpenses.reduce((sum, item) => sum + Number(item.amount), 0);
-    const currentBalance = window.initialFund + grandTotalIncome - totalExpense;
+    const breakdownEl = document.getElementById('fund-source-breakdown');
+    if (breakdownEl) {
+        breakdownEl.innerHTML = `
+            <span>Quỹ quý: <b>${formatVND(b.quartersIncome)}</b></span> ·
+            <span>BTC ngày đấu: <b>${formatVND(b.dailyBtcIncome)}</b></span> ·
+            <span>Thu thủ công: <b>${formatVND(b.manualIncome)}</b></span> ·
+            <span class="text-amber-800">Tách riêng 2026: Thu <b>${formatVND(b.year2026.income)}</b> / Chi <b>${formatVND(b.year2026.expense)}</b> (Dư <b>${formatVND(b.year2026.balance)}</b>)</span>
+        `;
+    }
 
-    if(document.getElementById('stat-income')) document.getElementById('stat-income').innerText = formatVND(grandTotalIncome);
-    if(document.getElementById('stat-expense')) document.getElementById('stat-expense').innerText = formatVND(totalExpense);
-    if(document.getElementById('stat-balance')) document.getElementById('stat-balance').innerText = formatVND(currentBalance);
-    syncHeaderFundBalance(currentBalance);
+    syncHeaderFundBalance(b.currentBalance, b.targetYear);
 }
+
+window.setFundYearFilter = function(yearVal) {
+    window.fundYearFilter = String(yearVal || '2027');
+    saveFundData();
+};
 
 function renderFundMembers() {
     const searchEl = document.getElementById('member-search');
@@ -146,8 +247,13 @@ function renderFundMembers() {
     const tfoot = document.getElementById('member-list-foot');
     if(!tbody || !theadTr) return;
 
+    const visibleCols = (window.activeQuarterColumns || []).filter(col =>
+        window.fundYearFilter === 'ALL' || isQuarterColInYear(col, window.fundYearFilter)
+    );
+    const colsToRender = visibleCols.length > 0 ? visibleCols : (window.activeQuarterColumns || []);
+
     let headerHtml = `<th class="py-3 px-3 w-10 text-center">STT</th><th class="py-3 px-3 min-w-[140px]">Tên Pick Thủ</th>`;
-    window.activeQuarterColumns.forEach(col => {
+    colsToRender.forEach(col => {
         const c = col.bgColor || "teal";
         const canDeleteCol = (window.activeQuarterColumns || []).length > 1;
         headerHtml += `
@@ -169,10 +275,10 @@ function renderFundMembers() {
     tbody.innerHTML = '';
     const filtered = (window.players || []).filter(p => p && String(p.name || '').toLowerCase().includes(search));
 
-    let collectedTotalsAll = getQuarterCollectedTotals();
+    let collectedTotalsAll = getQuarterCollectedTotals('ALL');
     filtered.forEach((p, idx) => {
         let rowHtml = `<td class="py-3 px-3 text-center font-medium text-slate-500">${idx + 1}</td><td class="py-3 px-3"><span class="player-tag">${p.name}</span></td>`;
-        window.activeQuarterColumns.forEach(col => {
+        colsToRender.forEach(col => {
             const qKey = col.id;
             const c = col.bgColor || "teal";
             const currentStatus = window.fundFeeStatus[`${p.id}_${qKey}_status`] || "unpaid";
@@ -199,7 +305,7 @@ function renderFundMembers() {
 
     if (tfoot) {
         let sumAllQuarters = 0;
-        const footCells = window.activeQuarterColumns.map(col => {
+        const footCells = colsToRender.map(col => {
             const sum = Number(collectedTotalsAll[col.id] || 0);
             sumAllQuarters += sum;
             return `<td colspan="2" class="py-2.5 px-2 text-center font-extrabold text-emerald-700">${formatVND(sum)}</td>`;
@@ -217,8 +323,9 @@ function renderFundMembers() {
 function renderFundIncomes() {
     const tbody = document.getElementById('income-list');
     if (!tbody) return;
+    const b = computeFundBreakdownByYear(window.fundYearFilter);
     tbody.innerHTML = '';
-    (window.fundIncomes || []).forEach(item => {
+    b.filteredIncomes.forEach(item => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td class="py-2.5 px-3 text-xs text-slate-500">${formatDate(item.date)}</td>
@@ -235,8 +342,9 @@ function renderFundIncomes() {
 function renderFundExpenses() {
     const tbody = document.getElementById('expense-list');
     if(!tbody) return;
+    const b = computeFundBreakdownByYear(window.fundYearFilter);
     tbody.innerHTML = '';
-    (window.fundExpenses || []).forEach(item => {
+    b.filteredExpenses.forEach(item => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td class="py-2.5 px-3 text-xs text-slate-500">${formatDate(item.date)}</td>
@@ -261,6 +369,7 @@ function saveFundData() {
     if (typeof paymentStatus === 'object' && paymentStatus) {
         paymentStatus.__fundManagerState = {
             initialFund: Number(window.initialFund) || 0,
+            fundYearFilter: window.fundYearFilter || '2027',
             activeQuarterColumns: window.activeQuarterColumns.slice(),
             fundFeeStatus: Object.assign({}, window.fundFeeStatus),
             fundIncomes: window.fundIncomes.slice(),
@@ -325,6 +434,9 @@ function ensureFundStateInitialized() {
     if (typeof paymentStatus !== 'undefined') window.paymentStatus = paymentStatus;
 
     const synced = (window.paymentStatus && window.paymentStatus.__fundManagerState) || null;
+    if (synced && typeof synced.fundYearFilter === 'string') {
+        window.fundYearFilter = synced.fundYearFilter;
+    }
 
     if (typeof window.initialFund !== 'number') {
         const fromLocal = Number(localStorage.getItem('pb_initial_fund'));
@@ -416,14 +528,15 @@ function updateInitialFundInput(val) {
 function addQuarterColumn() {
     requireAdminAuth(() => {
         const idx = (window.activeQuarterColumns || []).length + 1;
-        const titleInput = prompt('Tên cột quỹ mới:', `Quỹ Đợt ${idx}`);
+        const yrSuffix = String(window.fundYearFilter || '2027').slice(-2);
+        const titleInput = prompt('Tên cột quỹ mới:', `Quỹ Đợt ${idx}/${yrSuffix}`);
         if (titleInput === null) return;
         const amtInput = prompt('Mức quỹ mặc định (VNĐ):', '200000');
         if (amtInput === null) return;
         const defaultAmt = Number(String(amtInput).replace(/[^\d.-]/g, '')) || 0;
         window.activeQuarterColumns.push({
-            id: 'q_custom_' + Date.now(),
-            title: (titleInput.trim() || `Quỹ Đợt ${idx}`),
+            id: `q_${yrSuffix}_` + Date.now(),
+            title: (titleInput.trim() || `Quỹ Đợt ${idx}/${yrSuffix}`),
             statusTitle: 'Trạng thái',
             defaultAmt,
             bgColor: 'teal'
@@ -471,7 +584,8 @@ function addFundTxPrompt(type) {
         const source = prompt('Nguồn (VD: BTC, Quỹ, Sân):', type === 'income' ? 'BTC' : 'Sân & Bóng') || 'Quỹ';
         const note = prompt('Ghi chú (tùy chọn):', '') || '';
         const now = new Date();
-        const date = `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear().toString().slice(-2)}`;
+        const yr = window.fundYearFilter === '2026' ? '26' : '27';
+        const date = `${now.getDate()}/${now.getMonth() + 1}/${yr}`;
         const entry = { id: Date.now(), date, desc: desc.trim(), amount, source: source.trim(), note: note.trim() };
         if (type === 'income') window.fundIncomes.unshift(entry);
         else window.fundExpenses.unshift(entry);
@@ -481,17 +595,18 @@ function addFundTxPrompt(type) {
 
 function exportFundCsv() {
     ensureFundStateInitialized();
+    const b = computeFundBreakdownByYear(window.fundYearFilter);
     const rows = [
-        ['Loại', 'Ngày', 'Nội dung', 'Số tiền', 'Nguồn', 'Ghi chú'],
-        ...(window.fundIncomes || []).map(i => ['THU', i.date, i.desc, i.amount, i.source, i.note || '']),
-        ...(window.fundExpenses || []).map(i => ['CHI', i.date, i.desc, -Math.abs(Number(i.amount) || 0), i.source, i.note || ''])
+        ['Năm', 'Loại', 'Ngày', 'Nội dung', 'Số tiền', 'Nguồn', 'Ghi chú'],
+        ...b.filteredIncomes.map(i => [b.targetYear, 'THU', i.date, i.desc, i.amount, i.source, i.note || '']),
+        ...b.filteredExpenses.map(i => [b.targetYear, 'CHI', i.date, i.desc, -Math.abs(Number(i.amount) || 0), i.source, i.note || ''])
     ];
     const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `quy-pick-cmtd-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `quy-pick-cmtd-${b.targetYear}-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
 }
@@ -507,6 +622,11 @@ function renderFundManagerFullView(container) {
                     <span class="font-extrabold text-sm">QUẢN LÝ QUỸ PICK · THU CHI &amp; QUỸ QUÝ</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
+                    <select id="fund-year-filter" onchange="setFundYearFilter(this.value)" class="bg-white text-slate-900 text-[11px] font-extrabold px-2 py-1 rounded-lg outline-none">
+                        <option value="2027" ${window.fundYearFilter === '2027' ? 'selected' : ''}>Chuẩn 2027</option>
+                        <option value="2026" ${window.fundYearFilter === '2026' ? 'selected' : ''}>Tách riêng 2026</option>
+                        <option value="ALL" ${window.fundYearFilter === 'ALL' ? 'selected' : ''}>Tất cả năm</option>
+                    </select>
                     <button type="button" onclick="addFundTxPrompt('income')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">+ Thu</button>
                     <button type="button" onclick="addFundTxPrompt('expense')" class="bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">+ Chi</button>
                     <button type="button" onclick="addQuarterColumn()" class="bg-teal-600 hover:bg-teal-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">+ Quý mới</button>
@@ -514,6 +634,8 @@ function renderFundManagerFullView(container) {
                     <button type="button" onclick="if(typeof goHome==='function')goHome();" class="bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">Quay lại</button>
                 </div>
             </div>
+
+            <div id="fund-source-breakdown" class="bg-amber-50 border border-amber-200 text-slate-800 text-[11px] px-3 py-2 rounded-xl flex flex-wrap gap-2"></div>
 
             <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
                 <div class="bg-white border border-slate-200 rounded-xl p-2.5">

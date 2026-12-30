@@ -1,5 +1,5 @@
 // ==========================================================================
-// MODULE 06: TỔNG HỢP (Menu danh sách ngày & Bảng tổng hợp các ngày)
+// MODULE 06: TỔNG HỢP (Menu danh sách ngày & Bảng tổng hợp tách riêng 2026 / 2027)
 // ==========================================================================
 /* ████████████████ MODULE TONGHOP · TỔNG HỢP CÁC NGÀY ████████████████ */
 /* ▼▼▼ KHỐI [TONGHOP-MOBILE-STYLE] · CSS tối ưu màn hình dọc điện thoại, không thanh trượt ngang ▼▼▼ BẮT ĐẦU */
@@ -82,6 +82,66 @@
           background: #dc2626;
           color: #ffffff;
         }
+        .cmtd-year-bar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          margin-bottom: 10px;
+          padding: 8px 10px;
+          border-radius: 12px;
+          background: #0f172a;
+          color: #ffffff;
+          border: 1px solid #1e293b;
+        }
+        .cmtd-year-tabs {
+          display: inline-flex;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .cmtd-year-btn {
+          padding: 5px 10px;
+          border-radius: 8px;
+          font-size: 11px;
+          font-weight: 800;
+          border: 1px solid rgba(255, 255, 255, 0.18);
+          background: rgba(255, 255, 255, 0.08);
+          color: #e2e8f0;
+          cursor: pointer;
+        }
+        .cmtd-year-btn.active {
+          background: #fbbf24;
+          color: #0f172a;
+          border-color: #fde68a;
+        }
+        .cmtd-year-book-card {
+          margin-top: 12px;
+          background: #ffffff;
+          border: 1px solid #cbd5e1;
+          border-radius: 12px;
+          overflow: hidden;
+        }
+        .cmtd-year-book-head {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+          padding: 8px 12px;
+          font-size: 11px;
+          font-weight: 900;
+        }
+        .cmtd-year-book-head.y2027 {
+          background: #eef2ff;
+          color: #1e1b4b;
+          border-bottom: 1px solid #c7d2fe;
+        }
+        .cmtd-year-book-head.y2026 {
+          background: #fef3c7;
+          color: #78350f;
+          border-bottom: 1px solid #fde68a;
+        }
         @media (min-width: 640px) {
           .cmtd-tonghop-table th,
           .cmtd-tonghop-table td {
@@ -163,7 +223,36 @@
       })).join('');
     }
 /* ▲▲▲ KẾT THÚC KHỐI [TONGHOP-MENU] ▲▲▲ */
-/* ▼▼▼ KHỐI [TONGHOP-HELPER] · Đọc trạng thái CÓ/KHÔNG, kiểm tra nội dung & xóa ngày ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [TONGHOP-HELPER] · Tách sổ 2026 / 2027, đọc CÓ/KHÔNG, kiểm tra nội dung & xóa ngày ▼▼▼ BẮT ĐẦU */
+    window.tongHopYearTab = window.tongHopYearTab || '2027';
+
+    function parseTongHopDateYear(dateStr) {
+      const m = String(dateStr || '').trim().match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+      if (!m) return '2027';
+      let yr = parseInt(m[3], 10);
+      if (yr < 100) yr += 2000;
+      return String(yr);
+    }
+
+    function ensureTongHopArchiveStore() {
+      if (!paymentStatus || typeof paymentStatus !== 'object') return {};
+      if (!paymentStatus.tongHopArchiveByYear || typeof paymentStatus.tongHopArchiveByYear !== 'object') {
+        paymentStatus.tongHopArchiveByYear = { '2026': {}, '2027': {} };
+      }
+      if (!paymentStatus.tongHopArchiveByYear['2026']) paymentStatus.tongHopArchiveByYear['2026'] = {};
+      if (!paymentStatus.tongHopArchiveByYear['2027']) paymentStatus.tongHopArchiveByYear['2027'] = {};
+      return paymentStatus.tongHopArchiveByYear;
+    }
+
+    function setTongHopYearTab(yr) {
+      const normalized = (yr === '2026' || yr === 'ALL') ? yr : '2027';
+      window.tongHopYearTab = normalized;
+      if (paymentStatus && typeof paymentStatus === 'object') {
+        paymentStatus.__tongHopYearTab = normalized;
+      }
+      renderCurrentTab();
+    }
+
     function getTongHopYesNoForDateAndTable(dateStr, tableKey) {
       if (typeof getTableYesNoOption === 'function') {
         return getTableYesNoOption(dateStr, tableKey);
@@ -223,6 +312,12 @@
       if (!dateStr) return;
       if (!confirm(`❌ Bạn có chắc chắn muốn XÓA TOÀN BỘ dữ liệu ngày "${dateStr}" khỏi Tổng hợp?`)) {
         return;
+      }
+
+      const yr = parseTongHopDateYear(dateStr);
+      const archive = ensureTongHopArchiveStore();
+      if (archive[yr] && Object.prototype.hasOwnProperty.call(archive[yr], dateStr)) {
+        delete archive[yr][dateStr];
       }
 
       dates = dates.filter(d => d !== dateStr);
@@ -296,38 +391,23 @@
 
       return normalVal + freeVal + dayMainVal;
     }
-/* ▲▲▲ KẾT THÚC KHỐI [TONGHOP-HELPER] ▲▲▲ */
-/* ▼▼▼ KHỐI [TONGHOP-TAB] · Bảng Tổng Hợp Các Ngày (Đồng bộ CÓ/KHÔNG & tối ưu màn hình dọc) ▼▼▼ BẮT ĐẦU */
-    function renderTongHopTab(container) {
-      ensureTongHopPortraitStyles();
 
-      dates.forEach(d => {
-        if (typeof recalculateAndSyncDailySummaryTransfer === 'function') {
-          recalculateAndSyncDailySummaryTransfer(d);
-        }
-      });
-
-      let activeDates = dates.filter(d => hasAnyYesOptionForDate(d) && hasValidContentForTongHopDate(d));
-
-      if (activeDates.length === 0) {
-        container.innerHTML = `<div class="cmtd-tonghop-wrap w-full max-w-full overflow-x-hidden">${renderComponent('tonghop.tab-head-div-1')}</div>`;
-        return;
-      }
+    function buildYearSummaryBookHtml(yearLabel, yearDates, uniqueVdvs) {
+      const archive = ensureTongHopArchiveStore();
+      if (!archive[yearLabel]) archive[yearLabel] = {};
 
       let vdvDayTotals = {};
       let vdvRowKeoSum = {};
-      const uniqueVdvs = Array.from(new Set(vdvs));
-
       uniqueVdvs.forEach(v => {
         vdvDayTotals[v] = {};
         vdvRowKeoSum[v] = 0;
-        activeDates.forEach(d => { vdvDayTotals[v][d] = 0; });
+        yearDates.forEach(d => { vdvDayTotals[v][d] = 0; });
       });
 
       let dayTotalsSum = {};
-      activeDates.forEach(d => { dayTotalsSum[d] = 0; });
+      yearDates.forEach(d => { dayTotalsSum[d] = 0; });
 
-      activeDates.forEach(d => {
+      yearDates.forEach(d => {
         const allMatches = Array.isArray(matchesData[d]) ? matchesData[d] : [];
         const normalMatchesOnly = allMatches.filter(m => m && m.keoType !== "free");
         const normalMode = dateKeoMode[d] || "default";
@@ -366,21 +446,31 @@
           }
         });
 
+        const dayVdvsSnapshot = {};
         uniqueVdvs.forEach(v => {
           let st = statsDay[v];
           if (st.played > 0 || st.absent) {
             vdvDayTotals[v][d] = st.total;
             vdvRowKeoSum[v] += st.total;
+            dayVdvsSnapshot[v] = st.total;
           }
         });
 
-        dayTotalsSum[d] = getTransferredValueForTongHopDate(d);
+        const transferred = getTransferredValueForTongHopDate(d);
+        dayTotalsSum[d] = transferred;
+
+        archive[yearLabel][d] = {
+          date: d,
+          year: yearLabel,
+          btcThuVe: transferred,
+          vdvs: dayVdvsSnapshot
+        };
       });
 
       let grandTotalAllDays = 0;
 
       let html = renderComponent('tonghop.tab-head', {
-        activeDates_rows: (activeDates.map(d => {
+        activeDates_rows: (yearDates.map(d => {
           const dJs = escTongHopJs(d);
           const delBtn = isAdminVerified
             ? `<button type="button" class="cmtd-th-del-btn" title="Xóa ngày ${d}" onclick="removeDateFromTongHop('${dJs}')">Xóa</button>`
@@ -390,7 +480,7 @@
       });
 
       uniqueVdvs.forEach((v, index) => {
-        let dayCells = activeDates.map(d => {
+        let dayCells = yearDates.map(d => {
           let val = vdvDayTotals[v][d];
           let cls = val > 0 ? 'number-pos' : (val < 0 ? 'number-neg' : 'number-zero');
           let displayVal = val !== 0 ? (val > 0 ? `+${val}K` : `${val}K`) : '-';
@@ -407,7 +497,7 @@
         });
       });
 
-      let daySumCells = activeDates.map(d => {
+      let daySumCells = yearDates.map(d => {
         let val = dayTotalsSum[d];
         grandTotalAllDays += val;
         let cls = val < 0 ? 'number-neg' : (val > 0 ? 'number-pos' : 'number-zero');
@@ -423,6 +513,78 @@
         grandTotalAllDays_text: `<span class="cmtd-tonghop-val">${grandTotalAllDays !== 0 ? (grandTotalAllDays > 0 ? `+${grandTotalAllDays}K` : `${grandTotalAllDays}K`) : '0K'}</span>`
       });
 
-      container.innerHTML = applyTongHopPortraitLayout(html, activeDates);
+      const headClass = yearLabel === '2026' ? 'y2026' : 'y2027';
+      const bookTitle = yearLabel === '2026'
+        ? 'SỔ BẢNG TỔNG HỢP NĂM 2026 (TÁCH RIÊNG)'
+        : 'SỔ BẢNG TỔNG HỢP NĂM 2027 (TÁCH RIÊNG)';
+
+      return `
+        <div class="cmtd-year-book-card">
+          <div class="cmtd-year-book-head ${headClass}">
+            <span>${bookTitle} · ${yearDates.length} ngày</span>
+            <span>Tổng BTC: <b class="${grandTotalCls}">${grandTotalAllDays > 0 ? `+${grandTotalAllDays}K` : `${grandTotalAllDays}K`}</b></span>
+          </div>
+          ${applyTongHopPortraitLayout(html, yearDates)}
+        </div>
+      `;
+    }
+/* ▲▲▲ KẾT THÚC KHỐI [TONGHOP-HELPER] ▲▲▲ */
+/* ▼▼▼ KHỐI [TONGHOP-TAB] · Sổ Bảng Tổng Hợp 2026 & 2027 tách riêng (Đồng bộ CÓ/KHÔNG & tối ưu màn hình dọc) ▼▼▼ BẮT ĐẦU */
+    function renderTongHopTab(container) {
+      ensureTongHopPortraitStyles();
+      ensureTongHopArchiveStore();
+
+      if (!window.tongHopYearTab && paymentStatus && typeof paymentStatus.__tongHopYearTab === 'string') {
+        window.tongHopYearTab = paymentStatus.__tongHopYearTab;
+      }
+      const activeYearTab = (window.tongHopYearTab === '2026' || window.tongHopYearTab === 'ALL')
+        ? window.tongHopYearTab
+        : '2027';
+
+      dates.forEach(d => {
+        if (typeof recalculateAndSyncDailySummaryTransfer === 'function') {
+          recalculateAndSyncDailySummaryTransfer(d);
+        }
+      });
+
+      const activeDates = dates.filter(d => hasAnyYesOptionForDate(d) && hasValidContentForTongHopDate(d));
+      const dates2027 = activeDates.filter(d => parseTongHopDateYear(d) === '2027');
+      const dates2026 = activeDates.filter(d => parseTongHopDateYear(d) === '2026');
+      const uniqueVdvs = Array.from(new Set(vdvs));
+
+      const yearBarHtml = `
+        <div class="cmtd-year-bar">
+          <div class="text-xs font-extrabold tracking-wide">
+            SỔ BẢNG TỔNG HỢP THEO NĂM
+          </div>
+          <div class="cmtd-year-tabs">
+            <button type="button" onclick="setTongHopYearTab('2027')" class="cmtd-year-btn ${activeYearTab === '2027' ? 'active' : ''}">
+              Sổ 2027 (${dates2027.length})
+            </button>
+            <button type="button" onclick="setTongHopYearTab('2026')" class="cmtd-year-btn ${activeYearTab === '2026' ? 'active' : ''}">
+              Sổ 2026 (${dates2026.length})
+            </button>
+            <button type="button" onclick="setTongHopYearTab('ALL')" class="cmtd-year-btn ${activeYearTab === 'ALL' ? 'active' : ''}">
+              Cả 2 sổ (${dates2027.length + dates2026.length})
+            </button>
+          </div>
+        </div>
+      `;
+
+      let booksHtml = '';
+
+      if (activeYearTab === '2027' || activeYearTab === 'ALL') {
+        booksHtml += dates2027.length > 0
+          ? buildYearSummaryBookHtml('2027', dates2027, uniqueVdvs)
+          : `<div class="cmtd-year-book-card"><div class="cmtd-year-book-head y2027"><span>SỔ BẢNG TỔNG HỢP NĂM 2027 (TÁCH RIÊNG)</span><span>0 ngày</span></div><div class="p-3 text-center text-xs text-slate-500">Chưa có ngày nào chọn CÓ trong năm 2027.</div></div>`;
+      }
+
+      if (activeYearTab === '2026' || activeYearTab === 'ALL') {
+        booksHtml += dates2026.length > 0
+          ? buildYearSummaryBookHtml('2026', dates2026, uniqueVdvs)
+          : `<div class="cmtd-year-book-card"><div class="cmtd-year-book-head y2026"><span>SỔ BẢNG TỔNG HỢP NĂM 2026 (TÁCH RIÊNG)</span><span>0 ngày</span></div><div class="p-3 text-center text-xs text-slate-500">Chưa có ngày nào chọn CÓ trong năm 2026.</div></div>`;
+      }
+
+      container.innerHTML = `<div class="cmtd-tonghop-wrap w-full max-w-full overflow-x-hidden">${yearBarHtml}${booksHtml}</div>`;
     }
 /* ▲▲▲ KẾT THÚC KHỐI [TONGHOP-TAB] ▲▲▲ */

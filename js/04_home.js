@@ -11,6 +11,70 @@
     let selectedSummary2027Month = new Date().getMonth() + 1;
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-DATA] ▲▲▲ */
 /* ▼▼▼ KHỐI [HOME-NAV] · Trang chủ: tìm ngày gần nhất + nút HOME + Bật/tắt Kèo Tùy Chọn theo ngày ▼▼▼ BẮT ĐẦU */
+    function ensureHomeHeaderButtonEffects() {
+      if (!document.getElementById('cmtdHomeHeaderEffectsStyle')) {
+        const style = document.createElement('style');
+        style.id = 'cmtdHomeHeaderEffectsStyle';
+        style.textContent = `
+          .top-nav button,
+          .top-nav .nav-btn,
+          .top-nav .btn-nav,
+          .top-nav a[role="button"] {
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.16s ease, box-shadow 0.2s ease, filter 0.2s ease, background 0.2s ease !important;
+          }
+          .top-nav button:hover,
+          .top-nav .nav-btn:hover,
+          .top-nav .btn-nav:hover,
+          .top-nav a[role="button"]:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.1);
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.28);
+          }
+          .top-nav button:active,
+          .top-nav .nav-btn:active,
+          .top-nav .btn-nav:active,
+          .top-nav a[role="button"]:active {
+            transform: scale(0.96);
+          }
+          .top-nav button.active,
+          .top-nav .active {
+            background: linear-gradient(135deg, #0ea5e9, #2563eb) !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 0 1px rgba(191, 219, 254, 0.65), 0 4px 14px rgba(37, 99, 235, 0.45) !important;
+          }
+          #headerFundBalanceBadge,
+          #headerExtraNavGroup,
+          [data-header-fund-2027],
+          [data-header-summary-2027] {
+            display: none !important;
+          }
+        `;
+        document.head.appendChild(style);
+      }
+
+      const redundantIds = ['headerFundBalanceBadge', 'headerExtraNavGroup'];
+      redundantIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.remove();
+      });
+
+      const nav = document.querySelector('.top-nav');
+      if (nav) {
+        nav.querySelectorAll('button, a').forEach((el) => {
+          const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+          const isRightEdgeExtra =
+            el.closest('#headerExtraNavGroup') ||
+            txt.includes('quỹ 2027') ||
+            txt.includes('tổng hợp 2027');
+          if (isRightEdgeExtra) {
+            el.remove();
+          }
+        });
+      }
+    }
+
     function getClosestOrCurrentDate(dateArray) {
       if (!dateArray || dateArray.length === 0) return "tonghop";
       const now = new Date();
@@ -75,6 +139,7 @@
     }
 
     function updateFreeKeoHeaderButton(dateStr) {
+      ensureHomeHeaderButtonEffects();
       const btn = document.getElementById('btnToggleDayFreeKeo');
       const label = document.getElementById('btnToggleDayFreeKeoLabel');
       if (!btn || !label) return;
@@ -107,6 +172,14 @@
       }
     }
 
+    function buildMonth2027OptionsHtml(selectedMonth) {
+      const active = Number(selectedMonth) || 1;
+      return Array.from({ length: 12 }, (_, i) => {
+        const m = i + 1;
+        return `<option value="${m}" ${active === m ? 'selected' : ''}>T${m}/27</option>`;
+      }).join('');
+    }
+
     function buildDayQuickActionsBarHtml(dateStr) {
       const enabled = isDayFreeKeoEnabled(dateStr);
       return `
@@ -133,10 +206,7 @@
                 aria-label="Chọn tháng tổng hợp năm 2027"
                 onchange="openSummary2027View(this.value)"
                 class="bg-slate-950 text-amber-200 text-[11px] font-bold px-2 py-1.5 border-l border-indigo-600 cursor-pointer focus:outline-none">
-                ${Array.from({ length: 12 }, (_, i) => {
-                  const m = i + 1;
-                  return `<option value="${m}" ${Number(selectedSummary2027Month) === m ? 'selected' : ''}>T${m}/27</option>`;
-                }).join('')}
+                ${buildMonth2027OptionsHtml(selectedSummary2027Month)}
               </select>
             </div>
           </div>
@@ -205,7 +275,6 @@
     function renderPickFundView(container) {
       const entries = getPickFundEntries();
       let totalBtcFromDays = 0;
-      const yesDayRows = [];
 
       (dates || []).forEach(dStr => {
         const isNormalYes = getTableYesNoOption(dStr, "normal_stat") === "YES";
@@ -214,7 +283,6 @@
         if (isNormalYes || isFreeYes || isMainYes) {
           const val = Number(recalculateAndSyncDailySummaryTransfer(dStr) || 0);
           totalBtcFromDays += Math.abs(val);
-          yesDayRows.push({ dateStr: dStr, val: Math.abs(val), rawVal: val });
         }
       });
 
@@ -689,7 +757,7 @@
       return { winAmt, loseAmt };
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-KEO-HELPERS] ▲▲▲ */
-/* ▼▼▼ KHỐI [HOME-DAYTAB] · Bảng Kèo Truyền Thống + Tổng Hợp Truyền Thống + Kèo Tùy Chọn + Thống Kê Tùy Chọn + Bảng Tổng Hợp Kèo Ngày ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [HOME-DAYTAB] · Bảng Kèo Truyền Thống + Tổng Hợp Truyền Thống + Kèo Tùy Chọn + Thống Kê Tùy Chọn ▼▼▼ BẮT ĐẦU */
     function colorizeHamText(htmlStr) {
       return String(htmlStr || '').replace(
         /(>[^<]*?)\bHẦM\b([^<]*?<)/gi,
@@ -1178,28 +1246,38 @@
       return summaryRowsHtml;
     }
 
-    function buildAbsentFooterHtml(dateStr) {
+    function buildAbsentControlsHtml(dateStr) {
       const infoAbsent = getAbsentInfo(dateStr);
       const dJs = escAbsentJs(dateStr);
+      const names = Array.from(new Set(vdvs));
+
+      const countSelect = `
+        <select onchange="setAbsentCount('${dJs}', this.value)" class="text-[10px] font-bold text-slate-800 bg-white border border-slate-300 rounded px-1.5 py-0.5">
+          ${ABSENT_COUNT_OPTIONS.map(n => `<option value="${n}" ${infoAbsent.count === n ? 'selected' : ''}>${n === 0 ? 'Không' : n + ' VĐV'}</option>`).join('')}
+        </select>
+      `;
+
+      const slots = infoAbsent.players.map((cur, i) => {
+        const optHtml = names.map(nm => `<option value="${escAbsentAttr(nm)}" ${cur === nm ? 'selected' : ''}>${nm}</option>`).join('');
+        return `
+          <select onchange="setAbsentPlayerSlot('${dJs}', ${i}, this.value)" class="text-[10px] font-bold border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[82px] truncate">
+            <option value="">-- Chọn --</option>
+            ${optHtml}
+          </select>
+        `;
+      }).join('');
+
+      return `${countSelect}${slots}`;
+    }
+
+    function buildAbsentFooterHtml(dateStr) {
       return `
         <div class="px-2.5 sm:px-3 py-2 bg-white border-t border-slate-200 flex flex-wrap items-center gap-2 text-[10.5px] sm:text-xs">
           <span class="font-black text-rose-600 uppercase tracking-tight flex items-center gap-1 whitespace-nowrap">
             <i class="fa-solid fa-user-slash text-xs"></i>PICK THỦ NGHỈ:
           </span>
           <div class="flex flex-wrap items-center gap-1.5">
-            <select onchange="setAbsentCount('${dJs}', this.value)" class="text-[10px] font-bold text-slate-800 bg-white border border-slate-300 rounded px-1.5 py-0.5">
-              ${ABSENT_COUNT_OPTIONS.map(n => `<option value="${n}" ${infoAbsent.count === n ? 'selected' : ''}>${n === 0 ? 'Không' : n + ' VĐV'}</option>`).join('')}
-            </select>
-            ${infoAbsent.players.map((cur, i) => {
-              const names = Array.from(new Set(vdvs));
-              const optHtml = names.map(nm => `<option value="${escAbsentAttr(nm)}" ${cur === nm ? 'selected' : ''}>${nm}</option>`).join('');
-              return `
-                <select onchange="setAbsentPlayerSlot('${dJs}', ${i}, this.value)" class="text-[10px] font-bold border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[82px] truncate">
-                  <option value="">-- Chọn --</option>
-                  ${optHtml}
-                </select>
-              `;
-            }).join('')}
+            ${buildAbsentControlsHtml(dateStr)}
           </div>
         </div>
       `;
@@ -1563,10 +1641,18 @@
     }
 /* ▲▲▲ KẾT THÚC KHỐI [HOME-ABSENT] ▲▲▲ */
 
-/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Gộp Kèo Truyền Thống + Kèo Tùy Chọn) ▼▼▼ BẮT ĐẦU */
+/* ▼▼▼ KHỐI [HOME-SUMMARY] · Bảng Tổng Hợp Kèo Ngày (Chỉ bật khi Kèo Tùy Chọn BẬT) ▼▼▼ BẮT ĐẦU */
     function renderSingleDaySummaryTable(dateStr, matchesHtml, container) {
       const targetContainer = container || document.getElementById("tabContent");
       if (!targetContainer) return;
+
+      const totalTransferredToDaily = recalculateAndSyncDailySummaryTransfer(dateStr);
+
+      // Tắt bảng tổng hợp (Truyền thống + Tùy chọn) khi trạng thái Kèo tùy chọn TẮT
+      if (!isDayFreeKeoEnabled(dateStr)) {
+        targetContainer.innerHTML = colorizeHamText(matchesHtml || "");
+        return;
+      }
 
       const matches = Array.isArray(matchesData[dateStr]) ? matchesData[dateStr] : [];
       const currentMode = dateKeoMode[dateStr] || "default";
@@ -1586,28 +1672,7 @@
       const { sumBringBack, sumThucThu, sumFine, btcThuVeValue } = calc;
 
       const isYes = getTableYesNoOption(dateStr, "day_main") === "YES";
-      const totalTransferredToDaily = recalculateAndSyncDailySummaryTransfer(dateStr);
-
       const summaryRowsHtml = buildSummaryRowsFromStMap(dateStr, combinedStMap, true, "day_main");
-      const infoAbsent = getAbsentInfo(dateStr);
-      const dJs = escAbsentJs(dateStr);
-
-      const countSelect = `
-        <select onchange="setAbsentCount('${dJs}', this.value)" class="text-[10px] font-bold text-slate-800 bg-white border border-slate-300 rounded px-1.5 py-0.5">
-          ${ABSENT_COUNT_OPTIONS.map(n => `<option value="${n}" ${infoAbsent.count === n ? 'selected' : ''}>${n === 0 ? 'Không' : n + ' VĐV'}</option>`).join('')}
-        </select>
-      `;
-
-      const slots = infoAbsent.players.map((cur, i) => {
-        const names = Array.from(new Set(vdvs));
-        const optHtml = names.map(nm => `<option value="${escAbsentAttr(nm)}" ${cur === nm ? 'selected' : ''}>${nm}</option>`).join('');
-        return `
-          <select onchange="setAbsentPlayerSlot('${dJs}', ${i}, this.value)" class="text-[10px] font-bold border border-slate-300 rounded px-1 py-0.5 bg-white max-w-[82px] truncate">
-            <option value="">-- Chọn --</option>
-            ${optHtml}
-          </select>
-        `;
-      }).join('');
 
       const btcThuVeRowHtml = buildBalancedBtcThuVeRowHtml({
         dateStr,
@@ -1659,15 +1724,7 @@
             </table>
           </div>
 
-          <div class="px-2.5 sm:px-3 py-2 bg-white border-t border-slate-200 flex flex-wrap items-center gap-2 text-[10.5px] sm:text-xs">
-            <span class="font-black text-rose-600 uppercase tracking-tight flex items-center gap-1 whitespace-nowrap">
-              <i class="fa-solid fa-user-slash text-xs"></i>PICK THỦ NGHỈ:
-            </span>
-            <div class="flex flex-wrap items-center gap-1.5">
-              ${countSelect}
-              ${slots}
-            </div>
-          </div>
+          ${buildAbsentFooterHtml(dateStr)}
 
           ${btcThuVeRowHtml}
 

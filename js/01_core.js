@@ -64,7 +64,113 @@
       }
     }
 
+    function ensureHeaderNavStyles() {
+      if (document.getElementById('cmtdHeaderNavStyles')) return;
+      const style = document.createElement('style');
+      style.id = 'cmtdHeaderNavStyles';
+      style.textContent = `
+        .top-nav {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+        }
+        .cmtd-header-nav-group {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          flex-wrap: wrap;
+          width: 100%;
+          justify-content: flex-start;
+        }
+        @media (min-width: 768px) {
+          .cmtd-header-nav-group {
+            width: auto;
+            margin-left: auto;
+          }
+        }
+        .cmtd-hdr-fund-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 6px 11px;
+          border-radius: 9px;
+          font-size: 11.5px;
+          font-weight: 800;
+          border: 1px solid rgba(110, 231, 183, 0.65);
+          background: linear-gradient(135deg, #065f46, #047857);
+          color: #ecfdf5;
+          cursor: pointer;
+          white-space: nowrap;
+          box-shadow: 0 2px 8px rgba(4, 120, 87, 0.28);
+          transition: transform 0.14s ease, box-shadow 0.16s ease, filter 0.16s ease;
+        }
+        .cmtd-hdr-fund-btn:hover {
+          filter: brightness(1.08);
+          transform: translateY(-1px);
+          box-shadow: 0 4px 12px rgba(16, 185, 129, 0.38);
+        }
+        .cmtd-hdr-fund-btn:active {
+          transform: scale(0.97);
+        }
+        .cmtd-hdr-2027-group {
+          display: inline-flex;
+          align-items: center;
+          border-radius: 9px;
+          overflow: hidden;
+          border: 1px solid rgba(165, 180, 252, 0.6);
+          background: linear-gradient(135deg, #312e81, #1e1b4b);
+          box-shadow: 0 2px 8px rgba(49, 46, 129, 0.3);
+          transition: transform 0.14s ease, box-shadow 0.16s ease;
+        }
+        .cmtd-hdr-2027-group:hover {
+          transform: translateY(-1px);
+          box-shadow: 0 4px 12px rgba(79, 70, 229, 0.38);
+        }
+        .cmtd-hdr-2027-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 6px 10px;
+          font-size: 11.5px;
+          font-weight: 800;
+          background: transparent;
+          color: #e0e7ff;
+          border: none;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+        .cmtd-hdr-2027-btn:hover {
+          background: rgba(255, 255, 255, 0.08);
+        }
+        .cmtd-hdr-2027-select {
+          padding: 6px 6px;
+          font-size: 11px;
+          font-weight: 800;
+          background: #0f172a;
+          color: #fde68a;
+          border: none;
+          border-left: 1px solid rgba(165, 180, 252, 0.35);
+          cursor: pointer;
+          outline: none;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    function syncHeaderExtraControls() {
+      const monthSelect = document.getElementById('headerSummary2027MonthSelect');
+      if (monthSelect && typeof selectedSummary2027Month !== 'undefined') {
+        monthSelect.value = String(selectedSummary2027Month || 1);
+      }
+      if (typeof calculateFundSummary === 'function') {
+        calculateFundSummary();
+      }
+    }
+
     function mountShell() {
+      ensureHeaderNavStyles();
+
       const navItems = [
         { key: 'pickthu', part: 'pickthu.nav' },
         { key: 'tonghop', part: 'tonghop.nav' },
@@ -101,17 +207,39 @@
         } catch (e) {}
       }
 
+      // Gỡ nút Kèo tùy chọn dư trên thanh tiêu đề (đã có nút bật/tắt ngay dưới thanh tiêu đề)
+      const legacyFreeBtn = document.getElementById('btnToggleDayFreeKeo');
+      if (legacyFreeBtn && legacyFreeBtn.parentElement) {
+        legacyFreeBtn.remove();
+      }
+
       const topNavEl = document.querySelector('.top-nav');
-      if (topNavEl && !document.getElementById('btnToggleDayFreeKeo')) {
-        const btn = document.createElement('button');
-        btn.id = 'btnToggleDayFreeKeo';
-        btn.type = 'button';
-        btn.onclick = function () {
-          if (typeof toggleCurrentDayFreeKeo === 'function') toggleCurrentDayFreeKeo();
-        };
-        btn.style.cssText = 'display: none; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 800; border: 1px solid rgba(251, 191, 36, 0.55); background: rgba(30, 41, 59, 0.9); color: #fcd34d; cursor: pointer; white-space: nowrap; transition: all 0.16s ease;';
-        btn.innerHTML = '<i class="fa-solid fa-sliders"></i><span id="btnToggleDayFreeKeoLabel">Kèo tùy chọn: TẮT</span>';
-        topNavEl.appendChild(btn);
+      if (topNavEl && !document.getElementById('headerExtraNavGroup')) {
+        const extraGroup = document.createElement('div');
+        extraGroup.id = 'headerExtraNavGroup';
+        extraGroup.className = 'cmtd-header-nav-group';
+        const currentMonth = (typeof selectedSummary2027Month !== 'undefined') ? Number(selectedSummary2027Month) : (new Date().getMonth() + 1);
+        const monthOpts = Array.from({ length: 12 }, (_, i) => {
+          const m = i + 1;
+          return `<option value="${m}" ${currentMonth === m ? 'selected' : ''}>T${m}/27</option>`;
+        }).join('');
+        extraGroup.innerHTML = `
+          <button id="headerFundBalanceBadge" type="button" onclick="switchTab('quy_pick')" class="cmtd-hdr-fund-btn" title="Mở Quản lý Quỹ Pick">
+            <i class="fa-solid fa-wallet text-amber-300"></i>
+            <span id="headerFundBalanceLabel">Quỹ 2027:</span>
+            <span id="headerFundBalanceValue">0đ</span>
+          </button>
+          <div class="cmtd-hdr-2027-group">
+            <button type="button" onclick="switchTab('tonghop_2027')" class="cmtd-hdr-2027-btn">
+              <i class="fa-solid fa-calendar-days text-amber-300"></i>
+              <span>Tổng hợp 2027</span>
+            </button>
+            <select id="headerSummary2027MonthSelect" aria-label="Chọn tháng 2027" onchange="if(typeof openSummary2027View==='function'){currentTab='tonghop_2027';openSummary2027View(this.value);}" class="cmtd-hdr-2027-select">
+              ${monthOpts}
+            </select>
+          </div>
+        `;
+        topNavEl.appendChild(extraGroup);
       }
 
       try {
@@ -127,6 +255,7 @@
       if (typeof updateFreeKeoHeaderButton === 'function') {
         updateFreeKeoHeaderButton(currentTab);
       }
+      syncHeaderExtraControls();
 
       ensureDatesMenuRendered();
     }
@@ -330,18 +459,19 @@
       if (typeof updateFreeKeoHeaderButton === 'function') {
         updateFreeKeoHeaderButton(currentTab);
       }
+      syncHeaderExtraControls();
 
       if (currentTab === "tonghop") {
         renderTongHopTab(content);
+      } else if (currentTab === "tonghop_2027") {
+        if (typeof renderSummary2027MonthView === 'function') {
+          const m = (typeof selectedSummary2027Month !== 'undefined') ? selectedSummary2027Month : (new Date().getMonth() + 1);
+          renderSummary2027MonthView(content, m);
+        }
       } else if (currentTab === "quy_pick") {
         if (typeof renderPickFundView === 'function') {
           renderPickFundView(content);
-        } else if (typeof updateFundDashboard === 'function') {
-          updateFundDashboard();
         }
-      } else if (currentTab === "tonghop_2027" && typeof renderSummary2027MonthView === 'function') {
-        const m = (typeof selectedSummary2027Month !== 'undefined') ? selectedSummary2027Month : (new Date().getMonth() + 1);
-        renderSummary2027MonthView(content, m);
       } else if (currentTab === "players") {
         renderPlayersTab(content);
       } else if (currentTab === "minigame1") {
